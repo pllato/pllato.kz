@@ -1,5 +1,5 @@
 import { greenApiHost } from './green-api-host.js';
-import { requiredGroupAdmins } from './wa-channel-policy.js';
+import { requiredGroupAdmins, groupParticipantAllowed } from './wa-channel-policy.js';
 import {clientGroupSchema,clientGroupPhones,readClientGroups,requestClientGroupRefresh} from './wa-client-groups.js';
 export const groupWelcome = 'Добро пожаловать в Pllato! 👋\nМы — студия разработки программного обеспечения. Создаём CRM-системы, сайты и приложения для бизнеса.\n\nВ этом чате будем обсуждать ваш проект, согласовывать задачи и материалы, делиться результатами и решать рабочие вопросы.\n\nРады сотрудничеству!';
 const parse=(s,fallback)=>{try{return JSON.parse(s)||fallback;}catch{return fallback;}};
@@ -52,11 +52,13 @@ const adminOptionKey=(pipeline,stage)=>JSON.stringify(['stage',pipeline,stage]);
 async function processJob(env,job,rule){
  const deal=await env.DB.prepare('SELECT * FROM deals WHERE id=?').bind(job.deal_id).first();
  if(!deal)throw new Error('Сделка не найдена');
- const people=await participants(env,deal,parse(rule.employee_uids,[]));
+ let people=await participants(env,deal,parse(rule.employee_uids,[]));
  let group=await env.DB.prepare('SELECT * FROM wa_deal_groups WHERE deal_id=?').bind(deal.id).first();
  const channelId=group?.channel_id||rule.channel_id;
  const channel=await env.DB.prepare('SELECT * FROM wa_channels WHERE id=? AND active=1').bind(channelId).first();
  if(!channel)throw new Error('Рабочий WhatsApp-номер отключён');
+ if(!groupParticipantAllowed(channel,people[0].chatId))throw new Error('Для этого номера автоматическое создание клиентской группы отключено');
+ people=people.filter(person=>groupParticipantAllowed(channel,person.chatId));
  const requiredAdmins=requiredGroupAdmins(channel);
  for(const person of requiredAdmins)if(!people.some(p=>p.chatId===person.chatId))people.push({...person});
  for(const person of people){
