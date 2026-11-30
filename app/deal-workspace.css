@@ -31,3 +31,11 @@
 @media(max-width:600px){.astana-board .kanban-col{width:260px;flex-basis:260px}.astana-compact-actions .kca-btn{min-height:32px;min-width:34px}.dw-message-tools button{min-height:32px}.dc-wa-send{min-height:36px}}
 
 .astana-missed{font-size:10px;color:var(--rd,#c43838);white-space:nowrap}
+
+/* Текст сообщения занимает отдельную строку, инструменты остаются под ним. */
+.dc-wa-input-wrap{flex-shrink:0;align-items:center}
+.dc-wa-input-wrap .dc-wa-input{order:-1;flex:1 0 100%;width:100%;box-sizing:border-box;min-height:72px;max-height:min(240px,30dvh);line-height:1.5;resize:none;overflow-y:hidden}
+.dc-wa-input-wrap .dc-wa-send{margin-left:auto}
+.dc-wa-pane .dc-wa-body{min-height:120px}
+.dw-message-tools button:disabled{opacity:.5;cursor:help;text-decoration:none}
+@media(max-width:600px){.dc-wa-input-wrap{gap:6px}.dc-wa-input-wrap .dc-wa-input{font-size:16px;min-height:76px}.dc-wa-input-wrap .dc-wa-attach{padding:8px 10px}}

@@ -3332,7 +3332,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 <!-- End Meta Pixel Code -->
 <link rel="stylesheet" href="./app/deal-card-focus.css?v=20261006-chat">
 <link rel="stylesheet" href="/app/team-mobile.css?v=20261008-1">
-<link rel="stylesheet" href="/app/deal-workspace.css?v=20261127">
+<link rel="stylesheet" href="/app/deal-workspace.css?v=20261130-composer">
 </head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-M5N2WR2B" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -3468,7 +3468,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 <link rel="stylesheet" href="/app/elc/astana.css?v=4">
 <script type="module">
 import {compactAstanaCard,fitAstanaBoard} from '/app/astana-kanban.js?v=20261127';
-import {bindDealWaTools,messageToolsHtml} from '/app/deal-wa-tools.js?v=20261127';
+import {bindDealWaTools,messageToolsHtml} from '/app/deal-wa-tools.js?v=20261130-composer';
 let astanaCompact=true;try{astanaCompact=localStorage.getItem('pllato:astana-density')!=='comfortable';}catch{}
 import {createAstana,ASTANA} from '/app/elc/astana.js?v=4';
 import {stagePalette} from '/app/elc/stage-colors.js';
@@ -12543,7 +12543,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     openWaScheduleModal({chatId:state.canonicalChatId||state.rawChatId,phone:state.phone,instanceId:state.instanceId,contactName:state.contactName},draft.trim(),data=>{
       state.instanceId=data.instanceId||state.instanceId;
       if(state.draft===draft)state.draft='';if(state.file===file)state.file=null;
-      if(pane._waState===state){if(input.value===draft)input.value='';drawFile();loadDealWaScheduled(pane);}
+      if(pane._waState===state){if(input.value===draft)input.value='';tools.draw();drawFile();loadDealWaScheduled(pane);}
     },{file});
   };
 }
