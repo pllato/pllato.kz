@@ -6457,6 +6457,7 @@ function installProjectContracts(){
   contractsModule.then(module=>module.installProjectContracts()).catch(error=>console.warn('Договоры временно недоступны:',error));
 }
 import {tasksForDay} from './app/day-tasks.js?v=20261126-orders';
+import {initTaskEditorAutosave} from './app/task-editor-autosave.js?v=20261130';
 import {scheduleValue,taskScheduleLabel,compareTaskSchedule} from './app/task-schedule.js';
 import {initTaskReminders} from './app/task-reminders.js';
 import {initTaskActionMenus} from './app/task-action-menu.js?v=20261123';
@@ -9305,7 +9306,7 @@ function refreshFinanceWeekTaskBlock(kind){
   });
   renderTodayCalendar();
 }
-function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
+async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   const existing=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
   if(!existing && !canManageFinanceTasks(kind)) return;
   if(existing && !canEditFinanceTask(existing)) return;
@@ -9313,55 +9314,55 @@ function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
 
   const automatic=financeWeekTaskIsAutomatic(existing);
   const showAmount=kind==='cash';
-  document.getElementById('financeWeekTaskOvl')?.remove();
+  const previousEditor=document.getElementById('financeWeekTaskOvl');
+  if(previousEditor&&!(await previousEditor.closeEditor()))return;
   const ovl=document.createElement('div');
   ovl.id='financeWeekTaskOvl'; ovl.className='money-ovl show';
-  ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.remove();});
+  ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.closeEditor();});
   const amountField=showAmount?`<label for="financeWeekTaskAmount">Сумма, ₸<input id="financeWeekTaskAmount"${automatic?' readonly':''} type="number" min="0" step="1000" inputmode="numeric" value="${Math.max(0,Number(existing?.amount)||0)}" placeholder="0"></label>`:'';
-  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').remove()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" maxlength="300" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label><label class="task-editor-project">Проект / сделка<select id="financeTaskProject"${automatic?' disabled':''}><option value="">Без привязки</option>${existing?.sourceProjectId&&!appDemoRecords().some(r=>r.projectId===existing.sourceProjectId)?`<option selected value="${mEsc(existing.sourceProjectId)}">${mEsc(existing.sourceProjectId)}</option>`:''}${appDemoRecords().map(r=>`<option value="${mEsc(r.projectId)}"${r.projectId===existing?.sourceProjectId?' selected':''}>${mEsc(r.contactName||r.title)}</option>`).join('')}</select></label><label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><button onclick="document.getElementById('financeWeekTaskOvl').remove()">Закрыть</button><button style="background:var(--navy);color:#fff" data-task-save onclick="saveFinanceWeekTask('${kind}',${Number(start)},${Number(end)},'${mEsc(taskId)}')">Сохранить изменения</button></div></div>`;
+  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" maxlength="300" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label><label class="task-editor-project">Проект / сделка<select id="financeTaskProject"${automatic?' disabled':''}><option value="">Без привязки</option>${existing?.sourceProjectId&&!appDemoRecords().some(r=>r.projectId===existing.sourceProjectId)?`<option selected value="${mEsc(existing.sourceProjectId)}">${mEsc(existing.sourceProjectId)}</option>`:''}${appDemoRecords().map(r=>`<option value="${mEsc(r.projectId)}"${r.projectId===existing?.sourceProjectId?' selected':''}>${mEsc(r.contactName||r.title)}</option>`).join('')}</select></label><label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
   document.body.appendChild(ovl);
   if(existing)mountTaskDiscussion(ovl.querySelector('[data-task-chat]'),{taskId:existing.id,apiFetch,getUsers:()=>MANAGER_USERS});
   const input=document.getElementById('financeWeekTaskText');
-  ovl.querySelectorAll('input').forEach(field=>field.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveFinanceWeekTask(kind,start,end,taskId);}}));
+  ovl.dataset.taskId=taskId||`chart-task-${kind}-${Number(start)}-${crypto.randomUUID()}`;
+  initTaskEditorAutosave({overlay:ovl,save:()=>saveFinanceWeekTask(kind,start,end,ovl.dataset.taskId,ovl)});
   setTimeout(()=>existing?ovl.querySelector('.task-editor')?.focus():input?.focus(),30);
 }
-async function saveFinanceWeekTask(kind,start,end,taskId=''){
+async function saveFinanceWeekTask(kind,start,end,taskId='',ovl=document.getElementById('financeWeekTaskOvl')){
   const existing=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
-  if(existing?!canEditFinanceTask(existing):!canManageFinanceTasks(kind)) return;
-  const input=document.getElementById('financeWeekTaskText');
-  const amountInput=document.getElementById('financeWeekTaskAmount');
+  if(existing?!canEditFinanceTask(existing):!canManageFinanceTasks(kind))throw new Error('Нет доступа к редактированию дела.');
+  const input=ovl.querySelector('#financeWeekTaskText');
+  const amountInput=ovl.querySelector('#financeWeekTaskAmount');
   const text=String(input?.value||'').trim();
-  if(!text){ alert('Напишите, что нужно сделать.'); input?.focus(); return; }
+  if(!text)throw new Error('Напишите, что нужно сделать.');
   const old=FINANCE_WEEK_TASKS.find(item=>item.id===taskId);
   const amountRaw=String(amountInput?.value||'').trim();
   const amount=kind==='cash' ? Number(amountRaw) : Math.max(0,Number(old?.amount)||0);
-  if(kind==='cash' && (amountRaw==='' || !Number.isFinite(amount) || amount<0)){ alert('Укажите сумму плана в тенге.'); amountInput?.focus(); return; }
-  const dueDate=document.getElementById('financeTaskDueDate')?.value||'',dueTime=document.getElementById('financeTaskDueTime')?.value||'';
-  if(dueTime&&!dueDate){alert('Для времени укажите дату');return;}
-  let dueAt;try{dueAt=scheduleValue(dueDate,dueTime);}catch(e){alert(e.message);return;}
-  const saveButton=document.querySelector('#financeWeekTaskOvl [data-task-save]');
-  if(saveButton?.disabled)return;
-  if(saveButton)saveButton.disabled=true;
+  if(kind==='cash' && (amountRaw==='' || !Number.isFinite(amount) || amount<0))throw new Error('Укажите сумму плана в тенге.');
+  const dueDate=ovl.querySelector('#financeTaskDueDate')?.value||'',dueTime=ovl.querySelector('#financeTaskDueTime')?.value||'';
+  if(dueTime&&!dueDate)throw new Error('Для времени укажите дату.');
+  const dueAt=scheduleValue(dueDate,dueTime);
   const now=Date.now();
   const item=old
     ? {...old,text,amount,updatedAt:now,updatedBy:CURRENT?.email||''}
-    : {id:`chart-task-${kind}-${Number(start)}-${now}`,kind,start:Number(start),end:Number(end),text,amount,done:false,author:CURRENT?.email||'',authorName:CURRENT?.name||CURRENT?.email||'',createdAt:now,updatedAt:now};
+    : {id:taskId,kind,start:Number(start),end:Number(end),text,amount,done:false,author:CURRENT?.email||'',authorName:CURRENT?.name||CURRENT?.email||'',createdAt:now,updatedAt:now};
   item.dueDate=dueDate;item.dueTime=dueTime;item.dueAt=dueAt;
-  item.assigneeEmail=document.getElementById('financeTaskAssignee')?.value||'';
+  item.assigneeEmail=ovl.querySelector('#financeTaskAssignee')?.value||'';
   if(item.assigneeEmail!==String(old?.assigneeEmail||'')){item.assigneeUpdatedAt=now;item.assigneeUpdatedBy=CURRENT?.email||'';}
-  item.managerEmail=document.getElementById('financeTaskManager')?.value||'';
+  item.managerEmail=ovl.querySelector('#financeTaskManager')?.value||'';
   if(financeWeekTaskIsAutomatic(old))item.taskTextOverride=text;
-  const projectInput=document.getElementById('financeTaskProject');
+  const projectInput=ovl.querySelector('#financeTaskProject');
   if(projectInput){const project=appDemoRecords().find(r=>r.projectId===projectInput.value);if(project || (old?.sourceProjectId&&!projectInput.value)){item.sourceProjectId=project?.projectId||'';item.crmDealId=project?.crmDealId||'';}}
-  try{
-    await apiFetch('/store/push',{method:'POST',body:{ops:[{type:'upsert',collection:'chart_week_tasks',item}]}});
-    const index=FINANCE_WEEK_TASKS.findIndex(entry=>entry.id===item.id);
-    if(index>=0) FINANCE_WEEK_TASKS[index]=item; else FINANCE_WEEK_TASKS.push(item);
-    refreshFinanceWeekTaskBlock(kind);
-    if(!old)openFinanceWeekTaskEditor(kind,start,end,item.id);
-    else if(saveButton){saveButton.textContent='Сохранено';setTimeout(()=>{if(saveButton.isConnected)saveButton.textContent='Сохранить';},1500);}
-  }catch(error){ alert('Не удалось сохранить дело: '+error.message); }
-  finally{if(saveButton)saveButton.disabled=false;}
+  await apiFetch('/store/push',{method:'POST',body:{ops:[{type:'upsert',collection:'chart_week_tasks',item}]}});
+  const index=FINANCE_WEEK_TASKS.findIndex(entry=>entry.id===item.id);
+  if(index>=0) FINANCE_WEEK_TASKS[index]=item; else FINANCE_WEEK_TASKS.push(item);
+  refreshFinanceWeekTaskBlock(kind);
+  if(!old){
+    ovl.dataset.taskId=item.id;
+    ovl.querySelector('#taskEditorTitle').textContent='Дело недели';
+    const chat=ovl.querySelector('[data-task-chat]');chat.hidden=false;
+    mountTaskDiscussion(chat,{taskId:item.id,apiFetch,getUsers:()=>MANAGER_USERS});
+  }
 }
 async function toggleFinanceWeekTaskStar(taskId){
   const task=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
