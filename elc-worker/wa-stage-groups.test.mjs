@@ -150,7 +150,7 @@ test('явное отключение сохраняет обычные прав
  try{await processStageGroups(f.env);assert.equal(f.calls.filter(c=>c.method==='setGroupAdmin').length,0);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM wa_group_admin_policy').get().n,0);}finally{globalThis.fetch=previous;}
 });
 
-test('технический номер: обязательные Ирина и Платон добавляются и становятся админами даже при all_admins=false',async()=>{
+test('технический номер: обязательный Платон добавляется и становится админом даже при all_admins=false',async()=>{
  const f=await fixture();
  f.db.exec("UPDATE wa_channels SET id_instance='770022696546'");
  const r=await f.request('POST',{action:'create',channel_id:'ch',employee_uids:[],all_admins:false},'deals/deal_1');assert.equal(r.status,202);
@@ -163,9 +163,9 @@ test('технический номер: обязательные Ирина и 
  try{
   await processStageGroups(f.env);
   const creation=f.calls.find(c=>c.method==='createGroup');
-  assert.ok(creation.body.chatIds.includes('77064261516@c.us'));
+  assert.ok(!creation.body.chatIds.includes('77064261516@c.us'));
   assert.ok(creation.body.chatIds.includes('77011239999@c.us'));
-  assert.deepEqual([...f.admins].sort(),['77011239999@c.us','77064261516@c.us']);
+  assert.deepEqual([...f.admins].sort(),['77011239999@c.us']);
   assert.equal(f.db.prepare('SELECT status FROM wa_manual_group_jobs').get().status,'done');
   assert.equal(f.db.prepare('SELECT status FROM wa_group_admin_policy').get().status,'active');
   assert.equal(f.calls.filter(c=>c.method==='createGroup').length,1);
@@ -177,7 +177,7 @@ test('технический номер: обязательные Ирина и 
 test('обязательные администраторы в автоматической группе распознаются по WhatsApp LID',async()=>{
  const f=await fixture();f.db.exec("UPDATE wa_channels SET id_instance='770022696546'");
  await f.request('PUT',{rules:[{...f.rules[0],all_admins:false}]});f.stage();
- const aliases={'77064261516@c.us':'100000000001@lid','77011239999@c.us':'100000000002@lid'};
+ const aliases={'77011239999@c.us':'100000000002@lid'};
  const old=globalThis.fetch;
  globalThis.fetch=async(url,opt)=>{
   const method=new URL(url).pathname.split('/')[2],body=JSON.parse(opt.body);
@@ -190,5 +190,20 @@ test('обязательные администраторы в автомати�
   assert.deepEqual([...f.admins].sort(),Object.values(aliases).sort());
   assert.equal(f.db.prepare('SELECT status FROM wa_group_admin_policy').get().status,'active');
   assert.equal(f.db.prepare('SELECT status FROM wa_stage_group_jobs').get().status,'done');
+ }finally{globalThis.fetch=old;}
+});
+
+for(const role of ['responsible','rule'])test('техническая группа не добавляет исключённый номер: '+role,async()=>{
+ const f=await fixture();
+ f.db.exec("UPDATE wa_channels SET id_instance='770022696546';UPDATE users SET phone='+7 (706) 426-15-16' WHERE uid='"+(role==='responsible'?'manager':'dev')+"'");
+ await f.request('PUT',{rules:[{...f.rules[0],employee_uids:role==='rule'?['dev']:[],all_admins:false}]});f.stage();
+ const old=globalThis.fetch;
+ globalThis.fetch=async(url,opt)=>{const method=new URL(url).pathname.split('/')[2],body=JSON.parse(opt.body);if(method==='createGroup')for(const id of body.chatIds)f.members.add(id);return f.fetch(url,opt);};
+ try{
+  await processStageGroups(f.env);
+  assert.equal(f.db.prepare('SELECT status FROM wa_stage_group_jobs').get().status,'done');
+  assert.ok(f.calls.some(c=>c.method==='createGroup'));
+  assert.ok(!JSON.stringify(f.calls).includes('77064261516'));
+  assert.ok(f.calls.find(c=>c.method==='createGroup').body.chatIds.includes('77011239999@c.us'));
  }finally{globalThis.fetch=old;}
 });
