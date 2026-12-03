@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>L ZOLOTO · учёт ювелирной сети · демо</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%2316140f'/><path d='M30 22v56h40' fill='none' stroke='%23c9a54c' stroke-width='9'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Onest:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+ --ink:#16140f;--ink2:#24211a;--ink3:#3a352a;--gold:#c9a54c;--gold2:#e6d3a3;--goldl:#f7efdc;--golddk:#8a6c22;
+ --paper:#f7f5f0;--card:#fff;--line:#e6e1d6;--line2:#d3ccbc;--text:#1d1b16;--muted:#6f685a;--muted2:#a39b8a;
+ --ok:#2f7a4c;--okl:#e2f1e7;--bad:#a8322a;--badl:#f8e3e0;--blue:#2d5d86;--bluel:#e3edf6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Onest',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.mono,.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+/* вход */
+.gate{min-height:100vh;display:grid;grid-template-columns:1fr 440px;background:var(--ink)}
+.gl{color:#efe9dc;padding:60px 64px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.ring{position:absolute;right:-90px;top:50%;transform:translateY(-50%);width:380px;height:380px;border-radius:50%;border:26px solid #2a261d;box-shadow:inset 0 0 0 2px #5b4c27,0 0 0 2px #5b4c27}
+.ring:after{content:"";position:absolute;left:50%;top:-44px;width:54px;height:54px;transform:translateX(-50%) rotate(45deg);border:2px solid var(--gold);background:var(--ink)}
+.gbrand{display:flex;gap:14px;align-items:center;margin-bottom:34px;position:relative}
+.gbrand b{display:block;font-family:'Cormorant Garamond',serif;font-size:30px;letter-spacing:.22em;font-weight:600}
+.gbrand small{color:var(--gold);font-size:12px;letter-spacing:.08em}
+.gl h1{font-family:'Cormorant Garamond',serif;font-size:46px;line-height:1.05;font-weight:600;max-width:620px;margin-bottom:18px;position:relative}
+.gl h1 em{font-style:italic;color:var(--gold)}
+.gl p{max-width:560px;color:#bdb5a4;font-size:15px;position:relative}
+.gtag{position:relative;margin-top:30px;display:flex;gap:0;max-width:480px;background:#fff;color:var(--text);border:1px solid var(--gold)}
+.gtag .hole{width:34px;background:var(--goldl);display:grid;place-items:center;border-right:1px dashed var(--gold)}
+.gtag .hole i{width:10px;height:10px;border-radius:50%;border:2px solid var(--gold)}
+.gtag .tb{flex:1;padding:10px 12px;font-size:12px}
+.gtag .tb div{display:flex;justify-content:space-between;border-bottom:1px dotted var(--line2);padding:2px 0}
+.gtag .tb div:last-child{border-bottom:0}.gtag span{color:var(--muted)}
+.gr{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:40px 28px}
+.lf{width:100%;max-width:370px}.lf h2{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600}.lf>p{color:var(--muted);font-size:13px;margin-bottom:16px}
+.role{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;cursor:pointer}
+.role:hover{border-color:var(--gold)}
+.rav{width:40px;height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--gold);color:var(--golddk);font-weight:700;font-size:12px;font-family:'JetBrains Mono',monospace;border-radius:50%}
+.role b{display:block}.role span{font-size:12px;color:var(--muted)}
+.lnote{margin-top:14px;font-size:12px;color:var(--muted);border-left:3px solid var(--gold);padding:8px 10px;background:var(--card)}.lnote b{display:block;color:var(--text)}
+/* приложение: тёмная шапка с разделами, строка вкладок */
+.hdr{background:var(--ink);color:#efe9dc;display:flex;align-items:center;gap:18px;padding:0 22px;position:sticky;top:0;z-index:20}
+.hb{display:flex;align-items:center;gap:10px;padding:12px 0;white-space:nowrap}
+.hb b{font-family:'Cormorant Garamond',serif;font-size:22px;letter-spacing:.18em;font-weight:600}
+.hb small{display:block;color:var(--gold);font-size:10px;letter-spacing:.08em}
+#rail{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.ri{padding:16px 12px 14px;font-size:13px;color:#cfc6b2;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+.ri:hover{color:#fff}.ri.on{color:#fff;border-bottom-color:var(--gold)}
+.hr{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.hr select{background:var(--ink2);color:#efe9dc;border:1px solid var(--ink3);padding:6px 8px;font:inherit;font-size:12px}
+.hr button{background:transparent;color:var(--gold);border:1px solid var(--gold);padding:6px 10px;font-size:12px}
+.top{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:10px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.top a{padding:6px 12px;font-size:13px;cursor:pointer;color:var(--muted);border:1px solid transparent;border-radius:20px}
+.top a:hover{color:var(--text)}.top a.on{color:var(--ink);border-color:var(--gold);background:var(--goldl)}
+.me{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.me b{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--gold);border-radius:50%;color:var(--golddk);font-family:'JetBrains Mono',monospace;font-size:11px}
+.main{padding:14px 22px 80px;max-width:1380px;margin:0 auto}
+.vh{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:600;margin:4px 0 14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g21{display:grid;grid-template-columns:3fr 2fr;gap:16px}.g12{display:grid;grid-template-columns:2fr 3fr;gap:16px}
+.g2>*,.g3>*,.g21>*,.g12>*{min-width:0}
+.box{background:var(--card);border:1px solid var(--line);padding:16px;margin-bottom:16px}
+.box h3{font-size:15px;font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.box h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.kpi{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line);background:var(--card);margin-bottom:16px}
+.kpi div{padding:12px 14px;border-right:1px solid var(--line)}.kpi div:last-child{border-right:0}
+.kpi small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi b{font-family:'JetBrains Mono',monospace;font-size:19px}.kpi i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--gold);white-space:nowrap;font-weight:600}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t .r,.t th.r{text-align:right}
+.t tr.hl td{background:var(--goldl)}.t tr.bad td{background:var(--badl)}
+.t tr.click{cursor:pointer}.t tr.click:hover td{background:#faf7ef}
+.tag{font-size:11px;padding:1px 7px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;border-radius:10px}
+.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.bad{border-color:var(--bad);color:var(--bad)}.tag.g{border-color:var(--golddk);color:var(--golddk);background:var(--goldl)}.tag.b{border-color:var(--blue);color:var(--blue)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.bt{background:var(--ink);color:#fff;border:0;padding:8px 14px;font-size:13px}
+.bt.g{background:var(--gold);color:var(--ink);font-weight:700}
+.bt.o{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.bt.r{background:var(--bad)}
+.bt.s{padding:4px 9px;font-size:12px}
+.bt:disabled{opacity:.4;cursor:not-allowed}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btns.l{justify-content:flex-end}
+.bar{height:6px;background:#efeadf}.bar i{display:block;height:100%;background:var(--gold)}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.said{border-left:3px solid var(--gold);background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 14px;margin-bottom:16px;font-size:13px}
+.said b{font-size:11px;letter-spacing:.08em;color:var(--golddk);display:block}.said i{display:block}.said .sa{color:var(--muted);margin-top:3px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dotted var(--line2);font-size:13px}.kv:last-child{border-bottom:0}
+.inp{border:1px solid var(--line2);padding:7px 8px;font:inherit;font-size:13px;background:#fff;width:100%}
+.inp.sm{width:96px}
+.fld{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin-bottom:6px;font-size:13px}
+.steps{display:flex;margin-bottom:14px;flex-wrap:wrap}
+.steps div{flex:1;min-width:120px;padding:8px 10px;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.steps div.on{background:var(--ink);color:#fff;border-color:var(--ink)}.steps div.dn{background:var(--okl);color:var(--ok)}
+/* весы */
+.scale{background:var(--ink);color:#e9e2cf;padding:16px;display:flex;gap:16px;align-items:center}
+.scale .lcd{flex:1;background:#1f2b1d;color:#9be38f;font-family:'JetBrains Mono',monospace;font-size:34px;text-align:right;padding:10px 14px;letter-spacing:.06em;border:2px solid #3b4a37}
+.scale small{display:block;font-size:11px;color:var(--gold)}
+/* бирка */
+.ytag{display:flex;border:1px solid var(--golddk);background:#fff;width:300px;max-width:100%;font-size:11px}
+.ytag .hole{width:30px;background:var(--goldl);display:grid;place-items:center;border-right:1px dashed var(--golddk)}
+.ytag .hole i{width:9px;height:9px;border-radius:50%;border:2px solid var(--golddk)}
+.ytag .tb{flex:1;padding:7px 9px}
+.ytag .bn{font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:700;letter-spacing:.14em}
+.ytag .kv2{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace}
+.ytag .pr{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;text-align:right;margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:10px}
+/* изделие */
+.ph{background:var(--goldl);border:1px solid var(--line);display:grid;place-items:center;aspect-ratio:1}
+.hist{border-left:2px solid var(--gold);padding-left:14px}
+.hist div{position:relative;padding:4px 0 8px;font-size:13px}
+.hist div:before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--gold)}
+.hist small{color:var(--muted);display:block}
+/* касса */
+.pos{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.chk{background:#fffdf7;border:1px dashed var(--line2);padding:12px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.chk .kv{border-bottom:1px dotted var(--line2)}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pay button{padding:12px;border:1px solid var(--line2);background:#fff}.pay button.on{border-color:var(--gold);background:var(--goldl);font-weight:700}
+.mbg{position:fixed;inset:0;background:rgba(18,16,12,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbg.show{display:flex}
+.modal{background:var(--card);max-width:660px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:4px solid var(--gold)}
+.modal h3{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:600}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;font-size:13px;max-width:580px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60;border-left:4px solid var(--gold)}
+.toast.show{opacity:1}
+.mtx td{text-align:center}.mtx td:first-child{text-align:left}
+.ck{display:inline-block;width:18px;height:18px;border:1px solid var(--line2);cursor:pointer;line-height:16px;text-align:center;font-size:12px}.ck.on{background:var(--gold);border-color:var(--golddk)}
+@media (max-width:900px){
+ .gate{grid-template-columns:1fr}.gl{padding:34px 20px}.gl h1{font-size:32px}.ring{display:none}
+ .hdr{flex-wrap:wrap;padding:0 12px;gap:6px}.hb{padding:8px 0}.hr{width:100%;padding-bottom:8px}
+ #rail{order:3;width:100%;flex:none}
+ .top,.main{padding-left:12px;padding-right:12px}
+ .g2,.g3,.g21,.g12,.pos{grid-template-columns:1fr}
+ .kpi{grid-template-columns:1fr 1fr}.kpi div{border-bottom:1px solid var(--line)}
+ .fld{grid-template-columns:1fr}
+ .me span{display:none}.scale{flex-direction:column;align-items:stretch}
+ .toast{left:12px;right:12px;width:auto;transform:none}
+}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gl">
+  <div class="ring"></div>
+  <div class="gbrand"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#24211a"/><path d="M30 22v56h40" fill="none" stroke="#c9a54c" stroke-width="9"/></svg><div><b>L ZOLOTO</b><small>Астана · Караганда · 3 магазина</small></div></div>
+  <h1>Каждое изделие — <em>до сотой грамма</em>, каждая бирка, скидка и скупка — под контролем.</h1>
+  <p>Учёт по пробе, весу, вставкам и размеру; весы и сканер; бирки со штрихкодом; остатки по трём магазинам; скупка лома и обмен; касса с Webkassa и Kaspi; контроль продавцов; Нацкаталог и маркировка.</p>
+  <div class="gtag"><div class="hole"><i></i></div><div class="tb"><div><span>Изделий в сети</span><b class="mono" id="gCnt">—</b></div><div><span>Золото 585 на остатке</span><b class="mono" id="gGr">—</b></div><div><span>Магазинов</span><b>3</b></div><div><span>Демо по мини-ТЗ</span><b>8 пунктов</b></div></div></div>
+ </div>
+ <div class="gr"><div class="lf"><h2>Вход</h2><p>Выберите роль — у каждой свои экраны и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Демо на вымышленных данных</b>Изделия, поставщики, продавцы, цены за грамм и суммы придуманы. Ваш ассортимент и прейскурант загрузим при запуске.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <header class="hdr">
+  <div class="hb"><svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#24211a"/><path d="M30 22v56h40" fill="none" stroke="#c9a54c" stroke-width="10"/></svg><div><b>L ZOLOTO</b><small>учёт ювелирной сети</small></div></div>
+  <nav id="rail"></nav>
+  <div class="hr"><select id="rsel" aria-label="Роль" onchange="switchRole(this.value)"></select><button onclick="tour()">▶ Сценарий</button></div>
+ </header>
+ <div class="top" id="tabs"></div>
+ <main class="main"><h1 class="vh" id="ttl">L ZOLOTO</h1><div id="content"></div></main>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt o" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/app/zoloto-nargiz.js"></script>
+</body></html>
