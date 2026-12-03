@@ -1,0 +1,460 @@
+<!doctype html>
+<!--
+  Автономная версия демо «СтальКонтакт · рабочее место менеджера металлобазы · демо».
+  Один файл: разметка, стили, логика и картинки внутри. Интернет не нужен —
+  шрифты подгружаются при наличии сети, иначе берутся системные.
+  Собирается скриптом tools/sales-kit/scripts/standalone.py из app/metall-ilyas.html.
+-->
+<html lang="ru"><head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>СтальКонтакт · рабочее место менеджера металлобазы · демо (автономный файл)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%231f2428'/><path d='M22 66h56M22 50h56M22 34h56' stroke='%23f5a25d' stroke-width='8'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+ --ink:#1f2428;--ink2:#2b3237;--ink3:#3f484f;--paper:#eef0f1;--paper2:#dfe3e6;--card:#ffffff;
+ --acc:#d9661f;--acc2:#f5a25d;--accl:#fbeadc;--sage:#3d6e8f;--sagel:#e2edf4;
+ --text:#18232b;--muted:#5d6b75;--muted2:#9aa6ae;--line:#dde3e7;--line2:#c6cfd5;
+ --ok:#2f7a4f;--okl:#dff0e5;--bad:#b23b2c;--badl:#f8e0db;--warn:#8f6410;--warnl:#f6ebcf;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Onest',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.num,.mono{font-family:'PT Mono',monospace;font-variant-numeric:tabular-nums;font-size:.93em}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+/* гейт: этикетка флакона */
+.gate{min-height:100vh;display:grid;grid-template-columns:1.1fr 440px}
+.gate-l{background:var(--ink);color:#f6efe6;padding:56px 64px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.gate-l:after{content:"";position:absolute;right:-70px;bottom:-60px;width:260px;height:380px;border:12px solid var(--ink3);border-radius:46px 46px 30px 30px}
+.glogo{display:flex;align-items:center;gap:14px;margin-bottom:34px}
+.glogo b{display:block;font-size:20px;letter-spacing:.08em}.glogo small{color:var(--acc2);font-size:12px}
+.gtag{display:inline-block;align-self:flex-start;border:1px solid var(--ink3);padding:4px 10px;font-size:12px;color:var(--acc2);margin-bottom:18px}
+.gate-l h1{font-size:38px;line-height:1.12;max-width:620px;margin-bottom:16px;font-weight:800}
+.gate-l h1 em{font-style:normal;color:var(--acc2)}
+.gate-l p{max-width:560px;color:#cfd8d3;font-size:15px}
+.gstat{display:flex;gap:30px;margin-top:34px;position:relative;z-index:1}
+.gstat small{display:block;color:#9fb5ab;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.gstat b{font-size:24px;font-family:'PT Mono',monospace}
+.gate-r{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:40px 30px}
+.lform{width:100%;max-width:360px}.lform h2{font-size:22px;margin-bottom:6px}.lform>p{color:var(--muted);margin-bottom:18px;font-size:13px}
+.role{display:flex;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);background:var(--card);margin-bottom:8px;cursor:pointer;border-left:4px solid var(--sage)}
+.role:hover{border-left-color:var(--acc)}
+.rav{width:36px;height:36px;display:grid;place-items:center;background:var(--ink);color:var(--acc2);font-weight:700;font-size:12px;flex:none}
+.role b{display:block;font-size:14px}.role span{font-size:12px;color:var(--muted)}
+.lnote{margin-top:16px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:12px}.lnote b{display:block;color:var(--text)}
+/* приложение: верхняя полка + горизонтальные вкладки + правая колонка «на сегодня» */
+.app{min-height:100vh;display:flex;flex-direction:column}
+.shelf{background:var(--ink);color:#f3ece2;display:flex;align-items:center;gap:18px;padding:0 22px;height:56px}
+.brandm{display:flex;align-items:center;gap:10px;flex:none}.brandm b{font-size:14px;letter-spacing:.08em;display:block}.brandm small{font-size:11px;color:var(--acc2)}
+#rail{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+#rail .ri{padding:8px 12px;font-size:13px;color:#c9d6d0;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+#rail .ri span{font-family:'PT Mono',monospace;font-size:11px;color:var(--sage);margin-right:6px}
+#rail .ri.on{color:#fff;border-bottom-color:var(--acc)}
+.shelf-r{display:flex;align-items:center;gap:10px;flex:none}
+.rsel{background:var(--ink2);color:#fff;border:1px solid var(--ink3);padding:5px 6px;font:inherit;font-size:12px}
+.me{width:32px;height:32px;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:700;font-size:12px}
+.ib{background:transparent;border:1px solid var(--ink3);color:#f3ece2;padding:6px 10px;font-size:12px}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line2);background:var(--paper2);padding:0 22px;overflow-x:auto}
+.tabs a{padding:10px 14px;font-size:13px;cursor:pointer;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent}
+.tabs a.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+.crumb{font-size:12px;color:var(--muted);padding:12px 22px 0}
+.crumb b{color:var(--text)}
+.main{padding:14px 22px 60px;max-width:1340px;width:100%}
+.vh{font-size:24px;font-weight:800;margin:4px 0 14px;color:var(--ink)}
+/* блоки */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g31{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.g2>*,.g3>*,.g31>*,.chat>*{min-width:0}
+.box{background:var(--card);border:1px solid var(--line);padding:16px;margin-bottom:16px}
+.box h3{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.box h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.strip{display:flex;border:1px solid var(--line);background:var(--card);margin-bottom:16px;flex-wrap:wrap}
+.strip>div{flex:1;min-width:150px;padding:12px 16px;border-right:1px solid var(--line)}
+.strip>div:last-child{border-right:0}
+.strip small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.strip b{font-size:21px;font-family:'PT Mono',monospace;font-weight:600}
+.strip i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--line2);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t .r,.t th.r{text-align:right}
+.t tr.hl td{background:var(--accl)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.d-ok{background:var(--ok)}.d-bad{background:var(--bad)}.d-warn{background:#d39b26}.d-n{background:var(--muted2)}
+.tag{font-size:11px;padding:1px 6px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.bad{border-color:var(--bad);color:var(--bad)}.tag.warn{border-color:#c49020;color:var(--warn)}
+.bt{background:var(--ink);color:#fff;border:0;padding:8px 14px;font-size:13px}
+.bt.o{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.bt.a{background:var(--acc)}
+.bt.s{padding:4px 9px;font-size:12px}
+.chm .btns{margin-top:auto}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bar{height:6px;background:var(--paper2)}.bar i{display:block;height:100%;background:var(--sage)}
+.said{border-left:3px solid var(--acc);background:var(--accl);padding:10px 14px;margin-bottom:16px;font-size:13px}
+.said b{font-size:11px;letter-spacing:.06em;color:var(--acc);display:block}.said i{display:block;margin:2px 0}
+.said .sa{color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px;gap:10px}
+.kv:last-child{border-bottom:0}
+.kan{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:10px;overflow-x:auto}
+.col{background:var(--paper2);padding:8px;min-height:200px}
+.col h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+.dl{background:var(--card);border:1px solid var(--line);padding:8px;margin-bottom:6px;font-size:12px;cursor:pointer;border-left:3px solid var(--sage)}
+.dl b{display:block;font-size:13px}.dl.hot{border-left-color:var(--acc)}
+.inp{border:1px solid var(--line2);padding:7px 8px;font:inherit;font-size:13px;background:#fff;width:100%}
+.qty{width:70px;text-align:right}
+.phone{width:340px;max-width:100%;border:10px solid var(--ink);border-radius:30px;background:var(--paper);padding:14px 12px;margin:0 auto}
+.phone .ph{font-size:12px;color:var(--muted);text-align:center;margin-bottom:8px}
+.pc{background:var(--card);border:1px solid var(--line);padding:10px;margin-bottom:8px;font-size:13px;cursor:pointer}
+.pc b{display:block}
+.chat{display:grid;grid-template-columns:240px 1fr;border:1px solid var(--line);background:var(--card);min-height:380px}
+.chl{border-right:1px solid var(--line)}.chl div{padding:10px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.chl div.on{background:var(--sagel)}
+.chl small{display:block;color:var(--muted)}
+.chm{padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:8px 11px;font-size:13px;background:var(--paper2)}.msg.me{align-self:flex-end;background:var(--sagel)}
+.mbg{position:fixed;inset:0;background:rgba(20,30,27,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbg.show{display:flex}
+.modal{background:var(--card);max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:5px solid var(--acc)}
+.modal h3{font-size:18px}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.btns.l{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;font-size:13px;max-width:560px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60}
+.toast.show{opacity:1}
+.steps{display:flex;gap:0;margin-bottom:14px;flex-wrap:wrap}
+.steps div{flex:1;min-width:110px;padding:8px 10px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--muted)}
+.steps div.on{background:var(--ink);color:#fff;border-color:var(--ink)}.steps div.dn{background:var(--sagel);color:var(--ok)}
+@media (max-width:900px){
+ .gate{grid-template-columns:1fr}.gate-l{padding:34px 22px}.gate-l h1{font-size:27px}.gate-l:after{display:none}.gstat{gap:16px;flex-wrap:wrap}
+ .g2,.g3,.g31{grid-template-columns:1fr}
+ .shelf{flex-wrap:wrap;height:auto;padding:8px 12px;gap:8px}.brandm small{display:none}#rail{order:3;flex-basis:100%}
+ .tabs,.crumb,.main{padding-left:12px;padding-right:12px}
+ .chat{grid-template-columns:minmax(0,1fr);overflow:hidden}.chl{border-right:0;border-bottom:1px solid var(--line)}
+ .kan{grid-template-columns:repeat(6,170px)}
+ .toast{left:14px;right:14px;width:auto;transform:none}
+ .strip>div{min-width:50%;border-bottom:1px solid var(--line)}
+}
+
+/* каркас: верхняя полоса разделов + вкладки; рабочее место в три колонки */
+.hint{background:var(--sagel);border:1px solid #bdd3e2;padding:9px 13px;font-size:13px;margin-bottom:14px}.hint b{color:var(--ink)}
+.ws{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:14px;align-items:start}
+.ws>*{min-width:0}
+.pane{background:var(--card);border:1px solid var(--line);margin-bottom:14px}
+.pane>h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;background:#f7f8f9}
+.pane>h3 small{text-transform:none;letter-spacing:0;color:var(--muted);font-weight:400}
+.pb{padding:12px 14px}
+.todo{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px;border-left:3px solid transparent}
+.todo:hover{background:#f7f8f9}.todo.on{border-left-color:var(--acc);background:var(--accl)}
+.todo b{display:block}.todo small{color:var(--muted)}
+.todo .ai{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--sage);border:1px solid var(--sage);padding:0 4px;margin-left:6px}
+.todo.late b{color:var(--bad)}
+.fact{border-left:3px solid var(--sage);background:var(--sagel);padding:8px 11px;margin-bottom:8px;font-size:13px}
+.fact small{display:block;color:var(--muted);font-size:11px}
+.feed{border-left:2px solid var(--line2);margin-left:6px;padding-left:12px}
+.fi{margin-bottom:12px;font-size:13px;position:relative}.fi:before{content:"";position:absolute;left:-17px;top:5px;width:8px;height:8px;background:var(--ink3);border-radius:50%}
+.fi small{color:var(--muted);display:block}.fi .sum{background:#f7f8f9;border:1px solid var(--line);padding:7px 9px;margin-top:5px}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qa button{background:#fff;border:1px solid var(--line2);padding:12px 8px;font-size:13px;text-align:left}
+.qa button:hover{border-color:var(--acc)}.qa button b{display:block;font-size:13px}.qa button span{color:var(--muted);font-size:11px}
+.cal{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px;overflow-x:auto}
+.cal>div{background:var(--paper2);padding:8px;min-height:160px}.cal h4{font-size:12px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.prm{font-family:'PT Mono',monospace;font-size:12.5px;min-height:120px;resize:vertical}
+.truck{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.truck svg{flex:none}
+@media (max-width:1200px){.ws{grid-template-columns:1fr 1fr}.ws>.wr{grid-column:1/3}}
+@media (max-width:900px){.ws{grid-template-columns:1fr}.ws>.wr{grid-column:auto}.qa{grid-template-columns:1fr}.cal{grid-template-columns:repeat(6,150px)}}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gate-l">
+  <div class="glogo"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="16" fill="#2b3237"/><path d="M22 66h56M22 50h56M22 34h56" stroke="#f5a25d" stroke-width="8"/></svg><div><b>СТАЛЬКОНТАКТ</b><small>металлопрокат · филиал Уральск</small></div></div>
+  <span class="gtag">демо для Ильяса · по встрече 03.12.2026</span>
+  <h1>Ни один клиент не теряется, <em>даже если менеджер забыл или уволился.</em></h1>
+  <p>Одно окно менеджера: дела на сегодня, карточка клиента с памятью, звонки и WhatsApp, счёт с калькулятором металла, спецзаказ, сетка, доставка. ИИ-ассистент слушает звонки и сам ставит напоминания — в том числе «в марте новый объект». 1С остаётся основой учёта — обмен в обе стороны.</p>
+  <div class="gstat"><div><small>экранов</small><b>20</b></div><div><small>ролей</small><b>4</b></div><div><small>менеджеров</small><b>6</b></div><div><small>подписка</small><b>0 ₸</b></div></div>
+ </div>
+ <div class="gate-r"><div class="lform"><h2>Вход</h2><p>Выберите роль — у каждой свой набор разделов.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Начните с роли «Менеджер» → «Рабочее место». Директору — «Подготовка к планёрке» и «KPI». Кнопка ▶ Сценарий проведёт по главному. Компания, клиенты и цены вымышленные.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <header class="shelf">
+  <div class="brandm"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="16" fill="#2b3237"/><path d="M22 66h56M22 50h56M22 34h56" stroke="#f5a25d" stroke-width="8"/></svg><div><b>СТАЛЬКОНТАКТ</b><small>отдел продаж · Уральск</small></div></div>
+  <nav id="rail"></nav>
+  <div class="shelf-r"><button class="ib" onclick="tour()">▶ Сценарий</button><select class="rsel" id="rsel" aria-label="Роль"></select><div class="me" id="me">ДП</div></div>
+ </header>
+ <div class="tabs" id="tabs"></div>
+ <div class="crumb" id="crumb"></div>
+ <main class="main" style="max-width:1500px"><h1 id="ttl" class="vh">СтальКонтакт</h1><div id="content"></div></main>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+/* СтальКонтакт · демо для Ильяса (отдел продаж металлопроката, Уральск) · компания, клиенты, цены вымышленные */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n));
+const fmt2=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n);
+const tg=n=>fmt(n)+' ₸';
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const bar=w=>`<div class="bar"><i style="width:${Math.max(2,Math.min(100,w))}%"></i></div>`;
+const said=(q,a)=>`<div class="said"><b>ИЛЬЯС, ВСТРЕЧА 03.12</b><i>«${q}»</i>${a?`<div class="sa">${a}</div>`:''}</div>`;
+const tbl=(h,rows)=>`<div class="tw"><table class="t"><thead><tr>${h.map(x=>`<th${x[0]==='>'?' class="r"':''}>${x.replace(/^>/,'')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const strip=a=>`<div class="strip">${a.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b>${x[2]?`<i>${x[2]}</i>`:''}</div>`).join('')}</div>`;
+const hint=t=>`<div class="hint"><b>Подсказка:</b> ${t}</div>`;
+const tag=(t,c)=>`<span class="tag ${c||''}">${t}</span>`;
+
+const SEC=[
+ {k:'work',n:'Рабочее место',sub:[['ws','Рабочее место'],['tasks','Дела на сегодня'],['com','Звонки и WhatsApp']]},
+ {k:'sale',n:'Продажи',sub:[['funnel','Воронка'],['clients','Клиенты'],['defer','Отложенный спрос'],['invoice','Счёт · калькулятор металла'],['special','Спецзаказ']]},
+ {k:'ai',n:'ИИ-ассистент',sub:[['callsum','Сводка звонка'],['prompts','Правила ассистента'],['ailog','Журнал ИИ'],['plan','Подготовка к планёрке']]},
+ {k:'ops',n:'Склад и доставка',sub:[['stock','Склад филиала'],['mesh','Производство сетки'],['delivery','Доставка']]},
+ {k:'mgmt',n:'Руководителю',sub:[['kpi','KPI и план'],['handover','Передача клиентов'],['c1','Обмен с 1С']]},
+ {k:'sys',n:'О системе',sub:[['rights','Роли и права'],['launch','Стоимость и запуск']]}
+];
+const SECOF={},SUBN={},ALL=[];SEC.forEach(s=>s.sub.forEach(x=>{SECOF[x[0]]=s.k;SUBN[x[0]]=x[1];ALL.push(x[0])}));
+const ROLES={
+ 'Директор отдела продаж':{av:'ИЛ',n:'Ильяс',note:'всё: планёрка, KPI, правила ИИ, передача клиентов, обмен с 1С',s:ALL.slice()},
+ 'Менеджер':{av:'АЖ',n:'Айжан',note:'свои клиенты, дела, счета, спецзаказы, сводки звонков; чужих клиентов и зарплаты не видит',s:['ws','tasks','com','funnel','clients','defer','invoice','special','callsum','stock','mesh','delivery']},
+ 'Кассир / менеджер':{av:'ДН',n:'Данияр',note:'касса и розница: счёт, оплата, остатки, доставка',s:['ws','tasks','invoice','clients','stock','delivery','com']},
+ 'Логист':{av:'ЕР',n:'Ерлан',note:'заявки на доставку, машины, рейсы, отчёт за месяц, склад',s:['delivery','stock','mesh','tasks']}
+};
+let role='Директор отдела продаж',cur='ws';
+function allowed(k){return ROLES[role].s.indexOf(k)>=0}
+
+/* номенклатура: [код, наименование, ед, вес кг на ед (м/шт/м²), цена ₸ за т, остаток т, резерв т] */
+const P=[
+ ['A8','Арматура А500С Ø8','м',0.395,395000,6.2,0.4],['A10','Арматура А500С Ø10','м',0.617,389000,12.8,1.1],['A12','Арматура А500С Ø12','м',0.888,384000,38.5,6.0],
+ ['A14','Арматура А500С Ø14','м',1.21,382000,21.0,2.5],['A16','Арматура А500С Ø16','м',1.58,381000,27.4,4.0],['A20','Арматура А500С Ø20','м',2.47,379000,14.2,0],
+ ['A25','Арматура А500С Ø25','м',3.85,383000,6.1,0],['A32','Арматура А500С Ø32','м',6.31,389000,2.3,0],
+ ['TP40','Труба профильная 40×40×2','м',2.27,452000,7.6,0.6],['TP60','Труба профильная 60×60×3','м',5.19,447000,9.1,0],['TP80','Труба профильная 80×80×4','м',9.22,449000,4.0,1.2],
+ ['TK57','Труба круглая 57×3,5','м',4.62,441000,3.2,0],['TK108','Труба круглая 108×4','м',10.26,438000,5.5,0],
+ ['L3','Лист г/к 3 мм (1,25×2,5)','м²',23.55,418000,11.0,0],['L2X','Лист х/к 2 мм (1,25×2,5)','м²',15.7,436000,4.3,0],
+ ['U50','Уголок 50×5','м',3.77,409000,5.8,0],['SH12','Швеллер 12П','м',10.4,421000,8.9,1.5],['B20','Балка 20Б1','м',22.4,433000,12.0,0],
+ ['SK','Сетка кладочная 50×50 Ø4 (0,5×2 м)','шт',2.0,420000,1.6,0],['SA','Сетка арматурная 150×150 Ø8 (2×6 м)','шт',25.3,412000,3.0,0],
+ ['PN','Профнастил С8 0,45 (оцинк.)','м²',4.1,560000,2.7,0]
+];
+const byCode=c=>P.find(p=>p[0]===c);
+const freeT=p=>Math.max(0,p[5]-p[6]);
+
+/* клиенты: [название, менеджер, статус, сегмент, телефон, последний заказ, выручка 12 мес] */
+const MG=['Айжан','Тимур','Асель','Руслан','Данияр','Ольга'];
+let C=[
+ ['ТОО «ЖайыкСтройМонтаж»','Айжан','активный','подрядчик','+7 701 ··· 14 22','18.11',41200000],
+ ['ТОО «Батыс Құрылыс Групп»','Тимур','весной объект','генподрядчик','+7 705 ··· 30 18','02.10',63800000],
+ ['ИП Сериков · ангары','Асель','активный','частник / ИП','+7 777 ··· 61 03','27.11',8900000],
+ ['ТОО «Аксай Монтаж»','Айжан','спит','подрядчик','+7 702 ··· 77 41','14.07',12400000],
+ ['ТОО «ЗапКазАгроСервис»','Руслан','активный','агро','+7 708 ··· 05 90','21.11',15600000],
+ ['ТОО «Каскад-Строй»','Тимур','закрылась','подрядчик','+7 701 ··· 92 11','03.05',4100000],
+ ['ИП Нурланов · заборы и ворота','Данияр','активный','частник / ИП','+7 747 ··· 33 70','01.12',2700000],
+ ['ТОО «ЖК Самал Девелопмент»','Асель','весной объект','девелопер','+7 705 ··· 48 66','—',0],
+ ['ТОО «Орал Металл Конструкция»','Ольга','активный','металлоконструкции','+7 701 ··· 20 09','29.11',27300000],
+ ['ТОО «БетонСтрой-Уральск»','Руслан','спит','бетон / ЖБИ','+7 700 ··· 81 55','09.08',9800000]
+];
+/* память клиента: факты, которые ИИ вытащил из звонков и переписки */
+let MEM={
+ 0:[['Объект: школа на 600 мест, мкр. Северо-Восток — монолит, сдача сентябрь 2027','звонок 18.11'],['Берут арматуру Ø12–16 партиями по 15–20 т, всегда с резкой в размер','история заказов'],['Оплата 100% до отгрузки, доставка наша — бесплатно от 10 т','WhatsApp 20.11']],
+ 1:[['В марте 2027 стартует ЖК «Ақ Жайық», 3-я очередь — нужна арматура ~40 т и сетка','звонок 02.10'],['Снабженец Марат, решения принимает директор Бекзат','звонок 02.10'],['Просили цену с учётом объёма и отсрочку 14 дней','WhatsApp 05.10']],
+ 2:[['Строит 2 ангара под зерно, нужен профиль 80×80 и профнастил','звонок 27.11'],['Сам забирает, своя машина','история заказов']],
+ 3:[['С лета пауза: «ждём финансирование по объекту в Аксае»','звонок 14.07'],['Перезвонить в январе 2027','звонок 14.07']],
+ 4:[['Сезон ремонта зерносушилок — февраль–март, лист 3 мм и уголок','звонок 21.11']],
+ 5:[['Компания закрылась (сообщил бывший прораб), дебиторки нет','звонок 03.11 · ИИ отметил']],
+ 6:[['Каждую неделю труба 40×40 и 60×60 небольшими партиями','история заказов']],
+ 7:[['Новый девелопер, ЖК на 5 домов, котлован — апрель 2027','WhatsApp 26.11'],['Нужен расчёт по арматуре Ø10–25 на первый дом','WhatsApp 26.11']],
+ 8:[['Цех металлоконструкций, швеллер, балка, лист — каждую неделю','история заказов']],
+ 9:[['Сменили поставщика из-за цены в августе','звонок 09.08'],['Интересна доставка бесплатно от 10 т','звонок 09.08']]
+};
+/* дела: [кл, текст, время, источник ИИ/вручную, просрочено, выполнено] */
+let T=[
+ [1,'Позвонить Марату: подтвердить старт ЖК «Ақ Жайық» в марте, отправить расчёт на ~40 т','09:30','ИИ',1,0],
+ [0,'Счёт на арматуру Ø14 — 12 т с резкой 6 м, отправить в WhatsApp','10:00','вручную',0,0],
+ [7,'Отправить расчёт арматуры на первый дом ЖК (Ø10–25)','11:00','ИИ',0,0],
+ [4,'Пропущенный звонок 08:52 — перезвонить','11:30','ИИ',0,0],
+ [2,'Уточнить у Серикова сроки по второму ангару','14:00','ИИ',0,0],
+ [3,'Январь: перезвонить — финансирование по объекту в Аксае','15:00','ИИ',0,0],
+ [9,'Предложить доставку бесплатно от 10 т — вернуть клиента','16:00','вручную',0,0]
+];
+let sel=0;
+/* лента звонков и переписки по клиенту */
+const FEED={
+ 0:[['Звонок · 18.11 · 6 мин','Айжан ↔ прораб Ерболат','Нужна арматура Ø14 12 т к понедельнику, резка по 6 м. Спросили про сетку 150×150 — нужна в январе. Цена устроила.'],['WhatsApp · 20.11','Счёт № 1184 отправлен','Клиент: «оплатим сегодня, доставка в пятницу»']],
+ 1:[['Звонок · 02.10 · 9 мин','Тимур ↔ снабженец Марат','Сейчас объект заканчивается, нужно немного проката. Весной стартует 3-я очередь ЖК «Ақ Жайық», ориентировочно март — арматуры ~40 т и сетка. Просили лучшую цену на объём.'],['WhatsApp · 05.10','Марат','«По весне свяжитесь, будем считать вместе»']],
+ 7:[['WhatsApp · 26.11','Асель ↔ ТОО «ЖК Самал Девелопмент»','Новый ЖК, 5 домов, котлован в апреле. Просят расчёт по арматуре на первый дом.']]
+};
+
+/* счёт: калькулятор металла */
+let INV={code:'A14',mode:'т',qty:12,cut:6,cuts:0,cl:0};
+let LINES=[];let invN=1191;
+function calcLine(){const p=byCode(INV.code);let t;if(INV.mode==='т'){t=INV.qty}else{t=INV.qty*p[3]/1000}const m=p[3]?t*1000/p[3]:0;const cutsN=INV.cut>0&&p[2]==='м'?Math.ceil(m/INV.cut):0;const sum=t*p[4]+cutsN*0;return{p,t,m,cutsN,sum,cutSum:INV.cuts?cutsN*350:0}}
+function setInv(k,v){INV[k]=(k==='code'||k==='mode')?v:(k==='cuts'?(v?1:0):(parseFloat(String(v).replace(',','.'))||0));build()}
+function addLine(){const r=calcLine();if(r.t<=0){toast('Укажите количество.');return}LINES.push({code:r.p[0],n:r.p[1],t:r.t,m:r.m,cuts:INV.cuts?r.cutsN:0,sum:r.sum+r.cutSum,price:r.p[4]});build();toast(`Добавлено: ${esc(r.p[1])} — ${fmt2(r.t)} т.`)}
+function delLine(i){LINES.splice(i,1);build()}
+function makeInvoice(){if(!LINES.length){addLine();if(!LINES.length)return}const over=LINES.filter(l=>freeT(byCode(l.code))<l.t);LINES.forEach(l=>{const p=byCode(l.code);p[6]=+(p[6]+Math.min(l.t,freeT(p))).toFixed(2)});const total=LINES.reduce((a,l)=>a+l.sum,0);const tons=LINES.reduce((a,l)=>a+l.t,0);invN++;INVS.unshift([invN,INV.cl,total,tons,'выставлен',MG[0]]);SYNC.unshift(['сейчас','→ 1С','Счёт на оплату № '+invN,'ок']);
+ openM('Счёт № '+invN+' создан',`${esc(C[INV.cl][0])} · ${fmt2(tons)} т · ${tg(total)}`,`<div class="kv"><span>Резерв на складе филиала</span><b>${fmt2(tons)} т</b></div><div class="kv"><span>Ушёл в 1С</span><b>да, документ «Счёт на оплату»</b></div><div class="kv"><span>Отправлен клиенту</span><b>WhatsApp, PDF</b></div>${over.length?`<div class="said"><b>НЕ ХВАТАЕТ НА СКЛАДЕ</b><i>${over.map(l=>esc(l.n)).join(', ')}</i><div class="sa">Можно оформить спецзаказ — срок поставки появится в карточке.</div></div>`:''}<div class="btns"><button class="bt a" onclick="closeM();toDelivery(${invN})">Оформить доставку</button><button class="bt o" onclick="closeM();go('special')">Спецзаказ на недостающее</button></div>`);LINES=[];build()}
+let INVS=[[1184,0,4610000,12,'оплачен','Айжан'],[1187,8,2380000,5.4,'выставлен','Ольга'],[1188,6,318000,0.7,'оплачен','Данияр'],[1189,4,1920000,4.5,'выставлен','Руслан'],[1190,2,3150000,7.0,'оплачен','Асель']];
+
+/* доставка */
+let DLV=[[1184,0,'Северо-Восток, школа','КамАЗ 052','бесплатно','в пути','05.12'],[1188,6,'ул. Сырым Датулы 41','Газель 117','платно 8 000 ₸','доставлено','02.12'],[1190,2,'с. Подстепное, ангары','самовывоз','—','готово к отгрузке','04.12'],[1176,8,'промзона, цех','КамАЗ 052','бесплатно','доставлено','29.11'],[1179,4,'Зачаганск, база','КамАЗ 214','платно 15 000 ₸','доставлено','30.11']];
+let TRIPS={'КамАЗ 052':41,'КамАЗ 214':33,'Газель 117':58};
+function toDelivery(n){const inv=INVS.find(x=>x[0]===n);DLV.unshift([n,inv?inv[1]:0,'адрес из карточки клиента','назначить','бесплатно от 10 т','новая','завтра']);go('delivery');toast('Заявка на доставку создана из счёта — логист видит её в списке.')}
+function dlvNext(i){const order=['новая','назначена','готово к отгрузке','в пути','доставлено'];const d=DLV[i];let k=order.indexOf(d[5]);if(k<0)k=0;if(k<order.length-1){d[5]=order[k+1];if(d[3]==='назначить')d[3]='КамАЗ 214';if(d[5]==='доставлено'&&TRIPS[d[3]]!==undefined)TRIPS[d[3]]++;build();toast(`Доставка по счёту № ${d[0]}: <b>${d[5]}</b>. Клиенту ушло сообщение в WhatsApp.`)}else toast('Уже доставлено — рейс учтён в отчёте логиста.')}
+
+/* сетка */
+let MESH=[['М-311',0,'Сетка 150×150 Ø8, 2×6 м',120,'в работе','06.12'],['М-312',8,'Сетка 200×200 Ø10, 2×6 м',60,'заявка','09.12'],['М-309',4,'Сетка 100×100 Ø6, 2×4 м',200,'готово','02.12']];
+function meshNext(i){const o=['заявка','в работе','готово'];const m=MESH[i];const k=o.indexOf(m[4]);if(k<2){m[4]=o[k+1];build();toast(`Сетка ${m[0]}: <b>${m[4]}</b>${m[4]==='готово'?' — менеджер и клиент получили уведомление':''}.`)}else toast('Уже готово — можно отгружать.')}
+function meshNew(){MESH.unshift(['М-'+(313+MESH.length),INV.cl,'Сетка 150×150 Ø8, 2×6 м',80,'заявка','через 3 раб. дня']);build();toast('Заявка в цех создана. Срок готовности сразу виден в счёте и карточке клиента.')}
+
+/* спецзаказ */
+let SPEC=[['СЗ-44',1,'Арматура Ø36, 18 т','Актобе · завод группы','14 дней','ожидаем цену'],['СЗ-45',8,'Балка 30Б1, 6 т','поставщик РФ','21 день','заказано'],['СЗ-46',2,'Труба 159×6, 40 м','склад Атырау','5 дней','в пути']];
+function specNew(){SPEC.unshift(['СЗ-'+(47+SPEC.length-3),INV.cl,'Арматура Ø28, 9 т','склад Актобе','7 дней','запрос отправлен']);build();toast('Спецзаказ создан: запрос в филиал/на завод ушёл, срок поставки — в карточке клиента.')}
+
+/* ИИ */
+let PROMPTS=[
+ ['Анализ звонка','После каждого звонка: краткое резюме в 3 строки; объёмы и позиции металла; сроки и объекты клиента. Если клиент называет будущий объект или месяц — создай дело на 2 недели раньше этой даты. Факты сохрани в «Память клиента».',1],
+ ['Пропущенный звонок','Если звонок пропущен и клиент не перезвонил за 15 минут — создай дело «Перезвонить» ответственному менеджеру на ближайший час.',1],
+ ['Компания закрылась','Если в звонке или переписке клиент сообщает, что компания закрылась или больше не работает — переведи в статус «закрылась», убери из обзвона, напиши директору.',1],
+ ['Клиент засыпает','Если клиент со статусом «активный» не заказывал 45 дней — создай дело «Напомнить о себе» с предложением по его обычным позициям.',1],
+ ['Сводка к планёрке','Каждый понедельник 08:00: по каждому менеджеру — звонки, счета, пропущенные, просроченные дела, клиенты под риском ухода.',1]
+];
+function togglePrompt(i){PROMPTS[i][2]=PROMPTS[i][2]?0:1;build();toast(`Правило «${esc(PROMPTS[i][0])}» ${PROMPTS[i][2]?'включено':'выключено'}.`)}
+function editPrompt(i){openM('Правило: '+esc(PROMPTS[i][0]),'Пишите обычным языком — ассистент выполняет это правило для всех менеджеров.',`<textarea class="inp prm" id="prmtxt">${esc(PROMPTS[i][1])}</textarea><div class="btns"><button class="bt a" onclick="savePrompt(${i})">Сохранить</button></div>`)}
+function savePrompt(i){const el=document.getElementById('prmtxt');if(el)PROMPTS[i][1]=el.value;closeM();build();toast('Правило сохранено. Действует со следующего звонка.')}
+let CS={confirmed:0};
+const CSX=[['Отправить расчёт на ~40 т арматуры Ø12–16 и сетку','15.02.2027'],['Позвонить Марату: подтвердить старт 3-й очереди','01.03.2027'],['Предложить отсрочку 14 дней — согласовать с директором','сегодня']];
+function confirmTasks(){if(CS.confirmed){toast('Дела уже созданы.');return}CS.confirmed=1;CSX.forEach(x=>T.push([1,x[0],x[1],'ИИ',0,0]));MEM[1].unshift(['Март 2027: старт 3-й очереди ЖК «Ақ Жайық», ~40 т арматуры + сетка','сводка звонка · подтверждено']);build();toast('3 дела созданы, факт сохранён в памяти клиента. Даже если менеджер сменится — в марте дело всплывёт у нового.')}
+let AILOG=[['08:52','Пропущенный от ТОО «ЗапКазАгроСервис» → дело «Перезвонить» Руслану','Руслан',0.04],['09:14','Звонок Айжан ↔ «ЖайыкСтройМонтаж»: резюме, 2 факта в память','Айжан',0.11],['09:40','WhatsApp «ЖК Самал»: создано дело «Расчёт на первый дом»','Асель',0.07],['10:05','«Каскад-Строй» → статус «закрылась», убрана из обзвона','Тимур',0.03],['10:22','«Аксай Монтаж» 140 дней без заказа → дело «Напомнить о себе»','Айжан',0.02],['11:01','Звонок Тимур ↔ «Батыс Құрылыс»: дело на 01.03.2027','Тимур',0.12]];
+const TOK={Айжан:14.2,Тимур:18.6,Асель:11.9,Руслан:9.4,Данияр:6.1,Ольга:12.7};
+
+/* передача клиентов */
+let HO={from:'Тимур',to:'Асель',done:0};
+function setHO(k,v){HO[k]=v;HO.done=0;build()}
+function doHandover(){if(HO.from===HO.to){toast('Выберите разных менеджеров.');return}let n=0;C.forEach(c=>{if(c[1]===HO.from){c[1]=HO.to;n++}});T.forEach(t=>{});HO.done=n;build();toast(`${n} клиентов передано от ${esc(HO.from)} к ${esc(HO.to)}: история, звонки, переписка, память и будущие дела — у нового менеджера.`)}
+
+/* статус клиента */
+function setStatus(i,s){C[i][2]=s;build();toast(`«${esc(C[i][0])}»: статус «${esc(s)}».${s==='закрылась'?' Клиент убран из обзвона — новый менеджер не будет тратить на него время.':''}`)}
+function pick(i){sel=i;INV.cl=i;if(cur!=='ws')go('ws');else build()}
+function doneTask(i){T[i][5]=1;build();toast('Дело выполнено. Результат записан в ленту клиента.')}
+function newTask(){T.push([sel,'Перезвонить по итогам расчёта','завтра 10:00','вручную',0,0]);build();toast('Дело создано.')}
+
+/* 1С */
+let SYNC=[['10:41','← 1С','Оплата по счёту № 1190 (3 150 000 ₸)','ок'],['10:30','← 1С','Остатки склада Уральск: 21 позиция','ок'],['10:12','→ 1С','Реализация по счёту № 1188','ок'],['09:58','← 1С','Цены прайса на 04.12','ок'],['09:40','→ 1С','Новый контрагент ТОО «ЖК Самал Девелопмент» (БИН)','ок'],['09:02','→ 1С','Счёт на оплату № 1187','повтор · ок']];
+function syncNow(){SYNC.unshift(['сейчас','← 1С','Остатки и оплаты обновлены','ок']);build();toast('Обмен с 1С выполнен: остатки, цены и оплаты подтянуты.')}
+
+/* воронка */
+const STG=['Новый лид','Расчёт','Счёт выставлен','Оплачен','Отгрузка / доставка','Повтор'];
+let D=[[0,4,4610000,'Битрикс · сайт'],[1,1,0,'звонок'],[2,3,3150000,'WhatsApp'],[4,2,1920000,'звонок'],[6,5,318000,'касса'],[7,1,0,'WhatsApp'],[8,2,2380000,'WhatsApp'],[9,0,0,'Битрикс · сайт']];
+function mv(i,dir){D[i][1]=Math.max(0,Math.min(STG.length-1,D[i][1]+dir));build();toast(`«${esc(C[D[i][0]][0])}» → <b>${STG[D[i][1]]}</b>.`)}
+function newLead(){C.push(['ТОО «Новый клиент с сайта»','Руслан','активный','подрядчик','+7 7·· ··· ·· ··','—',0]);MEM[C.length-1]=[['Заявка с сайта: «нужна арматура Ø12 5 т, доставка в Деркул»','Битрикс · сайт']];D.unshift([C.length-1,0,0,'Битрикс · сайт']);T.unshift([C.length-1,'Новый лид с сайта — связаться за 15 минут','сейчас','ИИ',0,0]);build();toast('Лид с сайта (Битрикс) попал в воронку и в дела менеджера — ничего не теряется.')}
+
+const SC={};
+const icoA=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>`;
+SC.ws=()=>{const c=C[sel];const mem=MEM[sel]||[];const feed=FEED[sel]||[['История','—','Звонков и переписки пока нет — всё будет появляться здесь автоматически.']];const ord=INVS.filter(x=>x[1]===sel);
+ const todo=T.map((t,i)=>[t,i]).filter(x=>!x[0][5]);
+ return said('Нужно единое окно для менеджера: созвоны, карточка клиента, счёт на оплату, заявки на спецзаказ, сроки поставки, производство, доставка.','Слева — дела на сегодня (многие поставил ИИ-ассистент), в центре — клиент с памятью, справа — действия в один клик.')+
+ `<div class="ws">
+  <div><div class="pane"><h3>Дела на сегодня <small>${todo.length} открытых</small></h3>${todo.map(([t,i])=>`<div class="todo ${t[0]===sel?'on':''} ${t[4]?'late':''}" onclick="pick(${t[0]})"><b>${esc(t[2])} · ${esc(C[t[0]][0])}${t[3]==='ИИ'?'<span class="ai">ИИ</span>':''}</b><small>${esc(t[1])}${t[4]?' · просрочено':''}</small></div>`).join('')}<div class="pb"><button class="bt s o" onclick="newTask()">+ Дело</button> <button class="bt s o" onclick="newLead()">+ Лид с сайта</button></div></div></div>
+  <div><div class="pane"><h3>${esc(c[0])} <small>${esc(c[3])} · менеджер ${esc(c[1])}</small></h3><div class="pb">
+   <div class="kv"><span>Статус</span><b>${tag(esc(c[2]),c[2]==='активный'?'ok':c[2]==='закрылась'?'bad':'warn')}</b></div><div class="kv"><span>Телефон</span><b class="num">${esc(c[4])}</b></div><div class="kv"><span>Последний заказ</span><b>${esc(c[5])}</b></div><div class="kv"><span>Выручка за 12 мес</span><b class="num">${tg(c[6])}</b></div>
+   <h4 style="margin:14px 0 8px;font-size:13px">Память клиента <small style="color:var(--muted);font-weight:400">— останется при смене менеджера</small></h4>${mem.map(f=>`<div class="fact">${esc(f[0])}<small>${esc(f[1])}</small></div>`).join('')}
+   <h4 style="margin:14px 0 8px;font-size:13px">Звонки и переписка</h4><div class="feed">${feed.map(f=>`<div class="fi"><b>${esc(f[0])}</b><small>${esc(f[1])}</small><div class="sum">${esc(f[2])}</div></div>`).join('')}</div>
+   <h4 style="margin:14px 0 8px;font-size:13px">Счета</h4>${ord.length?tbl(['№','Тонн','>Сумма','Статус'],ord.map(o=>`<tr><td class="num">${o[0]}</td><td class="num">${fmt2(o[3])}</td><td class="r num">${tg(o[2])}</td><td>${tag(o[4],o[4]==='оплачен'?'ok':'')}</td></tr>`)):'<p class="note">Счетов пока нет.</p>'}
+   <div class="btns"><button class="bt s o" onclick="setStatus(${sel},'весной объект')">Отметить «будущий объект»</button><button class="bt s o" onclick="setStatus(${sel},'закрылась')">Компания закрылась</button></div>
+  </div></div></div>
+  <div class="wr"><div class="pane"><h3>Действия</h3><div class="pb"><div class="qa">
+   <button onclick="INV.cl=${sel};go('invoice')"><b>Счёт на оплату</b><span>калькулятор металла, резерв</span></button>
+   <button onclick="INV.cl=${sel};go('special')"><b>Спецзаказ</b><span>нет на складе — срок поставки</span></button>
+   <button onclick="INV.cl=${sel};meshNew()"><b>Сетка в цех</b><span>заявка на производство</span></button>
+   <button onclick="go('delivery')"><b>Доставка</b><span>машина, рейс, статус</span></button>
+   <button onclick="go('callsum')"><b>Сводка звонка</b><span>что сказал клиент</span></button>
+   <button onclick="toast('Набор с IP-телефонии: звонок записывается, ИИ сделает сводку.')"><b>Позвонить</b><span>запись и сводка</span></button>
+  </div></div></div>
+  <div class="pane"><h3>Клиенты менеджера</h3>${C.map((x,i)=>`<div class="todo ${i===sel?'on':''}" onclick="pick(${i})"><b>${esc(x[0])}</b><small>${esc(x[2])} · ${esc(x[1])}</small></div>`).slice(0,6).join('')}</div></div>
+ </div>`};
+SC.tasks=()=>{const open=T.map((t,i)=>[t,i]);return strip([['Открытых',open.filter(x=>!x[0][5]).length,'на сегодня и вперёд'],['Поставил ИИ',T.filter(t=>t[3]==='ИИ').length,'из звонков и переписки'],['Просрочено',T.filter(t=>t[4]&&!t[5]).length,'видит директор'],['Выполнено',T.filter(t=>t[5]).length,'сегодня']])+
+ hint('Дела ставятся сами: пропущенный звонок, «перезвоните в январе», «в марте объект», 45 дней без заказа. Менеджеру не нужно держать это в голове.')+
+ `<div class="box"><h3>Все дела</h3>${tbl(['Когда','Клиент','Что сделать','Источник','Статус',''],open.map(([t,i])=>`<tr class="${t[4]&&!t[5]?'hl':''}"><td class="num">${esc(t[2])}</td><td><a onclick="pick(${t[0]})" style="cursor:pointer;text-decoration:underline">${esc(C[t[0]][0])}</a></td><td>${esc(t[1])}</td><td>${t[3]==='ИИ'?tag('ИИ-ассистент','ok'):tag('вручную')}</td><td>${t[5]?tag('выполнено','ok'):t[4]?tag('просрочено','bad'):tag('открыто')}</td><td>${t[5]?'':`<button class="bt s" onclick="doneTask(${i})">Готово</button>`}</td></tr>`))}</div>`};
+SC.com=()=>`<div class="g2"><div class="box"><h3>Звонки сегодня <small>IP-телефония, запись всех звонков</small></h3>${tbl(['Время','Клиент','Менеджер','Длит.','ИИ'],[['08:52',4,'Руслан','пропущен','дело «Перезвонить»'],['09:14',0,'Айжан','6:12','сводка + 2 факта'],['10:48',2,'Асель','3:40','сводка'],['11:01',1,'Тимур','9:05','дело на 01.03.2027'],['11:20',6,'Данияр','1:10','сводка']].map(r=>`<tr><td class="num">${r[0]}</td><td>${esc(C[r[1]][0])}</td><td>${r[2]}</td><td class="num">${r[3]}</td><td>${r[4]}</td></tr>`))}<div class="btns"><button class="bt" onclick="go('callsum')">Открыть сводку звонка</button></div></div>
+ <div class="box"><h3>WhatsApp — общий номер филиала</h3><div class="chat"><div class="chl"><div class="on">ЖайыкСтройМонтаж<small>«оплатим сегодня»</small></div><div>ЖК Самал Девелопмент<small>«пришлите расчёт»</small></div><div>ИП Нурланов<small>«труба 40×40 есть?»</small></div></div><div class="chm"><div class="msg">Добрый день! Счёт получили, оплатим сегодня. Доставка в пятницу к 9 утра?</div><div class="msg me">Да, машина будет в 8:30. Резка по 6 м, бирки на пачках.</div><div class="msg">Отлично, спасибо!</div><div class="btns"><button class="bt s" onclick="toast('Шаблон «Счёт» отправлен с PDF.')">Шаблон: счёт</button><button class="bt s o" onclick="toast('Переписка привязана к карточке клиента и сделке.')">В карточку</button></div></div></div><p class="note">Переписка не теряется при смене менеджера: она принадлежит компании, а не телефону сотрудника.</p></div></div>`;
+SC.funnel=()=>hint('Лиды из Битрикс (форма на сайте), звонков и WhatsApp попадают в одну воронку. Стрелки — перевести сделку.')+`<div class="kan">${STG.map((s,k)=>`<div class="col"><h4>${s}<span>${D.filter(d=>d[1]===k).length}</span></h4>${D.map((d,i)=>[d,i]).filter(x=>x[0][1]===k).map(([d,i])=>`<div class="dl ${d[2]>2000000?'hot':''}" onclick="pick(${d[0]})"><b>${esc(C[d[0]][0])}</b>${d[2]?tg(d[2]):'расчёт'} · ${esc(d[3])}<div class="btns" style="margin-top:6px"><button class="bt s o" onclick="event.stopPropagation();mv(${i},-1)">←</button><button class="bt s o" onclick="event.stopPropagation();mv(${i},1)">→</button></div></div>`).join('')}</div>`).join('')}</div><div class="btns"><button class="bt a" onclick="newLead()">Пришёл лид с сайта</button></div><p class="note">Повтор — клиенты, которым ИИ напомнит о себе по их циклу закупок.</p>`;
+SC.clients=()=>{const seg=['активный','весной объект','спит','закрылась'];return strip(seg.map(s=>[s,C.filter(c=>c[2]===s).length,s==='закрылась'?'не звоним':s==='спит'?'вернуть':'']))+
+ `<div class="box"><h3>База клиентов филиала</h3>${tbl(['Клиент','Сегмент','Менеджер','Статус','Посл. заказ','>Выручка 12 мес',''],C.map((c,i)=>`<tr><td><b>${esc(c[0])}</b></td><td>${esc(c[3])}</td><td>${esc(c[1])}</td><td>${tag(esc(c[2]),c[2]==='активный'?'ok':c[2]==='закрылась'?'bad':'warn')}</td><td class="num">${esc(c[5])}</td><td class="r num">${tg(c[6])}</td><td><button class="bt s o" onclick="pick(${i})">Открыть</button></td></tr>`))}<p class="note">Статус «закрылась» ставит ИИ по звонку или менеджер — такие клиенты не попадают в обзвон новым сотрудникам.</p></div>`};
+SC.defer=()=>{const M=['Янв 2027','Фев 2027','Мар 2027','Апр 2027','Май 2027','Июн 2027'];const ev=[[0,3,'Перезвонить: финансирование Аксай','—'],[1,4,'Сезон ремонта сушилок: лист, уголок','~6 т'],[2,1,'ЖК «Ақ Жайық», 3-я очередь','~40 т'],[3,7,'ЖК, котлован первого дома','~55 т'],[2,0,'Сетка 150×150 для школы','~8 т'],[4,2,'Ангар № 2: профиль и профнастил','~5 т']];
+ return said('В марте будет объект… менеджер может смениться, и про эту компанию все благополучно забудут.','Будущий спрос из звонков собирается в календарь. Дело на звонок ставится заранее и достаётся тому, кто ведёт клиента сейчас.')+
+ strip([['Будущих объектов',ev.length,'из звонков и переписки'],['Объём',fmt(119)+' т','ориентировочно'],['В деньгах','≈ '+tg(119*385000),'по средней цене']])+
+ `<div class="box"><h3>Календарь отложенного спроса</h3><div class="cal">${M.map((m,k)=>`<div><h4>${m}</h4>${ev.filter(e=>e[0]===k).map(e=>`<div class="dl hot" onclick="pick(${e[1]})"><b>${esc(C[e[1]][0])}</b>${esc(e[2])}<br><span class="num">${e[3]}</span></div>`).join('')||'<p class="note">—</p>'}</div>`).join('')}</div></div>`};
+SC.invoice=()=>{const r=calcLine();const p=r.p;const fr=freeT(p);const total=LINES.reduce((a,l)=>a+l.sum,0);
+ return hint('Выберите позицию, введите метры или тонны — система пересчитает вес и сумму, покажет свободный остаток и стоимость резки. «Выставить» — резерв на складе, счёт в 1С и клиенту в WhatsApp.')+
+ `<div class="g31"><div class="box"><h3>Позиция <small>клиент: ${esc(C[INV.cl][0])}</small></h3>
+ <div class="g3"><label>Клиент<select class="inp" onchange="setInv('cl',this.value)">${C.map((c,i)=>`<option value="${i}" ${i===INV.cl?'selected':''}>${esc(c[0])}</option>`).join('')}</select></label>
+ <label>Металл<select class="inp" onchange="setInv('code',this.value)">${P.map(x=>`<option value="${x[0]}" ${x[0]===INV.code?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label>
+ <label>Ед. ввода<select class="inp" onchange="setInv('mode',this.value)"><option ${INV.mode==='т'?'selected':''}>т</option><option value="ед" ${INV.mode==='ед'?'selected':''}>${esc(p[2])}</option></select></label></div>
+ <div class="g3" style="margin-top:10px"><label>Количество (${INV.mode==='т'?'т':esc(p[2])})<input class="inp" value="${INV.qty}" onchange="setInv('qty',this.value)"></label><label>Резка в размер, м<input class="inp" value="${INV.cut}" onchange="setInv('cut',this.value)"></label><label><br><input type="checkbox" ${INV.cuts?'checked':''} onchange="setInv('cuts',this.checked)"> резать (350 ₸ за рез)</label></div>
+ <div class="kv" style="margin-top:10px"><span>Вес</span><b class="num">${fmt2(r.t)} т</b></div><div class="kv"><span>Длина / площадь / штук</span><b class="num">${fmt(r.m)} ${esc(p[2])}</b></div><div class="kv"><span>Цена за тонну</span><b class="num">${tg(p[4])}</b></div><div class="kv"><span>Резов</span><b class="num">${INV.cuts?r.cutsN+' · '+tg(r.cutSum):'—'}</b></div><div class="kv"><span>Сумма</span><b class="num">${tg(r.sum+r.cutSum)}</b></div>
+ <div class="kv"><span>Свободно на складе Уральск</span><b>${fr>=r.t?tag(fmt2(fr)+' т','ok'):tag(fmt2(fr)+' т — не хватает','bad')}</b></div>
+ <div class="btns"><button class="bt" onclick="addLine()">Добавить в счёт</button>${fr<r.t?`<button class="bt o" onclick="go('special')">Спецзаказ</button>`:''}</div></div>
+ <div class="box"><h3>Счёт <small>${LINES.length} строк</small></h3>${LINES.length?tbl(['Позиция','>т','>Сумма',''],LINES.map((l,i)=>`<tr><td>${esc(l.n)}${l.cuts?` · рез ${l.cuts}`:''}</td><td class="r num">${fmt2(l.t)}</td><td class="r num">${tg(l.sum)}</td><td><button class="bt s o" onclick="delLine(${i})">×</button></td></tr>`)):'<p class="note">Добавьте позиции слева.</p>'}<div class="kv"><span>Итого</span><b class="num">${tg(total)}</b></div><div class="btns"><button class="bt a" onclick="makeInvoice()">Выставить счёт</button></div><p class="note">Счёт создаётся в портале и сразу уходит в 1С документом «Счёт на оплату». Оплата вернётся из 1С автоматически.</p></div></div>
+ <div class="box"><h3>Последние счета филиала</h3>${tbl(['№','Клиент','>т','>Сумма','Статус','Менеджер'],INVS.map(o=>`<tr><td class="num">${o[0]}</td><td>${esc(C[o[1]][0])}</td><td class="r num">${fmt2(o[3])}</td><td class="r num">${tg(o[2])}</td><td>${tag(o[4],o[4]==='оплачен'?'ok':'')}</td><td>${esc(o[5])}</td></tr>`))}</div>`};
+SC.special=()=>said('Заявки на спецзаказ, сроки поставки — всё должно быть в одном окне.','Нет нужного профиля на складе — запрос в другой филиал или на завод группы, срок и статус видны менеджеру и клиенту.')+
+ `<div class="box"><h3>Спецзаказы</h3>${tbl(['№','Клиент','Что','Откуда','Срок','Статус'],SPEC.map(s=>`<tr><td class="num">${s[0]}</td><td>${esc(C[s[1]][0])}</td><td>${esc(s[2])}</td><td>${esc(s[3])}</td><td>${esc(s[4])}</td><td>${tag(esc(s[5]),s[5]==='в пути'?'ok':'warn')}</td></tr>`))}<div class="btns"><button class="bt a" onclick="specNew()">Новый спецзаказ</button></div><p class="note">Когда товар приходит на склад филиала — менеджер получает дело «Сообщить клиенту», клиенту уходит WhatsApp.</p></div>`;
+SC.callsum=()=>said('Нужно, чтобы ИИ в реальном времени отслеживал взаимодействие с клиентами и на основании этого создавал напоминания.','Так выглядит звонок после обработки ассистентом: запись, текст, резюме и дела — менеджер подтверждает одной кнопкой.')+
+ `<div class="g31"><div class="box"><h3>Звонок · Тимур ↔ ТОО «Батыс Құрылыс Групп» <small>02.10 · 9:05</small></h3><div class="kv"><span>Запись</span><b><button class="bt s o" onclick="toast('Воспроизведение записи звонка (демо).')">▶ Слушать</button></b></div>
+ <h4 style="margin:12px 0 6px;font-size:13px">Текст звонка (фрагмент)</h4><div class="fi"><div class="sum">— Марат, добрый день, по текущему объекту что-то ещё нужно?<br>— Сейчас заканчиваем, немного проката добрать. А весной у нас стартует третья очередь «Ақ Жайық», где-то в марте. Там арматуры тонн сорок и сетка.<br>— Подготовим расчёт заранее. По цене на объём договоримся.<br>— Да, и по отсрочке подумайте, дней четырнадцать.</div></div></div>
+ <div class="box"><h3>Резюме ИИ</h3><p style="font-size:13px">Текущий объект закрывают. <b>Март 2027 — старт 3-й очереди ЖК «Ақ Жайық»</b>: арматура ~40 т, сетка. Ждут цену на объём и отсрочку 14 дней.</p>
+ <h4 style="margin:12px 0 6px;font-size:13px">Предложенные дела</h4>${CSX.map(x=>`<div class="kv"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('')}<div class="btns"><button class="bt a" onclick="confirmTasks()">${CS.confirmed?'Дела созданы ✓':'Подтвердить дела'}</button><button class="bt o" onclick="pick(1)">Карточка клиента</button></div></div></div>`;
+SC.prompts=()=>hint('Ассистент работает по правилам, которые директор пишет обычным языком. Можно править, включать и выключать без программиста.')+
+ `<div class="box"><h3>Правила ассистента</h3>${tbl(['Правило','Что делает','Статус',''],PROMPTS.map((p,i)=>`<tr><td><b>${esc(p[0])}</b></td><td>${esc(p[1])}</td><td>${p[2]?tag('вкл','ok'):tag('выкл')}</td><td><button class="bt s o" onclick="editPrompt(${i})">Изменить</button> <button class="bt s o" onclick="togglePrompt(${i})">${p[2]?'Выкл':'Вкл'}</button></td></tr>`))}</div>`;
+SC.ailog=()=>{const tot=Object.values(TOK).reduce((a,b)=>a+b,0);return strip([['Действий ИИ сегодня',AILOG.length,''],['Расход токенов, ноябрь','$'+fmt2(tot),'≈ '+tg(tot*520)],['На менеджера в месяц','$'+fmt2(tot/6),'ориентир 10–50 $']])+
+ `<div class="g31"><div class="box"><h3>Что сделал ассистент</h3>${tbl(['Время','Действие','Менеджер','>$'],AILOG.map(l=>`<tr><td class="num">${l[0]}</td><td>${esc(l[1])}</td><td>${l[2]}</td><td class="r num">${fmt2(l[3])}</td></tr>`))}</div>
+ <div class="box"><h3>Токены по менеджерам</h3>${Object.entries(TOK).map(([k,v])=>`<div class="kv"><span>${k}</span><b class="num">$${fmt2(v)}</b></div>`).join('')}<p class="note">Оплачивается провайдеру ИИ по факту. Можно поставить лимит на менеджера.</p></div></div>`};
+SC.plan=()=>{const R=[['Айжан',46,9,1,0,'«Аксай Монтаж» спит 140 дней'],['Тимур',38,6,3,2,'«Батыс Құрылыс»: ждут цену к марту'],['Асель',41,7,0,0,'—'],['Руслан',29,5,2,1,'пропущенный от «ЗапКазАгро» не перезвонили 3 ч'],['Данияр',63,14,0,0,'касса: 11 розничных счетов'],['Ольга',35,8,1,0,'«Орал Металл»: снижение объёма 20%']];
+ return said('Чтобы ИИ сделал анализ к планёрке.','Каждый понедельник в 08:00 директор получает сводку по менеджерам — с цифрами и рисками.')+
+ `<div class="box"><h3>Неделя 30.11–04.12 <small>сводка ИИ</small></h3>${tbl(['Менеджер','>Звонков','>Счетов','>Пропущено','>Просрочено','Риск'],R.map(r=>`<tr class="${r[3]>1?'hl':''}"><td><b>${r[0]}</b></td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td><td class="r num">${r[3]}</td><td class="r num">${r[4]}</td><td>${esc(r[5])}</td></tr>`))}</div>
+ <div class="box"><h3>Выводы ассистента</h3><div class="fact">У Тимура 2 просроченных дела и 3 пропущенных — перераспределить входящие на среду-четверг.<small>звонки и дела</small></div><div class="fact">3 клиента «спят» больше 90 дней на сумму ≈ 22 млн ₸ годовой выручки — предложить доставку бесплатно от 10 т.<small>база клиентов</small></div><div class="fact">Отложенный спрос на март–апрель ≈ 95 т — подготовить расчёты в феврале.<small>календарь спроса</small></div><div class="btns"><button class="bt" onclick="toast('Сводка отправлена директору в Telegram и на почту.')">Отправить сводку</button><button class="bt o" onclick="go('defer')">Отложенный спрос</button></div></div>`};
+SC.stock=()=>hint('Остатки и цены приходят из 1С. Счёт ставит резерв — два менеджера не продадут одну пачку.')+
+ `<div class="box"><h3>Склад филиала Уральск</h3>${tbl(['Позиция','Ед.','кг/ед','>Остаток, т','>Резерв, т','>Свободно, т','>Цена ₸/т'],P.map(p=>`<tr class="${freeT(p)<1?'hl':''}"><td>${esc(p[1])}</td><td>${esc(p[2])}</td><td class="num">${fmt2(p[3])}</td><td class="r num">${fmt2(p[5])}</td><td class="r num">${fmt2(p[6])}</td><td class="r num">${fmt2(freeT(p))}</td><td class="r num">${fmt(p[4])}</td></tr>`))}<p class="note">Строки, где свободно меньше 1 т, подсвечены — по ним предлагается спецзаказ.</p></div>`;
+SC.mesh=()=>`<div class="box"><h3>Производство арматурной сетки</h3>${tbl(['№','Клиент','Что','>Шт','Статус','Готово к',''],MESH.map((m,i)=>`<tr><td class="num">${m[0]}</td><td>${esc(C[m[1]][0])}</td><td>${esc(m[2])}</td><td class="r num">${m[3]}</td><td>${tag(m[4],m[4]==='готово'?'ok':m[4]==='в работе'?'warn':'')}</td><td>${esc(m[5])}</td><td><button class="bt s o" onclick="meshNext(${i})">Следующий этап</button></td></tr>`))}<div class="btns"><button class="bt a" onclick="meshNew()">Новая заявка в цех</button></div><p class="note">Срок готовности сетки виден менеджеру прямо в счёте и карточке клиента. Списание проволоки и арматуры на сетку — в 1С, как сейчас.</p></div>`+
+ strip([['В работе',MESH.filter(m=>m[4]==='в работе').length,'заявок'],['В очереди',MESH.filter(m=>m[4]==='заявка').length,''],['Готово',MESH.filter(m=>m[4]==='готово').length,'к отгрузке']]);
+SC.delivery=()=>{const tot=Object.values(TRIPS).reduce((a,b)=>a+b,0);return said('Логист вручную считает, сколько поездок за месяц. Было бы идеально, чтобы это автоматически считалось.','Доставка оформляется из счёта, статус двигает логист, рейсы считаются сами.')+
+ strip([['Рейсов за ноябрь',tot,'по всем машинам'],['Платных',tot-61,'доход ≈ '+tg((tot-61)*11000)],['Бесплатных (от 10 т)',61,''],['Сегодня в пути',DLV.filter(d=>d[5]==='в пути').length,'']])+
+ `<div class="g31"><div class="box"><h3>Заявки на доставку</h3>${tbl(['Счёт','Клиент','Куда','Машина','Оплата','Статус','Дата',''],DLV.map((d,i)=>`<tr><td class="num">${d[0]}</td><td>${esc(C[d[1]][0])}</td><td>${esc(d[2])}</td><td>${esc(d[3])}</td><td>${esc(d[4])}</td><td>${tag(esc(d[5]),d[5]==='доставлено'?'ok':d[5]==='в пути'?'warn':'')}</td><td class="num">${esc(d[6])}</td><td><button class="bt s o" onclick="dlvNext(${i})">Дальше</button></td></tr>`))}</div>
+ <div class="box"><h3>Рейсы за месяц</h3>${Object.entries(TRIPS).map(([k,v])=>`<div class="truck"><svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true"><rect x="1" y="3" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 6h5l4 4v3h-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="15" r="2" fill="currentColor"/><circle cx="21" cy="15" r="2" fill="currentColor"/></svg><span style="flex:1">${k}</span><b class="num">${v}</b></div>`).join('')}<div class="btns"><button class="bt s" onclick="toast('Отчёт по рейсам за ноябрь выгружен в Excel.')">Отчёт в Excel</button></div></div></div>`};
+SC.kpi=()=>{const R=[['Айжан',52,48.6,9,'стабильно'],['Тимур',50,38.1,6,'ниже плана'],['Асель',45,46.9,7,'план выполнен'],['Руслан',40,31.2,5,'ниже плана'],['Данияр',20,22.4,14,'план выполнен'],['Ольга',45,41.0,8,'стабильно']];
+ return strip([['Выручка ноябрь','228,2 млн ₸','план 252 млн'],['Отгружено','594 т','арматура 61%'],['Средний чек','2,7 млн ₸',''],['Конверсия лид → счёт','34%','+6 п.п.']])+
+ `<div class="box"><h3>План и факт по менеджерам <small>ноябрь, млн ₸</small></h3>${tbl(['Менеджер','>План','>Факт','%','>Сделок','Оценка'],R.map(r=>`<tr><td><b>${r[0]}</b></td><td class="r num">${r[1]}</td><td class="r num">${fmt2(r[2])}</td><td style="min-width:140px">${bar(pct(r[2],r[1]))}<span class="num">${pct(r[2],r[1])}%</span></td><td class="r num">${r[3]}</td><td>${r[4]}</td></tr>`))}<p class="note">Зарплата: оклад + % от выполнения плана — формулу задаёт директор, расчёт идёт по оплаченным счетам из 1С.</p></div>`};
+SC.handover=()=>{const n=C.filter(c=>c[1]===HO.from).length;return said('Менеджер может смениться… и про эту компанию все благополучно забудут.','При увольнении все клиенты передаются одним действием — с историей, звонками, памятью и будущими делами.')+
+ `<div class="box"><h3>Передать клиентов</h3><div class="g3"><label>От кого<select class="inp" onchange="setHO('from',this.value)">${MG.map(m=>`<option ${m===HO.from?'selected':''}>${m}</option>`).join('')}</select></label><label>Кому<select class="inp" onchange="setHO('to',this.value)">${MG.map(m=>`<option ${m===HO.to?'selected':''}>${m}</option>`).join('')}</select></label><label><br><button class="bt a" onclick="doHandover()">Передать ${n} клиентов</button></label></div>
+ ${HO.done?`<p class="note" style="color:var(--ok)">Передано ${HO.done} клиентов. Новый менеджер видит всё, что знал предыдущий.</p>`:''}
+ ${tbl(['Клиент','Менеджер','Статус','Фактов в памяти'],C.map((c,i)=>`<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${esc(c[2])}</td><td class="num">${(MEM[i]||[]).length}</td></tr>`))}</div>`};
+SC.c1=()=>said('1С у нас основная программа: через неё счета на оплату, склад, производство.','1С остаётся основой учёта. Портал — удобное окно менеджера, данные ходят в обе стороны.')+
+ `<div class="g2"><div class="box"><h3>Из портала в 1С</h3><div class="kv"><span>Счета на оплату</span><b>сразу</b></div><div class="kv"><span>Новые контрагенты (БИН, реквизиты)</span><b>сразу</b></div><div class="kv"><span>Реализации при отгрузке</span><b>сразу</b></div><div class="kv"><span>Заявки на сетку</span><b>сразу</b></div></div>
+ <div class="box"><h3>Из 1С в портал</h3><div class="kv"><span>Остатки склада филиала</span><b>каждые 10 мин</b></div><div class="kv"><span>Цены прайса</span><b>каждые 10 мин</b></div><div class="kv"><span>Оплаты по счетам</span><b>каждые 5 мин</b></div><div class="kv"><span>Долги клиентов</span><b>каждый час</b></div></div></div>
+ <div class="box"><h3>Журнал обмена <small>1С:Предприятие 8.3</small></h3>${tbl(['Время','Направление','Что','Статус'],SYNC.map(s=>`<tr><td class="num">${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2])}</td><td>${tag(esc(s[3]),'ok')}</td></tr>`))}<div class="btns"><button class="bt" onclick="syncNow()">Обменяться сейчас</button></div></div>`;
+SC.rights=()=>`<div class="box"><h3>Роли и права</h3>${tbl(['Роль','Кто','Что может'],Object.entries(ROLES).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.n)}</td><td>${esc(v.note)}</td></tr>`))}<p class="note">Менеджер видит своих клиентов и общий список, чтобы не было дублей. Правила ИИ, KPI и передачу клиентов меняет только директор. Битрикс для лидов с сайта можно оставить — лиды придут сюда.</p></div>`+
+ `<div class="box"><h3>Масштабирование на другие филиалы</h3><p style="font-size:13px">Система рассчитана на один филиал (Уральск, 6 менеджеров). Подключение других филиалов — отдельной опцией: свой склад, свои менеджеры, общий справочник металла и общий директорский отчёт.</p></div>`;
+SC.launch=()=>strip([['Портал','2 500 000 ₸','4–6 недель + полировка'],['Обмен с 1С','800 000 ₸','полный, в обе стороны'],['ИИ-ассистент','400 000 ₸','правила без программиста'],['Итого','3 700 000 ₸','30 / 40 / 30']])+
+ `<div class="box"><h3>Что входит</h3><div class="kv"><span>Рабочее место менеджера, карточка, память клиента, дела</span><b>портал</b></div><div class="kv"><span>Воронка, счета с калькулятором, спецзаказ, сетка, доставка, KPI</span><b>портал</b></div><div class="kv"><span>WhatsApp, IP-телефония с записью, лиды из Битрикс</span><b>портал</b></div><div class="kv"><span>Счета, реализации, контрагенты → 1С; остатки, цены, оплаты ← 1С</span><b>обмен с 1С</b></div><div class="kv"><span>Сводки звонков, дела из разговоров, сводка к планёрке</span><b>ИИ-ассистент</b></div>
+ <p class="note">Ежемесячно провайдерам: токены ИИ ≈ 10–50 $ на менеджера, WhatsApp ≈ 5 000 ₸, IP-телефония 15–20 тыс. ₸, сервер 0–15 тыс. ₸. Подписки за систему нет.</p></div>`;
+
+function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="role" onclick="enter('${esc(k)}')"><div class="rav">${v.av}</div><div><b>${esc(k)}</b><span>${esc(v.n)} · ${esc(v.note)}</span></div></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
+function enter(k){role=ROLES[k]?k:'Директор отдела продаж';document.getElementById('gate').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('rsel').value=role;document.getElementById('me').textContent=ROLES[role].av;if(!allowed(cur))cur=ROLES[role].s[0];build()}
+function switchRole(k){role=k;document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role;if(!allowed(cur))cur=ROLES[role].s[0];build();toast(`Роль <b>${esc(role)}</b>: ${esc(ROLES[role].note)}.`)}
+function goSec(k){const S=SEC.find(x=>x.k===k);const f=S.sub.find(x=>allowed(x[0]));if(f)go(f[0])}
+function buildRail(){const vis=SEC.filter(s=>s.sub.some(x=>allowed(x[0])));document.getElementById('rail').innerHTML=vis.map((s,i)=>`<div class="ri ${s.k===SECOF[cur]?'on':''}" onclick="goSec('${s.k}')"><span>${String(i+1).padStart(2,'0')}</span>${s.n}</div>`).join('');
+ const S=SEC.find(x=>x.k===SECOF[cur]);document.getElementById('tabs').innerHTML=S.sub.filter(x=>allowed(x[0])).map(x=>`<a class="${x[0]===cur?'on':''}" onclick="go('${x[0]}')">${esc(x[1])}</a>`).join('');
+ document.getElementById('crumb').innerHTML=`${esc(S.n)} / <b>${esc(SUBN[cur])}</b> · ${esc(role)}, ${esc(ROLES[role].n)}`}
+function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildRail();document.getElementById('ttl').textContent=SUBN[cur];document.getElementById('content').innerHTML=SC[cur]();try{history.replaceState(null,'','?s='+cur)}catch(e){}}
+function go(k){if(!allowed(k)){toast('Этой роли раздел недоступен — так работают права. Переключите роль.');return}cur=k;build();window.scrollTo(0,0)}
+function openM(t,s,b){document.getElementById('mt').innerHTML=t;document.getElementById('ms').innerHTML=s;document.getElementById('mbody').innerHTML=b;document.getElementById('mbg').classList.add('show')}
+function closeM(){document.getElementById('mbg').classList.remove('show')}
+let tt=null;function toast(m){const t=document.getElementById('toast');t.innerHTML=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),6000)}
+const TOUR=[['ws','1 · Рабочее место: дела, карточка с памятью, действия в один клик.'],['callsum','2 · ИИ разобрал звонок: «в марте объект» → дело на март.'],['defer','3 · Отложенный спрос: будущие объекты в календаре.'],['invoice','4 · Счёт: калькулятор металла, резерв, 1С, WhatsApp.'],['mesh','5 · Сетка в цех — срок виден менеджеру.'],['delivery','6 · Доставка из счёта, рейсы считаются сами.'],['plan','7 · Сводка к планёрке по менеджерам.'],['handover','8 · Менеджер уволился — клиенты передаются со всей историей.'],['c1','9 · Обмен с 1С в обе стороны.'],['prompts','10 · Правила ассистента — без программиста.']];
+let ti=-1,tRun=false;function tour(){if(tRun){tRun=false;return}tRun=true;ti=-1;step()}
+function step(){if(!tRun)return;ti++;if(ti>=TOUR.length){tRun=false;toast('Сценарий закончен — всё кликается.');return}const [k,m]=TOUR[ti];if(!allowed(k))switchRole('Директор отдела продаж');cur=k;build();toast('<b>'+m+'</b>');setTimeout(step,5200)}
+function stopTour(){tRun=false}
+(function(){renderRoles();document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();tRun=false}});
+ let q='';try{q=new URLSearchParams(location.search).get('s')||''}catch(e){}
+ if(q&&SECOF[q]){const r=Object.keys(ROLES).find(k=>ROLES[k].s.indexOf(q)>=0);if(r){cur=q;enter(r)}}})();
+
+</script>
+</body></html>
