@@ -34,6 +34,10 @@ def build(name):
         tag = '<script src="/app/%s.js"></script>' % name
         assert tag in st, 'нет подключения ' + tag
         st = st.replace(tag, '<script>\n' + inline_assets(js).replace('</script>', '<\\/script>') + '\n</script>', 1)
+    # дополнительные модули демо: app/<имя>-*.js (подключены отдельными тегами)
+    for extra in re.findall(r'<script src="/app/(%s-[a-z0-9-]+)\.js"></script>' % re.escape(name), st):
+        js = open(os.path.join(ROOT, 'app', extra + '.js'), encoding='utf-8').read()
+        st = st.replace('<script src="/app/%s.js"></script>' % extra, '<script>\n' + inline_assets(js).replace('</script>', '<\\/script>') + '\n</script>', 1)
     st = inline_assets(st)
     left = re.findall(r'''["'(]/app/[^"')\s]+''', st)
     assert not left, 'остались ссылки на /app/: ' + ', '.join(sorted(set(left))[:5])
