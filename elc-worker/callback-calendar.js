@@ -18,6 +18,16 @@ export async function handleCallbackCalendar(request,env,deps){
  const ids=[...new Set([me.canonicalUid,...(me.matchUids||[])].filter(Boolean))],marks=ids.map(()=>'?').join(',')||"''";
  const own=`(t.responsible_uid IN (${marks}) OR t.created_by_uid IN (${marks}) OR EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(t.accomplices) THEN t.accomplices ELSE '[]' END) a WHERE a.value IN (${marks})))`;
  const visibility=url.searchParams.get('scope')==='mine'?own:`(t.event_public=1 OR ${own})`;
- const {results}=await env.DB.prepare(`SELECT t.*,d.id AS linked_deal_id,d.title AS linked_deal_title FROM tasks t JOIN json_each(CASE WHEN json_valid(t.crm_links) THEN t.crm_links ELSE '[]' END) l ON l.type='text' JOIN deals d ON d.id=l.value WHERE t.mark=? AND t.start_date_plan>=? AND t.start_date_plan<? AND t.status IN (1,2,3) AND t.archived_at IS NULL AND d.pipeline_id=?${where} AND ${visibility} ORDER BY t.start_date_plan,t.id LIMIT 501`).bind(CALLBACK_MARK,from,to,CALLBACK_PIPELINE,...access.params,...ids,...ids,...ids).all();
+ // Keep the join order: filter callbacks, expand their links, then look up each deal by ID.
+ // With reorderable joins, D1 can enumerate the pipeline's deals before expanding each task's links.
+ const {results}=await env.DB.prepare(`
+  SELECT t.*, d.id AS linked_deal_id, d.title AS linked_deal_title
+  FROM tasks t
+  CROSS JOIN json_each(CASE WHEN json_valid(t.crm_links) THEN t.crm_links ELSE '[]' END) l
+  CROSS JOIN deals d ON d.id=l.value
+  WHERE l.type='text' AND t.mark=? AND t.start_date_plan>=? AND t.start_date_plan<?
+    AND t.status IN (1,2,3) AND t.archived_at IS NULL AND d.pipeline_id=?${where} AND ${visibility}
+  ORDER BY t.start_date_plan,t.id LIMIT 501
+ `).bind(CALLBACK_MARK,from,to,CALLBACK_PIPELINE,...access.params,...ids,...ids,...ids).all();
  return json({items:results.slice(0,500).map(t=>({...rowToCamel(t,'tasks'),dealRecordId:t.linked_deal_id,dealTitle:t.linked_deal_title})),truncated:results.length>500},200,request);
 }
