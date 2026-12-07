@@ -69,7 +69,7 @@ export function inboxEvents(body) {
     .map(change => change.value);
 }
 
-async function ingest(env, body) {
+export async function ingestMetaInbox(env, body) {
   const db = env.DB;
   const changes = [];
   for (const event of inboxEvents(body)) {
@@ -119,7 +119,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
     let body;
     try { body = JSON.parse(new TextDecoder().decode(raw)); }
     catch { return new Response('Invalid JSON', { status: 400 }); }
-    await ingest(env, body);
+    await ingestMetaInbox(env, body);
     return new Response('EVENT_RECEIVED');
   }
 
