@@ -22220,6 +22220,11 @@ async function openOpenlinesSession(sessionId) {
 //   WhatsApp multi-chat (раздел Чаты → таб 💬 WhatsApp)
 // ═════════════════════════════════════════════════════════════════════════
 
+async function openPllatoMetaInbox() {
+  const { openMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261207');
+  openMetaInbox({ baseUrl: WORKER_BASE_URL, getToken: () => fbAuth.currentUser.getIdToken() });
+}
+
 async function loadAndRenderWaChats({ silent = false } = {}) {
   const listEl = document.getElementById('chats-list');
   if (!listEl) return;
@@ -22229,9 +22234,11 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
         <input id="wa-list-search" type="search" placeholder="Поиск по имени или номеру"
           style="width:100%;padding:7px 10px;border:1px solid var(--b1);border-radius:6px;background:var(--bg2);color:var(--t1);font-size:13px;outline:none">
       </div>
+      ${window.currentUser?.role === 'admin' ? '<button type="button" class="btn btn-sm" data-meta-inbox style="margin:8px 12px">WhatsApp Pllato · 0317</button>' : ''}
       <div id="wa-list-scroll" style="flex:1;overflow-y:auto;min-height:0">
         <div style="padding:14px;color:var(--t3);font-size:12px">⏳ Загрузка...</div>
       </div>`;
+    listEl.querySelector('[data-meta-inbox]')?.addEventListener('click', openPllatoMetaInbox);
     const searchInput = listEl.querySelector('#wa-list-search');
     if (searchInput) {
       searchInput.value = chatsState._waSearchQuery || '';

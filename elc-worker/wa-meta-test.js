@@ -14,7 +14,7 @@ async function config(env) { return env.DB.prepare('SELECT * FROM wa_meta_test_c
 export async function validMetaSignature(raw,signature,secret) {
   if (!secret || !/^sha256=[a-f0-9]{64}$/i.test(signature||'')) return false;
   const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
-  return crypto.subtle.verify('HMAC',key,Uint8Array.from(signature.slice(7).match(/../g),x=>parseInt(x,16)),new TextEncoder().encode(raw));
+  return crypto.subtle.verify('HMAC',key,Uint8Array.from(signature.slice(7).match(/../g),x=>parseInt(x,16)),typeof raw === 'string' ? new TextEncoder().encode(raw) : raw);
 }
 export async function metaGraph(path,token,payload,fetcher=fetch) {
   const r=await fetcher(`https://graph.facebook.com/v26.0/${path}`,{method:payload?'POST':'GET',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},...(payload?{body:JSON.stringify(payload)}:{}),signal:AbortSignal.timeout(20000)});
