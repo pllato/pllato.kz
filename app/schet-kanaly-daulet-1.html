@@ -49,7 +49,7 @@ table.work .num{color:var(--faint);font-weight:700}
 .kv:nth-child(even){background:var(--off)}
 .kv.cur{font-weight:800;color:var(--ink);background:var(--accL)}
 .kv .tag{font-size:9px;font-weight:800;margin-left:8px;color:var(--acc)}
-.kvwrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.kvwrap{flex-shrink:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
 table.req{width:100%;border-collapse:collapse;margin-bottom:12px}
 table.req td{padding:5px 10px;font-size:9.8px;border-bottom:1px solid var(--line)}
 table.req td.k{width:26%;color:var(--muted)}
@@ -74,7 +74,7 @@ table.req td.v{font-weight:500}
   <h1>Счёт на оплату · 100% предоплата</h1>
   <div class="sub">Основание — договор № KAN-2026-01 на разработку программного обеспечения от 8 декабря 2026 года.</div>
 
-  <div class="note-top"><b>Оплата одним платежом — 100% стоимости до начала работ</b> (п. 2.4 Договора). Срок — 3 рабочих дня с даты подписания Договора. Датой начала работ считается рабочий день, следующий за днём поступления оплаты. Этапы, показ версий, приёмка по акту и 3 месяца сопровождения — по Договору.</div>
+  <div class="note-top"><b>Оплата одним платежом — 100% стоимости до начала работ</b> (п. 2.4 Договора). Срок — 3 рабочих дня с даты подписания Договора. Этапы, показ версий, приёмка по акту и 3 месяца сопровождения — по Договору.</div>
 
   <div class="parties">
     <div class="party">
@@ -88,11 +88,12 @@ table.req td.v{font-weight:500}
     </div>
     <div class="party">
       <div class="lbl">Заказчик (плательщик)</div>
-      <div class="nm">________________________________</div>
-      <div>ФИО / наименование, документ / рег. номер: __________________</div>
-      <div>Адрес: ______________________________________</div>
-      <div>Тел.: ____________________</div>
-      <div>Контактное лицо: Даулет</div>
+      <div class="nm">EURASIAN ENTERTAINMENT FZE LLC</div>
+      <div>ОАЭ · нерезидент РК · рег. номер / лицензия: ________</div>
+      <div>Адрес: 4848, Ajman, United Arab Emirates</div>
+      <div>Банк: Abu Dhabi Commercial Bank PJSC (ADCB), Mall of the Emirates, Dubai</div>
+      <div>Счёт № 14545752920001 · IBAN AE79 0030 0145 4575 2920 001 · SWIFT ADCBAEAA (уточнить)</div>
+      <div>Представитель: Baidaulet Abduali · +971 58 574 8597 · baidu@eurasianecho.com</div>
     </div>
   </div>
 
@@ -101,7 +102,7 @@ table.req td.v{font-weight:500}
     <tbody>
       <tr>
         <td class="num">1</td>
-        <td>Разработка системы управления YouTube-каналами по договору № KAN-2026-01: сборщик данных (YouTube API, письма YouTube, агент обхода Студии), пульт дохода, все каналы, сетка публикаций, заявки Content ID и страйки, Telegram-бот, сотрудники и проценты, финансы, телефон сотрудника и чат, развёртывание на сервере Заказчика, обучение, передача кода; 3 месяца сопровождения. <b>100% стоимости — одним платежом до начала работ.</b></td>
+        <td>Разработка системы управления YouTube-каналами по договору № KAN-2026-01: сборщик данных, пульт дохода, каналы, сетка публикаций, заявки Content ID и страйки, Telegram-бот, сотрудники и финансы, чат, развёртывание, обучение, передача кода; 3 месяца сопровождения. <b>100% стоимости — одним платежом до начала работ.</b></td>
         <td class="r">1</td><td class="r">2 800 000</td><td class="r">2 800 000</td>
       </tr>
     </tbody>
@@ -113,22 +114,22 @@ table.req td.v{font-weight:500}
   <div class="kvwrap">
     <div class="kv"><span><b>Стоимость по договору № KAN-2026-01</b></span><span><b>2 800 000 ₸</b></span></div>
     <div class="kv cur"><span>Оплата 100% до начала работ<span class="tag">← текущий счёт</span></span><span>2 800 000 ₸</span></div>
-    <div class="kv"><span>Этапы: недели 1–2 сборщик · 3–4 портал · 5–6 полировка и сдача</span><span>4–6 недель</span></div>
     <div class="kv"><span>Сервер — оплачивается Заказчиком напрямую</span><span>≈ 5–20 $ / мес · абонплаты нет</span></div>
   </div>
 
   <div class="sec">Реквизиты для оплаты</div>
   <table class="req">
     <tr><td class="k">Получатель</td><td class="v">ИП «STUDYSTORIES.APP», БИН 880607300110</td></tr>
-    <tr><td class="k">ИИК / Банк</td><td class="v">KZ31722S000010366450 · АО «Kaspi Bank» · БИК CASPKZKA · Кбе 19</td></tr>
+    <tr><td class="k">ИИК / Банк</td><td class="v">KZ31722S000010366450 · АО «Kaspi Bank» · БИК / SWIFT CASPKZKA · Кбе 19</td></tr>
     <tr><td class="k">Сумма и срок</td><td class="v">2 800 000 ₸ в течение 3 рабочих дней с даты подписания Договора. Возможен перевод Kaspi по номеру +7 701 123 99 99</td></tr>
+    <tr><td class="k">Перевод из ОАЭ</td><td class="v">SWIFT на счёт Исполнителя в тенге или USD; без счёта в USD — зачисление в тенге по курсу НБ РК на дату зачисления; комиссии банка-отправителя и посредников — за Заказчиком (п. 2.5 Договора)</td></tr>
     <tr><td class="k">Наличными</td><td class="v">Исполнителю или представителю, согласованному Сторонами письменно (в т. ч. в мессенджере), под расписку; в тенге либо в USD по курсу Нацбанка РК на дату передачи (п. 2.5 Договора)</td></tr>
     <tr><td class="k">Назначение платежа</td><td class="v">Оплата 100% по договору № KAN-2026-01 от 08.12.2026 за разработку программного обеспечения, счёт № KAN-С-2026-01. Без НДС</td></tr>
   </table>
 
   <div class="signs">
     <div class="s"><div class="sl">Исполнитель</div><div class="snm">ИП «STUDYSTORIES.APP»</div><div class="ln"><u></u> / Цай П. Л. / М.П.</div></div>
-    <div class="s"><div class="sl">Заказчик</div><div class="snm">Заказчик</div><div class="ln"><u></u> / ______________ /</div></div>
+    <div class="s"><div class="sl">Заказчик</div><div class="snm">EURASIAN ENTERTAINMENT FZE LLC</div><div class="ln"><u></u> / Baidaulet Abduali /</div></div>
   </div>
 
   <div class="runfoot"><span>Pllato · счёт KAN-С-2026-01 · ИП «STUDYSTORIES.APP» · БИН 880607300110</span><span>pllato.kz · +7 701 123 99 99</span></div>
