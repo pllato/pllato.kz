@@ -20,6 +20,11 @@ add.run('duplicate','87010000000','reserve','2026-12-07T10:00:00Z');
 add.run('candidate-to-send','77010000001','reserve','2026-12-07T11:00:00Z');
 add.run('candidate-failed','77010000002','reserve','2026-12-07T12:00:00Z');
 add.run('rejected','77010000003','reject','2026-12-07T13:00:00Z');
+add.run('unconfirmed','77010000004','reserve','2026-12-07T14:00:00Z');
+add.run('next-batch','77010000005','reserve','2026-12-07T08:00:00Z');
+sqlite.exec(`INSERT INTO hr_intake_recipients(phone,approved_at) VALUES
+  ('77010000000','2026-12-07T10:00:00Z'),('77010000001','2026-12-07T10:00:00Z'),
+  ('77010000002','2026-12-07T10:00:00Z'),('77010000003','2026-12-07T10:00:00Z');`);
 const calls = [];
 const env = { DB, HR_TEAM_PASSWORD: 'fixture', HR_WHATSAPP: { async sendIntake(invite) {
   calls.push(invite);
@@ -59,10 +64,16 @@ assert.ok(!JSON.stringify(list).includes('intake_answers'));
 await worker.scheduled(null,env);
 assert.deepEqual(calls,[]);
 env.HR_INTAKE_TEMPLATE='hr_intake_fixture';
+sqlite.prepare('INSERT INTO hr_intake_recipients(phone,approved_at) VALUES(?,?)')
+  .run('77010000005','2026-12-07T10:00:00Z');
 await Promise.all([worker.scheduled(null,env),worker.scheduled(null,env)]);
 await worker.scheduled(null,env);
-assert.deepEqual(calls.map(call=>call.phone).sort(),['77010000001','77010000002']);
+assert.equal(calls.length,2);
+assert.ok(calls.every(call=>['77010000001','77010000002','77010000005'].includes(call.phone)));
+sqlite.exec("UPDATE hr_intake SET attempted_at='2026-01-01T00:00:00Z'");
+await worker.scheduled(null,env);
+assert.deepEqual(calls.map(call=>call.phone).sort(),['77010000001','77010000002','77010000005']);
 assert.equal(sqlite.prepare("SELECT delivery_state FROM hr_intake WHERE candidate_id='candidate-to-send'").get().delivery_state,'sent');
 assert.equal(sqlite.prepare("SELECT delivery_state FROM hr_intake WHERE candidate_id='candidate-failed'").get().delivery_state,'failed');
-assert.equal(sqlite.prepare("SELECT count(*) AS n FROM hr_intake").get().n,3);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM hr_intake").get().n,4);
 console.log('HR intake: permissions, ten answers, idempotence, registry and concurrent invitation delivery verified.');

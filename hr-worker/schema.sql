@@ -54,3 +54,8 @@ CREATE TABLE IF NOT EXISTS hr_intake (
   submitted_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_hr_intake_delivery ON hr_intake(delivery_state, created_at);
+
+CREATE TABLE IF NOT EXISTS hr_intake_recipients (
+  phone TEXT PRIMARY KEY,
+  approved_at TEXT NOT NULL
+);

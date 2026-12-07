@@ -92,7 +92,9 @@ export async function sendPendingIntake(env) {
         WHEN length(ltrim(phone,'+'))=11 AND substr(ltrim(phone,'+'),1,1)='8'
         THEN '7'||substr(ltrim(phone,'+'),2) ELSE ltrim(phone,'+') END AS phone
       FROM submissions WHERE decision='reserve'
-    ) SELECT c.id, c.phone FROM candidates c LEFT JOIN hr_intake i ON i.phone=c.phone
+    ) SELECT c.id, c.phone FROM candidates c
+    JOIN hr_intake_recipients recipient ON recipient.phone=c.phone
+    LEFT JOIN hr_intake i ON i.phone=c.phone
     WHERE i.phone IS NULL AND length(c.phone) BETWEEN 10 AND 15 AND c.phone NOT GLOB '*[^0-9]*'
       AND substr(c.phone,1,1) BETWEEN '1' AND '9'
     ORDER BY c.submitted_at DESC, c.id LIMIT 20`).all();
@@ -100,11 +102,15 @@ export async function sendPendingIntake(env) {
   // Claim atomically. Do not resend when a provider acknowledgement may have been lost.
   await db.prepare("UPDATE hr_intake SET delivery_state='uncertain' WHERE delivery_state='sending' AND attempted_at<?")
     .bind(new Date(Date.now() - 20 * 60000).toISOString()).run();
+  const minuteStart = new Date(Math.floor(Date.now() / 60000) * 60000).toISOString();
   const { results: pending } = await db.prepare(`UPDATE hr_intake SET delivery_state='sending', attempted_at=?
-    WHERE candidate_id IN (SELECT i.candidate_id FROM hr_intake i JOIN submissions s ON s.id=i.candidate_id
+    WHERE candidate_id IN (SELECT i.candidate_id FROM hr_intake i
+      JOIN submissions s ON s.id=i.candidate_id
+      JOIN hr_intake_recipients recipient ON recipient.phone=i.phone
       WHERE i.delivery_state='pending' AND i.submitted_at IS NULL AND s.decision='reserve'
-      ORDER BY i.created_at, i.candidate_id LIMIT 8)
-    RETURNING candidate_id, phone, token`).bind(iso()).all();
+        AND NOT EXISTS (SELECT 1 FROM hr_intake recent WHERE recent.attempted_at>=?)
+      ORDER BY i.created_at, i.candidate_id LIMIT 2)
+    RETURNING candidate_id, phone, token`).bind(iso(), minuteStart).all();
   for (const row of pending) {
     let delivery = { state: 'uncertain', id: null };
     try {
