@@ -4,6 +4,7 @@ import {handleCallbackCalendar,validateCallbackTask,CALLBACK_MARK} from './callb
 import {handleAstanaAdmissions,ASTANA_PIPELINE,astanaAllowed,astanaEditTargetAllowed} from './astana-admissions.js';
 import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
+import { handleMetaInbox } from './wa-meta-inbox.js';
 import {waDeliveryStatus} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
@@ -12962,6 +12963,7 @@ export default {
     }
 
     if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json });
+    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json });
 
     // /api/wa/* — WhatsApp Green-API
     if (path === "/api/wa/webhook" && request.method === "POST") {
