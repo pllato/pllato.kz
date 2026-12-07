@@ -3,6 +3,7 @@ import {notifyTask,taskRecipients,validateTaskSchedule,handleTaskReminders} from
 import {TASK_COMMENTS_COLLECTION,handleTaskDiscussion,handleTaskDiscussionSummaries,sharedTaskEditable} from './chart-task-discussion.js';
 import {insertChartTaskIfAbsent} from './chart-task-create.js';
 import {handleContractOtp} from './contract-otp.js';
+import {sendMetaContractOtp} from './contract-otp-meta.js';
 import {handleProjectProgrammers} from './project-programmers.js';
 import {PRODUCTION_COLLECTION,handleProductionActivity} from './production-activity.js';
 import productionSources from './production-sources.json';
@@ -4481,7 +4482,9 @@ async function contractOtpRoute(request, env, token, universal, action) {
   const resolved = universal ? {contract:await loadContractByPublicTokenOr404(env,token)} : await loadSignerByTokenOr404(env,token);
   return handleContractOtp(request,env,{...resolved,scope:universal?'universal':resolved.signer.id,action},{
     db:requireStoreDb(env),fail:(status,message)=>new HttpError(status,message),
-    send:(phone,text)=>sendContractOtp(env,phone,text),
+    send:(phone,text,code)=>env.CONTRACT_OTP_META_ACCESS_TOKEN
+      ? sendMetaContractOtp(env,phone,code)
+      : sendContractOtp(env,phone,text),
     sync:async()=>{const row=await loadContractOr404(env,resolved.contract.id); if(row.status !== "cancelled") await syncContractStatus(env,row);},
   });
 }

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleContractOtp,otpPhone,ensureOtpSchema} from '../contract-otp.js';
+import {sendMetaContractOtp} from '../contract-otp-meta.js';
 function fixture() {
  const sql=new DatabaseSync(':memory:');
  sql.exec(`CREATE TABLE contracts(id TEXT PRIMARY KEY,file_hash TEXT,status TEXT);INSERT INTO contracts VALUES('c','hash','draft');
@@ -9,10 +10,10 @@ function fixture() {
  const db={prepare(q){const s={args:[],bind(...a){this.args=a;return this},async first(){return sql.prepare(q).get(...this.args)||null},async run(){return sql.prepare(q).run(...this.args)}};return s},async batch(stmts){sql.exec('BEGIN');try{const r=[];for(const s of stmts)r.push(await s.run());sql.exec('COMMIT');return r}catch(e){sql.exec('ROLLBACK');throw e}}};
  const sent=[];const env={CONTRACT_OTP_SECRET:'test-only-secret'};
  const contract={id:'c',file_hash:'hash',title:'Договор',status:'draft',link_mode:'universal'};
- const deps={db,fail:(status,message)=>Object.assign(new Error(message),{status}),send:async(phone,text)=>{sent.push({phone,text});return 'message-id'},sync:async()=>{}};
+ const deps={db,fail:(status,message)=>Object.assign(new Error(message),{status}),send:async(phone,text,code)=>{sent.push({phone,text,code});return 'message-id'},sync:async()=>{}};
  const base={name:'Иван',phone:'+7 (777) 123-45-67',fileHash:'hash'};
  async function call(action,extra={},scope='universal',signer) {return handleContractOtp(new Request('https://test/otp/'+action,{method:'POST',headers:{'CF-Connecting-IP':'127.0.0.1'},body:JSON.stringify({...base,...extra})}),env,{contract,scope,action,signer},deps)}
- const code=()=>sent.at(-1).text.match(/Код: (\d{6})/)[1];
+ const code=()=>sent.at(-1).code;
  return {sql,db,sent,call,code,base,deps,contract};
 }
 test('normalizes phone and rejects chat ids/invalid numbers',()=>{assert.equal(otpPhone('8 (777) 123-45-67'),'77771234567');for(const n of ['123','77771234567@g.us','+a77771234567'])assert.throws(()=>otpPhone(n));});
@@ -47,4 +48,23 @@ test('named recipient updates only its pending row',async()=>{
  const signer={id:'named',status:'pending'},c=await f.call('request',{},'named',signer);
  const done=await f.call('verify',{challengeId:c.challengeId,code:f.code(),consent:true},'named',signer);
  assert.equal(done.signer.status,'signed');assert.equal(f.sql.prepare('SELECT count(*) n FROM contract_signers').get().n,1);
+});
+test('Meta receives the numeric recipient and copy-code template without contract details', async () => {
+ const f=fixture();
+ const env={CONTRACT_OTP_META_PHONE_ID:'12345',CONTRACT_OTP_META_ACCESS_TOKEN:'test-token'};
+ f.deps.send=(phone,_text,code)=>sendMetaContractOtp(env,phone,code,async(url,init)=>{
+  assert.equal(url,'https://graph.facebook.com/v27.0/12345/messages');
+  assert.equal(init.headers.Authorization,'Bearer test-token');
+  assert.match(code,/^\d{6}$/);
+  assert.deepEqual(JSON.parse(init.body),{
+   messaging_product:'whatsapp',recipient_type:'individual',to:'77771234567',type:'template',
+   template:{name:'pllato_contract_code',language:{code:'ru'},components:[
+    {type:'body',parameters:[{type:'text',text:code}]},
+    {type:'button',sub_type:'url',index:'0',parameters:[{type:'text',text:code}]},
+   ]},
+  });
+  return Response.json({messages:[{id:'wamid.test'}]});
+ });
+ await f.call('request');
+ assert.equal(f.sql.prepare('SELECT provider_id FROM contract_otp').get().provider_id,'wamid.test');
 });
