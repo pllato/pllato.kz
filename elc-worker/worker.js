@@ -5,6 +5,7 @@ import {handleAstanaAdmissions,ASTANA_PIPELINE,astanaAllowed,astanaEditTargetAll
 import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
 import { handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
+export { HRWhatsApp } from './hr-whatsapp.js';
 import {waDeliveryStatus} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';

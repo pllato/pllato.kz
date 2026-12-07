@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Входная анкета · Pllato</title>
+<style>
+:root{color:#111827;background:#f3f1eb;font-family:system-ui,sans-serif;line-height:1.5;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#0d1828;color:#fff;padding:16px max(20px,calc((100% - 700px)/2));font-weight:700}
+main{width:min(100% - 32px,700px);margin:32px auto 56px;padding:clamp(18px,5vw,32px);background:#fff;border:1px solid #e4dfd1;border-radius:14px}
+h1{margin:0;font-size:clamp(1.65rem,6vw,2.25rem);line-height:1.15}
+p{color:#475569}label{display:block}
+.field{margin-block:22px}
+.field :is(input,textarea){display:block;width:100%;margin-top:7px;border:1px solid #cfc8b8;border-radius:8px;background:#fff;color:inherit;padding:10px 12px;font:inherit}
+textarea{resize:vertical;min-height:92px}
+:focus-visible{outline:2px solid #936b43;outline-offset:2px}
+button{background:#0d1828;color:white;border:0;border-radius:8px;padding:11px 20px;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.consent{display:flex;align-items:flex-start;gap:9px;margin:20px 0}
+.consent input{margin-top:6px}
+#message.error{color:#a52f26}
+</style>
+</head>
+<body>
+<header>Pllato</header>
+<main>
+  <h1>Входная анкета</h1>
+  <p id="intro">Заполнение займёт около 10 минут.</p>
+  <form id="intake" hidden>
+    <div id="questions"></div>
+    <label class="consent"><input type="checkbox" name="consent" required>
+      <span>Я согласен на обработку моих контактных данных и ответов для рассмотрения моей кандидатуры в Pllato.</span>
+    </label>
+    <button type="submit">Отправить анкету</button>
+  </form>
+  <p id="message" role="status">Проверяем ссылку…</p>
+</main>
+<script src="hr-config.js"></script>
+<script type="module">
+import { intakeQuestions } from './data/intake.js';
+
+const form = document.querySelector('#intake');
+const message = document.querySelector('#message');
+const token = location.hash.slice(1);
+const preview = new URLSearchParams(location.search).has('preview') && !token;
+
+async function request(action, payload = {}) {
+  const response = await fetch(window.HR_CONFIG.workerUrl + '/api/hr/intake/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, ...payload }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Сервис временно недоступен.');
+  return data;
+}
+
+function complete(text) {
+  form.hidden = true;
+  document.querySelector('#intro').hidden = true;
+  message.classList.remove('error');
+  message.textContent = text;
+}
+
+async function init(){
+  try {
+    if (!preview) {
+      if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('Откройте персональную ссылку из приглашения Pllato.');
+      const state = await request('check');
+      if (state.submitted) return complete('Ваша анкета уже получена. Спасибо!');
+    }
+    for (const question of intakeQuestions) {
+      const label = document.createElement('label');
+      label.className = 'field';
+      label.textContent = question.title;
+      const field = document.createElement(question.type ? 'input' : 'textarea');
+      if (question.type) field.type = question.type;
+      if (question.type === 'tel') field.autocomplete = 'tel';
+      field.name = question.id;
+      field.required = true;
+      field.maxLength = question.max || 2000;
+      label.append(field);
+      document.querySelector('#questions').append(label);
+    }
+    form.hidden = false;
+    if (preview) form.querySelector('button').disabled = true;
+    message.textContent = preview ? 'Предпросмотр. Для отправки ответов нужна персональная ссылка.' : '';
+  } catch (error) {
+    complete(error.message);
+    message.classList.add('error');
+  }
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  if (preview || button.disabled) return;
+  const data = new FormData(form);
+  const answers = Object.fromEntries(intakeQuestions.map(question => [question.id, data.get(question.id)]));
+  button.disabled = true;
+  message.classList.remove('error');
+  message.textContent = 'Отправляем анкету…';
+  try {
+    await request('submit', { answers, consent: data.has('consent') });
+    complete('Спасибо! Команда Pllato получила вашу анкету.');
+  } catch (error) {
+    message.classList.add('error');
+    message.textContent = error.message;
+    button.disabled = false;
+  }
+});
+init();
+</script>
+</body>
+</html>

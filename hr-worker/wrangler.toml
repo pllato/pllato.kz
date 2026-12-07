@@ -13,5 +13,13 @@ binding = "DB"
 database_name = "pllato-hr-d1"
 database_id = "2739792f-2e35-4bf2-8c14-e496f16791ee"
 
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[services]]
+binding = "HR_WHATSAPP"
+service = "pllato-elc-worker"
+entrypoint = "HRWhatsApp"
+
 [vars]
 VAPID_PUBLIC_KEY = "BOM3r9zl6ocl8wbUQJ56iqfLaMpT3Tuw8SbDo52NwwzZTGlCB2jYUOKxgxQB6LAdQtn0X1aRspP7BcRuecDe2DI"
