@@ -1339,6 +1339,20 @@ body {
 #financeWeekTaskOvl .has-amount .task-editor-project{grid-column:1/-1;grid-row:2;}
 #financeWeekTaskOvl .fc-week-task-fields input,#financeWeekTaskOvl .fc-week-task-fields select,#financeWeekTaskOvl .fc-week-task-fields textarea{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0 0;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);padding:10px 12px;font:inherit;font-size:14px;font-weight:400;line-height:1.5;}
 #financeWeekTaskOvl .fc-week-task-fields select{height:42px;text-overflow:ellipsis;padding-right:28px;}
+#financeWeekTaskOvl .task-editor-project > select[hidden]{display:none;}
+#financeWeekTaskOvl .task-project-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:42px;margin-top:6px;padding:9px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
+#financeWeekTaskOvl .task-project-toggle[hidden]{display:none;}
+.task-project-toggle [data-current-project]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.task-project-toggle::after{content:"";width:7px;height:7px;flex:none;margin:0 3px 3px 0;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);}
+.task-project-toggle[aria-expanded="true"]::after{margin:3px 3px 0 0;transform:rotate(225deg);}
+.task-project-panel{margin-top:4px;padding:6px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);}
+#financeWeekTaskOvl .task-project-panel input{margin:0 0 4px;}
+.task-project-results{max-height:200px;overflow:auto;overscroll-behavior:contain;}
+.task-project-option{display:block;width:100%;padding:8px 9px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+.task-project-option:is(:hover,:focus-visible,[aria-current="true"]){background:var(--bg);}
+.task-project-option small,.task-project-empty{color:var(--text-3);font-size:12px;}
+.task-project-option small{display:block;margin-top:2px;}
+.task-project-empty{margin:0;padding:8px 9px;}
 #financeWeekTaskOvl .fc-week-task-fields textarea{resize:vertical;min-height:76px;max-height:200px;}
 #financeWeekTaskOvl :is(input,select,textarea,button):focus-visible{outline:2px solid var(--bronze);outline-offset:2px;}
 #financeWeekTaskOvl :is(select,input):disabled{opacity:.65;cursor:not-allowed;}
@@ -1360,6 +1374,7 @@ body {
  #financeWeekTaskOvl .mm-h,#financeWeekTaskOvl .mm-b,#financeWeekTaskOvl .task-chat,#financeWeekTaskOvl .mm-f{padding-left:16px;padding-right:16px;}
  #financeWeekTaskOvl .fc-week-task-fields{grid-template-columns:minmax(0,1fr);gap:12px;}
  #financeWeekTaskOvl .fc-week-task-fields :is(input,select,textarea),#financeWeekTaskOvl .task-chat textarea{font-size:16px;}
+ #financeWeekTaskOvl .task-project-toggle{font-size:16px;}
  .task-editor-context{align-items:flex-start;}
  #financeWeekTaskOvl .task-chat-list{max-height:210px;}
  #financeWeekTaskOvl .task-chat form{flex-wrap:wrap;}
@@ -9656,6 +9671,108 @@ function refreshFinanceWeekTaskBlock(kind){
   });
   renderTodayCalendar();
 }
+function taskProjectPickerHtml(projects,selectedId,automatic){
+  const missing=selectedId&&!projects.some(project=>project.projectId===selectedId);
+  const options=projects.map(project=>`<option value="${mEsc(project.projectId)}"${project.projectId===selectedId?' selected':''}>${mEsc(project.contactName||project.title)}</option>`).join('');
+  return `<div class="task-editor-project">
+    <label id="financeTaskProjectLabel" for="financeTaskProject">Проект / сделка</label>
+    <select id="financeTaskProject"${automatic?' disabled':''}>
+      <option value="">Без привязки</option>
+      ${missing?`<option selected value="${mEsc(selectedId)}">${mEsc(selectedId)}</option>`:''}
+      ${options}
+    </select>
+    ${automatic?'':`<button class="task-project-toggle" id="financeTaskProjectToggle" type="button" aria-expanded="false" aria-controls="financeTaskProjectPanel" aria-labelledby="financeTaskProjectLabel financeTaskProjectValue" hidden><span id="financeTaskProjectValue" data-current-project></span></button>
+    <div class="task-project-panel" id="financeTaskProjectPanel" hidden>
+      <input type="search" aria-label="Поиск проекта, сделки или клиента" placeholder="Поиск по проекту, сделке или клиенту" autocomplete="off">
+      <div class="task-project-results" data-project-results></div>
+      <p class="task-project-empty" data-project-empty role="status" hidden>По вашему запросу ничего не найдено.</p>
+    </div>`}
+  </div>`;
+}
+function mountTaskProjectPicker(overlay,projects){
+  const field=overlay.querySelector('.task-editor-project');
+  const select=field.querySelector('#financeTaskProject');
+  if(select.disabled)return;
+  const toggle=field.querySelector('.task-project-toggle');
+  const panel=field.querySelector('.task-project-panel');
+  const search=panel.querySelector('input');
+  const results=panel.querySelector('[data-project-results]');
+  const empty=panel.querySelector('[data-project-empty]');
+  const current=toggle.querySelector('[data-current-project]');
+  const normalized=value=>String(value||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
+  const byId=new Map(projects.map(project=>[project.projectId,project]));
+  const choices=Array.from(select.options,option=>{
+    const project=byId.get(option.value);
+    const title=option.textContent.trim();
+    const subtitle=[project?.title,project?.crmDealTitle]
+      .filter((name,index,all)=>name&&name!==title&&all.indexOf(name)===index).join(' · ');
+    return {value:option.value,title,subtitle,searchText:normalized([title,subtitle,option.value,project?.crmDealId].join(' '))};
+  });
+  function updateValue(){
+    current.textContent=select.selectedOptions[0]?.textContent||'Без привязки';
+  }
+  function close(restoreFocus=false){
+    panel.hidden=true;
+    toggle.setAttribute('aria-expanded','false');
+    if(restoreFocus)toggle.focus();
+  }
+  function choose(value){
+    if(select.value!==value){
+      select.value=value;
+      updateValue();
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    close(true);
+  }
+  function render(){
+    const words=normalized(search.value).trim().split(/\s+/).filter(Boolean);
+    const matches=choices.filter(choice=>words.every(word=>choice.searchText.includes(word)));
+    results.replaceChildren(...matches.map(choice=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='task-project-option';
+      button.textContent=choice.title;
+      if(choice.value===select.value)button.setAttribute('aria-current','true');
+      if(choice.subtitle){
+        const subtitle=document.createElement('small');
+        subtitle.textContent=choice.subtitle;
+        button.append(subtitle);
+      }
+      button.addEventListener('click',()=>choose(choice.value));
+      return button;
+    }));
+    results.scrollTop=0;
+    empty.hidden=matches.length>0;
+  }
+  toggle.addEventListener('click',()=>{
+    if(!panel.hidden){close();return;}
+    search.value='';
+    render();
+    panel.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    search.focus();
+  });
+  search.addEventListener('input',event=>{event.stopPropagation();render();});
+  search.addEventListener('change',event=>event.stopPropagation());
+  search.addEventListener('keydown',event=>{
+    if(event.isComposing)return;
+    const first=results.firstElementChild;
+    if(!first)return;
+    if(event.key==='ArrowDown'){event.preventDefault();first.focus();}
+    if(event.key==='Enter'&&search.value.trim()){event.preventDefault();first.click();}
+  });
+  results.addEventListener('keydown',event=>{
+    const option=event.target.closest('.task-project-option');
+    if(!option)return;
+    if(event.key==='ArrowDown'){event.preventDefault();option.nextElementSibling?.focus();}
+    if(event.key==='ArrowUp'){event.preventDefault();(option.previousElementSibling||search).focus();}
+  });
+  field.addEventListener('focusout',event=>{if(!field.contains(event.relatedTarget))close();});
+  select.hidden=true;
+  toggle.hidden=false;
+  field.querySelector('label').htmlFor=toggle.id;
+  updateValue();
+}
 async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   const existing=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
   if(!existing && !canManageFinanceTasks(kind)) return;
@@ -9670,8 +9787,10 @@ async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   ovl.id='financeWeekTaskOvl'; ovl.className='money-ovl show';
   ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.closeEditor();});
   const amountField=showAmount?`<label for="financeWeekTaskAmount">Сумма, ₸<input id="financeWeekTaskAmount"${automatic?' readonly':''} type="number" min="0" step="1000" inputmode="numeric" value="${Math.max(0,Number(existing?.amount)||0)}" placeholder="0"></label>`:'';
-  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" maxlength="300" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label><label class="task-editor-project">Проект / сделка<select id="financeTaskProject"${automatic?' disabled':''}><option value="">Без привязки</option>${existing?.sourceProjectId&&!appDemoRecords().some(r=>r.projectId===existing.sourceProjectId)?`<option selected value="${mEsc(existing.sourceProjectId)}">${mEsc(existing.sourceProjectId)}</option>`:''}${appDemoRecords().map(r=>`<option value="${mEsc(r.projectId)}"${r.projectId===existing?.sourceProjectId?' selected':''}>${mEsc(r.contactName||r.title)}</option>`).join('')}</select></label><label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
+  const projects=appDemoRecords();
+  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" maxlength="300" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
   document.body.appendChild(ovl);
+  mountTaskProjectPicker(ovl,projects);
   if(existing)mountTaskDiscussion(ovl.querySelector('[data-task-chat]'),{taskId:existing.id,apiFetch,getUsers:()=>MANAGER_USERS});
   const input=document.getElementById('financeWeekTaskText');
   ovl.dataset.taskId=taskId||`chart-task-${kind}-${Number(start)}-${crypto.randomUUID()}`;
