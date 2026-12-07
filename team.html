@@ -2713,6 +2713,30 @@ html[data-theme="light"] .dc-wa-pane { background: #ECE5DD; }
   color: #111;
 }
 .dc-wa-body .wa-msg .wa-ts { font-size: 10px; color: #777; margin-left: 8px; }
+.client-call-recordings {
+  margin: 0 0 8px;
+  border: 1px solid var(--b1);
+  border-radius: 8px;
+  background: var(--bg2);
+}
+.client-call-recordings summary { cursor: pointer; padding: 9px 12px; font-weight: 600; }
+.client-call-list { padding: 0 10px 8px; max-height: 245px; overflow: auto; }
+.client-call-recording {
+  box-sizing: border-box;
+  width: min(100%, 320px);
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--b1);
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--t1);
+  font-size: 12px;
+}
+.client-call-list .client-call-recording { width: 100%; margin-block: 4px; }
+.client-call-recording[data-direction="out"] { align-self: flex-end; margin-inline-start: auto; }
+.client-call-recording[data-direction="in"] { align-self: flex-start; }
+.client-call-meta { margin-block: 3px 6px; color: var(--t3); }
+.client-call-recording audio { display: block; width: 100%; height: 34px; }
 .dc-wa-body .wa-msg .wa-media-img {
   max-width: 100%;
   max-height: 240px;
@@ -7808,7 +7832,7 @@ function renderWaWidgetList(root) {
 // Открыть чат в widget по номеру телефона (вызывается с карточки сделки/контакта).
 // Ищет существующий wa_chat по phone, если нет — создаёт виртуальный (для отправки
 // первого сообщения).
-async function openWaWidgetChatByPhone(phone, displayName) {
+async function openWaWidgetChatByPhone(phone, displayName, scope = {}) {
   if (!phone) return;
   const digits = String(phone).replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
   if (!digits) return;
@@ -7843,13 +7867,17 @@ async function openWaWidgetChatByPhone(phone, displayName) {
     waWidget.chats.unshift(chat);
   }
   waWidget.activeChatId = chat.id;
-  waWidget.activeChatMeta = chat;
+  waWidget.activeChatMeta = {
+    ...chat,
+    contactId: scope.contactId || chat.contactId,
+    dealId: scope.dealId || chat.dealId,
+  };
   waWidget.view = 'chat';
   waWidget.messages = [];
   renderWaWidget();
   // Если чат реальный (не виртуальный) — грузим сообщения и mark-read
+  await loadWaWidgetMessages();
   if (!chat.id.startsWith('wa:virtual:')) {
-    await loadWaWidgetMessages();
     try {
       const idToken = await fbAuth.currentUser.getIdToken();
       fetch(`${WORKER_BASE_URL}/api/wa/mark-read`, {
@@ -8186,26 +8214,39 @@ async function loadDealWaScheduled(pane) {
 }
 
 async function loadWaWidgetMessages(opts = {}) {
-  if (!waWidget.activeChatId) return;
+  const chat = waWidget.activeChatMeta;
+  const body = document.getElementById('wa-w-msgs');
+  if (!chat || !body || body._waWidgetLoading) return;
+  body._waWidgetLoading = true;
+  const chatId = waWidget.activeChatId;
+  const current = () => body.isConnected && waWidget.view === 'chat' && waWidget.activeChatId === chatId;
+  const isGroup = chat.isGroup === true || String(chatId).includes('@g.us');
+  const callsRequest = isGroup ? Promise.resolve([]) : refreshChatCallRecordings(body, chat);
+  let items = waWidget.messages;
   try {
-    const idToken = await fbAuth.currentUser.getIdToken();
-    const r = await fetch(`${WORKER_BASE_URL}/api/wa/messages?chatId=${encodeURIComponent(waWidget.activeChatId)}&limit=100`, {
-      headers: { 'Authorization': `Bearer ${idToken}` },
-    });
-    if (!r.ok) return;
-    const data = await r.json();
-    const items = data.items || [];
-    if (opts.silent && JSON.stringify(items) === JSON.stringify(waWidget.messages)) return;
-    waWidget.messages = items;
-    if (waWidget.view === 'chat') {
-      const body = document.getElementById('wa-w-msgs');
-      if (body) {
-        const isGroup = waWidget.activeChatMeta?.isGroup === true;
-        body.innerHTML = items.length ? renderWaTimeline(items, isGroup) : '<div class="wa-w-empty">📭 История пуста</div>';
-        body.scrollTop = body.scrollHeight;
-      }
+    if (!chatId.startsWith('wa:virtual:')) {
+      const token = await fbAuth.currentUser.getIdToken();
+      const response = await fetch(`${WORKER_BASE_URL}/api/wa/messages?chatId=${encodeURIComponent(chatId)}&limit=100`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) items = (await response.json()).items || [];
     }
   } catch {}
+  try {
+    const calls = await callsRequest;
+    if (!current()) return;
+    const changed = JSON.stringify(items) !== JSON.stringify(waWidget.messages);
+    waWidget.messages = items;
+    const empty = '<div class="wa-w-empty">История пуста</div>';
+    if (!isGroup) {
+      renderClientChat(body, items, calls, empty, !opts.silent);
+    } else if (changed || !opts.silent) {
+      body.innerHTML = items.length ? renderWaTimeline(items, true) : empty;
+      body.scrollTop = body.scrollHeight;
+    }
+  } finally {
+    body._waWidgetLoading = false;
+  }
 }
 
 async function refreshWaWidgetChats() {
@@ -11367,7 +11408,10 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   // Открываем floating widget справа снизу с этим чатом
   if (typeof openWaWidgetChatByPhone === 'function') {
-    openWaWidgetChatByPhone(btn.dataset.waPhone, btn.dataset.waContactname || '');
+    openWaWidgetChatByPhone(btn.dataset.waPhone, btn.dataset.waContactname || '', {
+      contactId: btn.dataset.waContactid,
+      dealId: btn.dataset.waDealid,
+    });
   } else {
     // Fallback на старую модалку
     openWaChatModal({
@@ -11756,7 +11800,7 @@ async function openWaChatModal({ phone, contactId, dealId, contactName, chatId }
     renderWaMessages(window.__waOpenState.canonicalChatId, { searchQuery: e.target.value });
   });
 
-  window.__waOpenState = { canonicalChatId, rawChatId: chatId, phone: digits, instanceId: match?.instanceId || null, contactId, dealId, contactName, archived: !!(match && match.archived) || !!(typeof waWidget !== 'undefined' && waWidget.showArchived) };
+  window.__waOpenState = { canonicalChatId, rawChatId: chatId, phone: digits, instanceId: match?.instanceId || null, contactId: contactId || match?.contactId, dealId: dealId || match?.dealId, contactName, archived: !!(match && match.archived) || !!(typeof waWidget !== 'undefined' && waWidget.showArchived) };
 
   // Архивировать / вернуть из архива текущий чат
   const archiveBtn = document.getElementById('wa-float-archive');
@@ -11922,13 +11966,19 @@ async function openWaChatModal({ phone, contactId, dealId, contactName, chatId }
 async function renderWaMessages(chatId, opts = {}) {
   const body = document.getElementById('wa-body');
   if (!body) return;
-  const searchQuery = (opts.searchQuery || '').toLowerCase().trim();
+  const searchText = opts.searchQuery ?? document.getElementById('wa-float-search-input')?.value ?? '';
+  const searchQuery = searchText.toLowerCase().trim();
+  const isGroup = String(chatId).includes('@g.us');
+  const state = window.__waOpenState;
+  const requestId = body._waRequestId = (body._waRequestId || 0) + 1;
+  const callsRequest = !isGroup && !searchQuery && state?.canonicalChatId === chatId
+    ? refreshChatCallRecordings(body, state) : Promise.resolve([]);
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
     // При поиске — спрашиваем сервер по ВСЕЙ истории чата (q=...), а не только
     // по загруженным 200 сообщениям. Без поиска — обычная подгрузка хвоста.
     const qPart = searchQuery
-      ? `&q=${encodeURIComponent((opts.searchQuery || '').trim())}&limit=500`
+      ? `&q=${encodeURIComponent(searchText.trim())}&limit=500`
       : '&limit=200';
     const r = await fetch(`${WORKER_BASE_URL}/api/wa/messages?chatId=${encodeURIComponent(chatId)}${qPart}`, {
       headers: { 'Authorization': `Bearer ${idToken}` },
@@ -11936,6 +11986,15 @@ async function renderWaMessages(chatId, opts = {}) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
     let items = data.items || [];
+    const calls = await callsRequest;
+    if (!body.isConnected || body._waRequestId !== requestId) return;
+    if (!isGroup && !searchQuery) {
+      renderClientChat(body, items, calls,
+        '<div class="wa-float-empty">Истории пока нет. Отправьте первое сообщение, чтобы начать переписку.</div>',
+        !opts.silent);
+      return;
+    }
+    body._clientChatHtml = null;
 
     // Сравниваем содержимое: при лимите 200 число сообщений не меняется.
     const signature = JSON.stringify(items);
@@ -11954,14 +12013,18 @@ async function renderWaMessages(chatId, opts = {}) {
         : '<div class="wa-float-empty">📭 Истории пока нет.<br>Напиши первое сообщение клиенту.</div>';
       return;
     }
-    // Группа определяется по chatId (…@g.us) — тогда показываем автора сообщений.
-    const isGroup = String(chatId || '').includes('@g.us');
-    // Группируем по дням → вставляем day-divider'ы
-    body.innerHTML = renderWaTimeline(items, String(chatId).includes('@g.us'));
+    body.innerHTML = renderWaTimeline(items, isGroup);
     body.scrollTop = body.scrollHeight;
   } catch (e) {
-    if (!opts.silent) {
-      body.innerHTML = `<div class="wa-float-empty" style="color:#c00">Ошибка: ${escapeHtml(e.message)}</div>`;
+    if (!opts.silent && body.isConnected && body._waRequestId === requestId) {
+      const error = `<div class="wa-float-empty" style="color:#c00">Ошибка загрузки переписки: ${escapeHtml(e.message)}</div>`;
+      if (isGroup || searchQuery) {
+        body._clientChatHtml = null;
+        body.innerHTML = error;
+      } else {
+        const calls = await callsRequest;
+        if (body.isConnected && body._waRequestId === requestId) renderClientChat(body, [], calls, error);
+      }
     }
   }
 }
@@ -11989,10 +12052,103 @@ function renderWaTimeline(items, isGroup = false, previousTs = null) {
   let lastDay = waDayKey(previousTs);
   return items.map(m => {
     const day = waDayKey(m.ts);
-    const divider = day && day !== lastDay ? `<div class="wa-day-divider"><span>${formatWaDayLabel(m.ts)}</span></div>` : '';
+    const divider = day && day !== lastDay ? `<div class="wa-day-divider" data-wa-day="${day}"><span>${formatWaDayLabel(m.ts)}</span></div>` : '';
     lastDay = day;
-    return divider + renderWaMessageHtml(m, isGroup);
+    return divider + (m.callRecording ? renderClientCallRecording(m.callRecording) : renderWaMessageHtml(m, isGroup));
   }).join('');
+}
+
+function renderClientCallRecording(call) {
+  const direction = call.direction === 'out' ? 'out' : 'in';
+  const title = direction === 'out' ? 'Исходящий звонок' : 'Входящий звонок';
+  const date = waMessageDate(call.startedAt);
+  const time = date?.toLocaleString('ru-RU', {
+    timeZone: 'Asia/Almaty', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }) || 'Дата не указана';
+  const seconds = Math.floor(Number(call.durationSec));
+  const duration = seconds > 0 ? ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '';
+  return `<div class="client-call-recording" data-call-id="${escapeHtml(String(call.id))}" data-direction="${direction}">
+    <strong>${title}</strong>
+    <div class="client-call-meta">${escapeHtml(time + duration)}</div>
+    <audio controls preload="none" aria-label="${title}, ${escapeHtml(time)}" src="${escapeHtml(call.recordingUrl)}"></audio>
+  </div>`;
+}
+
+async function fetchClientCallRecordings(scope) {
+  const dealId = getDealRecordId({ id: scope.dealId });
+  const [key, id] = dealId ? ['dealId', dealId] : ['contactId', scope.contactId];
+  if (!id) return [];
+  const token = await fbAuth.currentUser.getIdToken();
+  const query = new URLSearchParams({ [key]: id, recordingsOnly: '1', limit: '200' });
+  const response = await fetch(`${WORKER_CALL_URL}/log?${query}`, {
+    headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return ((await response.json()).items || []).filter(call => /^https?:\/\//i.test(call.recordingUrl || ''));
+}
+
+async function refreshChatCallRecordings(body, scope) {
+  if (!scope.dealId && !scope.contactId) return [];
+  if (body._callRequest) return body._callRequest;
+  if (Date.now() - (body._callCheckedAt || 0) < 15000) return body._clientCalls || [];
+  body._callCheckedAt = Date.now();
+  body._callRequest = fetchClientCallRecordings(scope)
+    .then(calls => { body._clientCalls = calls; return calls; })
+    .catch(() => body._clientCalls || [])
+    .finally(() => { body._callRequest = null; });
+  return body._callRequest;
+}
+
+function clientCallListHtml() {
+  return `<details class="client-call-recordings">
+    <summary>Записи звонков <span data-call-count></span></summary>
+    <div class="client-call-list" data-call-list aria-live="polite">Загрузка записей…</div>
+  </details>`;
+}
+
+function renderClientCallList(details, calls) {
+  details.querySelector('[data-call-count]').textContent = calls.length ? `· ${calls.length}` : '';
+  const list = details.querySelector('[data-call-list]');
+  patchClientChat(list, calls.map(renderClientCallRecording).join('') || 'Записей звонков пока нет.');
+}
+
+function patchClientChat(body, html) {
+  if (body._clientChatHtml === html) return;
+  body._clientChatHtml = html;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const keyOf = node => {
+    const data = node.dataset;
+    if (data?.callId) return 'call:' + data.callId;
+    if (data?.waMessage) return 'wa:' + data.waMessage;
+    if (data?.waDay) return 'day:' + data.waDay;
+    return '';
+  };
+  const old = new Map(Array.from(body.children, node => [keyOf(node), node]));
+  const next = Array.from(template.content.childNodes, node => {
+    const key = keyOf(node);
+    const existing = key ? old.get(key) : undefined;
+    return existing?.isEqualNode(node) ? existing : node;
+  });
+  const keep = new Set(next);
+  for (const node of Array.from(body.childNodes)) {
+    if (!keep.has(node)) node.remove();
+  }
+  let position = body.firstChild;
+  for (const node of next) {
+    if (node === position) position = position.nextSibling;
+    else body.insertBefore(node, position);
+  }
+}
+
+function renderClientChat(body, messages, calls, emptyHtml, forceScroll = false) {
+  const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 50;
+  const items = [
+    ...messages,
+    ...calls.map(call => ({ ts: call.startedAt, callRecording: call })),
+  ].sort((a, b) => (waMessageDate(a.ts)?.getTime() || 0) - (waMessageDate(b.ts)?.getTime() || 0));
+  patchClientChat(body, items.length ? renderWaTimeline(items) : emptyHtml);
+  if (forceScroll || atBottom) body.scrollTop = body.scrollHeight;
 }
 
 // Загружает Blob/File в R2 через worker, возвращает {publicUrl, fileName, contentType}.
@@ -12352,28 +12508,28 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   const tabs = modal.querySelector('#dc-wa-tabs');
   if (!pane || !body) return;
   const tools=bindDealWaTools({pane,input,sendBtn,laterBtn,getState:()=>pane._waState,status:statusEl,refresh:()=>renderDealWaMessages(pane),request:async(path,payload)=>{const token=await fbAuth.currentUser.getIdToken();const r=await fetch(WORKER_BASE_URL+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Не удалось изменить сообщение');return data;}});
-  const recordings=document.createElement('details');recordings.open=true;
-  recordings.style.cssText='padding:10px 12px;border-bottom:1px solid var(--b1);background:var(--bg1);max-height:220px;overflow:auto';
-  recordings.innerHTML='<summary style="cursor:pointer;font-weight:600">🎧 Записи IP-звонков</summary><div data-call-recordings style="padding-top:8px">Загрузка записей…</div>';
-  if(!admissions)pane.before(recordings);
-  const loadCalls=async()=>{
-    if(admissions)return;
-    if(recordings._loading)return;recordings._loading=true;
-    try{
-      const token=await fbAuth.currentUser.getIdToken();
-      const r=await fetch(`${WORKER_CALL_URL}/log?dealId=${encodeURIComponent(getDealRecordId(deal))}&recordingsOnly=1&limit=200`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
-      if(!r.ok)throw new Error(`HTTP ${r.status}`);
-      const data=await r.json();if(!pane.isConnected)return;
-      const items=data.items||[],sig=JSON.stringify(items.map(x=>[x.id,x.recordingUrl]));
-      const list=recordings.querySelector('[data-call-recordings]');
-      if(recordings.dataset.sig===sig)return;
-      if([...list.querySelectorAll('audio')].some(a=>!a.paused))return;
-      recordings.dataset.sig=sig;
-      list.innerHTML=items.length?items.map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--b1)"><div style="font-size:12px;margin-bottom:4px">${x.direction==='out'?'↗ Исходящий':'↙ Входящий'} · ${escapeHtml(new Date(x.startedAt).toLocaleString('ru-RU'))} · ${escapeHtml(x.phone)}</div><audio controls preload="none" style="width:100%;height:34px" src="${escapeHtml(x.recordingUrl)}"></audio></div>`).join(''):'Записей звонков пока нет. Все доступные записи — в разделе «Телефония → Записи разговоров».';
-    }catch{if(!recordings.dataset.sig)recordings.querySelector('[data-call-recordings]').textContent='Не удалось загрузить записи. Повторяем проверку…';}
-    finally{recordings._loading=false;}
+  pane.insertAdjacentHTML('beforebegin', clientCallListHtml());
+  const recordings = pane.previousElementSibling;
+  const dealId = getDealRecordId(deal);
+  let callsLoading = false;
+  const loadCalls = async () => {
+    if (callsLoading) return;
+    callsLoading = true;
+    try {
+      const calls = await fetchClientCallRecordings({ dealId, contactId: deal.contactId });
+      if (!pane.isConnected) return;
+      pane._clientCalls = calls;
+      renderClientCallList(recordings, calls);
+      const state = pane._waState;
+      if (!state?.isGroup && (calls.length || state?.messages)) {
+        drawDealClientChat(pane);
+      }
+    } catch {
+      if (pane.isConnected && !pane._clientCalls) recordings.querySelector('[data-call-list]').textContent = 'Не удалось загрузить записи. Повторяем проверку…';
+    } finally {
+      callsLoading = false;
+    }
   };
-  loadCalls();
   const controls = [input, sendBtn, attachBtn, laterBtn, modal.querySelector('#dc-wa-voice')];
   controls.forEach(el => { if (el) el.disabled = true; });
   const digits = String(contactPhone || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
@@ -12389,6 +12545,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     sendBtn.disabled = !state || !!state.sending;
     laterBtn.disabled = sendBtn.disabled;
     body.dataset.lastTs = '0';
+    body._clientChatHtml = null;
     body.innerHTML = '<div class="dc-wa-empty">Загружаем переписку…</div>';
     statusEl.textContent = '';
     const queue=pane.querySelector('#dc-wa-scheduled');queue.hidden=true;queue.dataset.sig='';
@@ -12397,7 +12554,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     drawTabs();
     if(state)loadDealWaScheduled(pane);
     if (state) renderDealWaMessages(pane);
-    else body.innerHTML = '<div class="dc-wa-empty">Укажите телефон клиента или настройте создание группы по этапу воронки.</div>';
+    else drawDealClientChat(pane, '<div class="dc-wa-empty">Укажите телефон клиента, чтобы открыть переписку.</div>');
   };
   const drawTabs = () => {
     tabs.replaceChildren();
@@ -12458,6 +12615,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   }
   if (!pane.isConnected) return;
   select(states[0] || null);
+  loadCalls();
   await loadGroups();
   if (!pane.isConnected) return;
   if (window.__dcWaPollTimer) clearInterval(window.__dcWaPollTimer);
@@ -12548,9 +12706,16 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   };
 }
 
+function drawDealClientChat(pane, emptyHtml, forceScroll = false) {
+  const body = pane.querySelector('#dc-wa-body');
+  const messages = [...(pane._waState?.messages?.values() || [])];
+  renderClientChat(body, messages, pane._clientCalls || [],
+    emptyHtml || '<div class="dc-wa-empty">Истории пока нет.</div>', forceScroll);
+}
+
 async function renderDealWaMessages(pane, opts = {}) {
   const body = pane.querySelector('#dc-wa-body');
-  const statusEl = document.getElementById('dc-wa-status');
+  const statusEl = pane.parentElement?.querySelector('#dc-wa-status');
   if (!body) return;
   const state = pane._waState;
   if (!state) return;
@@ -12562,7 +12727,7 @@ async function renderDealWaMessages(pane, opts = {}) {
   if (!requestChatId) {
     // Чата ещё нет — покажем заглушку
     if (!opts.silent) {
-      body.innerHTML = `<div class="dc-wa-empty">📭 Истории пока нет.<br>Напиши первое сообщение — оно создаст диалог.</div>`;
+      drawDealClientChat(pane, '<div class="dc-wa-empty">Истории пока нет. Отправьте первое сообщение, чтобы начать переписку.</div>');
     }
     return;
   }
@@ -12590,12 +12755,21 @@ async function renderDealWaMessages(pane, opts = {}) {
     if (opts.silent && lastTs > 0) {
       // Delta-режим — добавляем только новые в конец
       if (!items.length) return;  // нет новых, тихо
-      const wasAtBottom = (body.scrollHeight - body.scrollTop - body.clientHeight) < 50;
-      const fresh=[];for(const m of items){const bubble=body.querySelector(`[data-wa-message="${CSS.escape(m.waMessageId||'')}"]`);if(bubble)bubble.outerHTML=renderWaMessageHtml(m,state.isGroup);else fresh.push(m);}
-      if(fresh.length)body.insertAdjacentHTML('beforeend', renderWaTimeline(fresh, state.isGroup, lastTs));
-      const newLastTs = Math.max(lastTs,...items.map(m=>Number(m.ts)||0));
+      if (state.isGroup) {
+        const wasAtBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 50;
+        const fresh = [];
+        for (const m of items) {
+          const bubble = body.querySelector(`[data-wa-message="${CSS.escape(m.waMessageId || '')}"]`);
+          if (bubble) bubble.outerHTML = renderWaMessageHtml(m, true);
+          else fresh.push(m);
+        }
+        if (fresh.length) body.insertAdjacentHTML('beforeend', renderWaTimeline(fresh, true, lastTs));
+        if (wasAtBottom) body.scrollTop = body.scrollHeight;
+      } else {
+        drawDealClientChat(pane);
+      }
+      const newLastTs = Math.max(lastTs, ...items.map(m => Number(m.ts) || 0));
       if (newLastTs > lastTs) body.dataset.lastTs = String(newLastTs);
-      if (wasAtBottom) body.scrollTop = body.scrollHeight;
       // Звуковой/визуальный signal новых входящих
       const hasIncoming = items.some(m => m.direction === 'in');
       if (hasIncoming && statusEl) {
@@ -12606,23 +12780,29 @@ async function renderDealWaMessages(pane, opts = {}) {
     }
 
     // Full render
-    if (!items.length) {
+    if (!state.isGroup) {
+      drawDealClientChat(pane, undefined, !opts.silent);
+    } else if (!items.length) {
       body.innerHTML = `<div class="dc-wa-empty">📭 Истории пока нет.<br>Напиши первое сообщение в этот чат.</div>`;
       body.dataset.lastTs = '0';
       if (statusEl) statusEl.textContent = '';
       return;
     }
-    body.innerHTML = renderWaTimeline(items, state.isGroup);
-    body.dataset.lastTs = String(items[items.length - 1].ts);
-    body.scrollTop = body.scrollHeight;
-    if (statusEl) {
+    if (state.isGroup) {
+      body.innerHTML = renderWaTimeline(items, true);
+      body.scrollTop = body.scrollHeight;
+    }
+    body.dataset.lastTs = String(Math.max(0, ...items.map(m => Number(m.ts) || 0)));
+    if (statusEl && items.length) {
       const lastMsg = items[items.length - 1];
       const ago = Math.floor((Date.now() - lastMsg.ts) / 60000);
       statusEl.textContent = ago < 1 ? '· только что' : ago < 60 ? `· ${ago}м назад` : ago < 1440 ? `· ${Math.floor(ago / 60)}ч назад` : `· ${Math.floor(ago / 1440)}д назад`;
-    }
+    } else if (statusEl) statusEl.textContent = '';
   } catch (e) {
     if (current() && !opts.silent) {
-      body.innerHTML = `<div class="dc-wa-empty" style="color:#c00">Ошибка: ${escapeHtml(e.message)}</div>`;
+      const error = `<div class="dc-wa-empty" style="color:#c00">Ошибка загрузки переписки: ${escapeHtml(e.message)}</div>`;
+      if (state.isGroup) body.innerHTML = error;
+      else drawDealClientChat(pane, error);
     }
   } finally {
     if (pane._waLoading === generation) pane._waLoading = null;
@@ -17063,6 +17243,7 @@ window.openContactCard = async function(key) {
     html += renderCustomFieldsBlock(contact.customFields || {}, { dealId: key, editable: true, entity: 'contact' });
 
     // ── Лента событий: комменты + звонки + WA ──────────────────────────
+    html += clientCallListHtml();
     html += `
       <div class="dc-section-h" style="margin-top:24px;display:flex;align-items:center;gap:10px">
         <span>📜 Лента событий</span>
@@ -17089,6 +17270,10 @@ window.openContactCard = async function(key) {
 
     // Лента событий
     loadContactFeed(modal, key);
+    const recordings = modal.querySelector('.client-call-recordings');
+    fetchClientCallRecordings({ contactId: key })
+      .then(calls => { if (recordings.isConnected) renderClientCallList(recordings, calls); })
+      .catch(() => { if (recordings.isConnected) recordings.querySelector('[data-call-list]').textContent = 'Не удалось загрузить записи.'; });
 
     // Inline-комментарий
     const commentInput = modal.querySelector('#cc-comment-input');
@@ -22469,7 +22654,11 @@ async function loadAndRenderWaThreadMessages({ silent = false } = {}) {
   const body = document.getElementById('wa-thread-body');
   if (!body) return;
   const chatId = chatsState.waSelectedChatId;
-  if (!chatId) return;
+  if (!chatId || body._waThreadLoading) return;
+  body._waThreadLoading = true;
+  const chat = chatsState.waChats?.find(item => item.id === chatId);
+  const isGroup = chat?.isGroup === true || String(chatId).includes('@g.us');
+  const callsRequest = !isGroup && chat ? refreshChatCallRecordings(body, chat) : Promise.resolve([]);
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
     // Delta-режим на silent: only since=lastTs
@@ -22479,14 +22668,28 @@ async function loadAndRenderWaThreadMessages({ silent = false } = {}) {
     const r = await fetch(url, { headers: { 'Authorization': `Bearer ${idToken}` } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
-    if (silent && data.historySync?.imported > 0) return loadAndRenderWaThreadMessages();
+    if (!body.isConnected || chatsState.waSelectedChatId !== chatId) return;
+    if (silent && data.historySync?.imported > 0) {
+      body._waThreadLoading = false;
+      return await loadAndRenderWaThreadMessages();
+    }
     const items = data.items || [];
+    if (!isGroup) {
+      if (!silent || !body._waMessages) body._waMessages = new Map();
+      for (const item of items) body._waMessages.set(item.waMessageId || item.id, item);
+      const calls = await callsRequest;
+      if (!body.isConnected || chatsState.waSelectedChatId !== chatId) return;
+      body.dataset.lastTs = String(Math.max(silent ? lastTs : 0, ...items.map(item => Number(item.ts) || 0)));
+      renderClientChat(body, [...body._waMessages.values()], calls,
+        '<div class="dc-wa-empty">Истории пока нет. Отправьте первое сообщение, чтобы начать переписку.</div>', !silent);
+      return;
+    }
 
     if (silent && lastTs > 0) {
       if (!items.length) return;
       const wasAtBottom = (body.scrollHeight - body.scrollTop - body.clientHeight) < 50;
       // Новый день отделяется сразу, в том числе при тихом обновлении.
-      body.insertAdjacentHTML('beforeend', renderWaTimeline(items, String(chatId).includes('@g.us'), lastTs));
+      body.insertAdjacentHTML('beforeend', renderWaTimeline(items, true, lastTs));
       const newLastTs = items[items.length - 1].ts;
       if (newLastTs > lastTs) body.dataset.lastTs = String(newLastTs);
       if (wasAtBottom) body.scrollTop = body.scrollHeight;
@@ -22499,13 +22702,20 @@ async function loadAndRenderWaThreadMessages({ silent = false } = {}) {
       return;
     }
     // Full render — группируем по дням
-    body.innerHTML = renderWaTimeline(items, String(chatId).includes('@g.us'));
+    body.innerHTML = renderWaTimeline(items, true);
     body.dataset.lastTs = String(items[items.length - 1].ts);
     body.scrollTop = body.scrollHeight;
   } catch (e) {
-    if (!silent) {
-      body.innerHTML = `<div style="padding:30px;color:#c00;font-size:12px;text-align:center">Ошибка: ${escapeHtml(e.message)}</div>`;
+    if (!silent && body.isConnected && chatsState.waSelectedChatId === chatId) {
+      const error = `<div class="dc-wa-empty" style="color:#c00">Ошибка загрузки переписки: ${escapeHtml(e.message)}</div>`;
+      if (isGroup) body.innerHTML = error;
+      else {
+        const calls = await callsRequest;
+        if (body.isConnected && chatsState.waSelectedChatId === chatId) renderClientChat(body, [], calls, error);
+      }
     }
+  } finally {
+    body._waThreadLoading = false;
   }
 }
 
