@@ -1,6 +1,7 @@
 import {practicalRoute,expirePractical} from './practical.js';
 import { sendWebPush } from '../elc-worker/webpush.js';
 import { assessSubmission, registryChart } from './assessment.js';
+import { intakeRoute, sendPendingIntake } from './intake.js';
 /* pllato-hr-worker — воронка найма.
    • Кандидат (публично, без входа): POST /api/hr/submit — присылает заявку с результатом.
    • Ответственный/команда (по паролю HR_TEAM_PASSWORD в заголовке X-HR-Team):
@@ -33,6 +34,9 @@ function teamOK(request, env) {
 }
 
 export default {
+  async scheduled(_event, env) {
+    await sendPendingIntake(env);
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -41,6 +45,8 @@ export default {
     if (path === "/api/hr/health") return json({ ok: true, ts: nowISO() }, 200, request);
 
     try {
+      const intake=await intakeRoute(request,env,teamOK(request,env));
+      if(intake)return json(intake.data,intake.status,request);
       const practical=await practicalRoute(request,env,teamOK(request,env),id=>{if(ctx)ctx.waitUntil(notifyCompletion(env,id,'practical').catch(()=>{}))});
       if(practical)return json(practical.data,practical.status,request);
       if(path==='/api/hr/attempt' && request.method==='POST'){
@@ -109,7 +115,10 @@ export default {
       }
       if (path === "/api/hr/submissions" && request.method === "GET") {
         const rows = await env.DB.prepare(
-          "SELECT code,id,name,phone,email,fam,stage,kp,status,fit,reviewed_at,decision,notes,interview,submitted_at,updated_at,updated_by FROM submissions ORDER BY submitted_at DESC"
+          `SELECT s.code,s.id,s.name,s.phone,s.email,s.fam,s.stage,s.kp,s.status,s.fit,s.reviewed_at,
+           s.decision,s.notes,s.interview,s.submitted_at,s.updated_at,s.updated_by,
+           i.submitted_at AS intake_submitted_at,i.delivery_state AS intake_delivery_state
+           FROM submissions s LEFT JOIN hr_intake i ON i.candidate_id=s.id ORDER BY s.submitted_at DESC`
         ).all();
         const attempts=await env.DB.prepare("SELECT id,name,phone,fam,stage,status,progress,started_at AS submitted_at,updated_at FROM hr_attempts WHERE status='in_progress' AND julianday(updated_at) > julianday('now','-7 days') ORDER BY updated_at DESC").all();
         return json({ items: [...(rows.results||[]).map(({code,...row})=>({...row,progress:(globalThis.HR.decodeResult(code).data?.practical?.completedTasks||0)*20,age:globalThis.HR.decodeResult(code).data?.cand?.age??null,chart:registryChart({...row,code})})),...(attempts.results||[])] },200,request);
@@ -118,7 +127,10 @@ export default {
       // одна заявка целиком (с кодом — для полного разбора в панели)
       const gm = path.match(/^\/api\/hr\/submission\/([^/]+)$/);
       if (gm && request.method === "GET") {
-        const row = await env.DB.prepare("SELECT * FROM submissions WHERE id = ?").bind(decodeURIComponent(gm[1])).first();
+        const row = await env.DB.prepare(
+          `SELECT s.*,i.submitted_at AS intake_submitted_at,i.answers AS intake_answers
+           FROM submissions s LEFT JOIN hr_intake i ON i.candidate_id=s.id WHERE s.id=?`
+        ).bind(decodeURIComponent(gm[1])).first();
         return json({ item: row || null }, 200, request);
       }
       if (gm && request.method === "PATCH") {
