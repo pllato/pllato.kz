@@ -47,8 +47,13 @@ def flush():
                 if path.parent != ROOT or path.is_symlink():
                     raise ValueError('invalid file')
                 query = urlencode({k: job[k] for k in ('phone', 'direction', 'started', 'duration', 'callKey')})
-                request = urllib.request.Request(job['endpoint'] + '&' + query,
-                    data=path.read_bytes(), headers={'Content-Type': 'audio/wav'}, method='POST')
+                # The Worker edge rejects Python's default user agent.
+                request = urllib.request.Request(
+                    job['endpoint'] + '&' + query,
+                    data=path.read_bytes(),
+                    headers={'Content-Type': 'audio/wav', 'User-Agent': 'curl/8.0'},
+                    method='POST',
+                )
                 with urllib.request.urlopen(request, timeout=45) as response:
                     result = json.load(response)
                 if result.get('ok') is not True:
