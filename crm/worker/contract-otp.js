@@ -68,7 +68,7 @@ export async function handleContractOtp(request, env, {contract, signer, scope, 
       db.prepare(`INSERT INTO contract_otp(id,contract_id,scope,file_hash,name,phone,code_hash,created_at,expires_at,status,signer_id) VALUES (?,?,?,?,?,?,?,?,?,'sending',?)`).bind(row.id,contract.id,scope,contract.file_hash,name,phone,codeHash,now,now+TTL,signerId),
     ]);
     let messageId;
-    try { messageId = await send(phone,otpMessage(contract.title,name,code,contract.file_hash)); }
+    try { messageId = await send(phone,otpMessage(contract.title,name,code,contract.file_hash),code); }
     catch { await db.prepare(`UPDATE contract_otp SET status='failed' WHERE id=?`).bind(row.id).run(); throw fail(502,'Не удалось отправить код в WhatsApp. Проверьте номер и повторите через минуту.'); }
     await db.prepare(`UPDATE contract_otp SET status='ready',provider_id=? WHERE id=? AND status='sending'`).bind(messageId,row.id).run();
     // Ограниченные по времени служебные записи; подтверждения остаются в договоре.
