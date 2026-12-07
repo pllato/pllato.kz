@@ -74,7 +74,7 @@ export async function ingestMetaTest(env,body) {
     }
   }
 }
-export async function handleMetaTest(request,env,{requireAdmin,json}) {
+export async function handleMetaTest(request,env,{requireAdmin,json,onAuthenticatedEvent}) {
   const url=new URL(request.url),action=url.pathname.split('/').pop();
   if(action!=='webhook') { const guard=await requireAdmin(request,env); if(guard.error)return json({error:guard.error},guard.status,request); }
   await ensureMetaTestSchema(env); const c=await config(env);
@@ -88,7 +88,9 @@ export async function handleMetaTest(request,env,{requireAdmin,json}) {
     const raw=await request.text(); if(raw.length>1024*1024)return new Response('Too large',{status:413});
     if(!await validMetaSignature(raw,request.headers.get('x-hub-signature-256'),c.app_secret))return new Response('Invalid signature',{status:401});
     let body;try{body=JSON.parse(raw);}catch{return new Response('Invalid JSON',{status:400});}
-    await ingestMetaTest(env,body);return new Response('EVENT_RECEIVED');
+    await ingestMetaTest(env,body);
+    if (onAuthenticatedEvent) await onAuthenticatedEvent(env,body);
+    return new Response('EVENT_RECEIVED');
   }
   if(action==='config'&&request.method==='GET')return json({configured:!!c,phoneId:META_TEST.phoneId,wabaId:META_TEST.wabaId,recipient:META_TEST.recipient,recipients:RECIPIENTS,verifyToken:c?.verify_token||null,webhookUrl:`${url.origin}/api/wa/meta-test/webhook`},200,request);
   if(action==='config'&&request.method==='POST') {
