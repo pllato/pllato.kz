@@ -6,16 +6,6 @@ const tokenPattern = /^[a-f0-9]{64}$/;
 const result = (data, status = 200) => ({ data, status });
 const privateFormError = () => result({ error: 'Персональная ссылка недействительна.' }, 404);
 
-export async function intakeReviewerOK(password, env) {
-  if (!env.HR_INTAKE_REVIEW_PASSWORD || typeof password !== 'string' || password.length > 256) return false;
-  const encode = new TextEncoder();
-  const [candidate, expected] = await Promise.all([password, env.HR_INTAKE_REVIEW_PASSWORD]
-    .map(value => crypto.subtle.digest('SHA-256', encode.encode(value)).then(data => new Uint8Array(data))));
-  let difference = 0;
-  for (let i = 0; i < expected.length; i++) difference |= candidate[i] ^ expected[i];
-  return difference === 0;
-}
-
 async function readAnswers(request) {
   if (!request.body) return null;
   const reader = request.body.getReader();
@@ -56,19 +46,8 @@ async function createInvite(db, id, phone) {
 export async function intakeRoute(request, env, authorized) {
   const path = new URL(request.url).pathname;
   if (!path.startsWith('/api/hr/intake/')) return null;
-  const action = path.split('/').pop();
-  if (action === 'review' && request.method === 'GET') {
-    if (!authorized && !(await intakeReviewerOK(request.headers.get('X-HR-Team'), env))) {
-      return result({ error: 'Неверный пароль' }, 401);
-    }
-    const { results } = await env.DB.prepare(`SELECT s.name, i.submitted_at, i.answers
-      FROM hr_intake i JOIN submissions s ON s.id=i.candidate_id
-      WHERE i.submitted_at IS NOT NULL ORDER BY i.submitted_at DESC, i.candidate_id`).all();
-    return result({ items: results.map(({name, submitted_at, answers}) => ({
-      name, submitted_at, answers: JSON.parse(answers || '{}'),
-    })) });
-  }
   if (request.method !== 'POST') return result({ error: 'Не найдено' }, 404);
+  const action = path.split('/').pop();
   if (action === 'invite') {
     if (!authorized) return result({ error: 'Нужен пароль команды' }, 401);
     const body = await request.json().catch(() => null);
