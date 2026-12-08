@@ -38,7 +38,7 @@ export async function readClientGroups(env,phones){
  const channels=await env.DB.prepare('SELECT COUNT(*) AS total,COALESCE(SUM(s.checked_at>=?),0) AS checked,COALESCE(SUM(s.error IS NOT NULL),0) AS errors FROM wa_channels c LEFT JOIN wa_group_catalog_state s ON s.channel_id=c.id WHERE c.active=1').bind(now-TTL).first();
  return {chats,discovery:{...counts,channels:channels.total,catalogReady:channels.checked===channels.total,errors:Number(counts.errors)+Number(channels.errors),hasPhone:!!phones.length}};
 }
-export async function refreshClientGroups(env,phones=[],force=false){
+export async function refreshClientGroups(env,force=false){
  await clientGroupSchema(env);
  const now=Date.now(),owner=crypto.randomUUID();
  const lease=await env.DB.prepare('UPDATE wa_group_discovery_lock SET until_at=?,owner=? WHERE id=1 AND until_at<=?').bind(now+240000,owner,now).run();
@@ -46,7 +46,8 @@ export async function refreshClientGroups(env,phones=[],force=false){
  try{
   if(force)await env.DB.batch([env.DB.prepare('UPDATE wa_group_directory SET checked_at=0,attempt_at=0'),env.DB.prepare('UPDATE wa_group_catalog_state SET checked_at=0')]);
   const {results:channels}=await env.DB.prepare('SELECT * FROM wa_channels WHERE active=1').all();
-  for(const channel of channels||[]){
+  const available=(channels||[]).filter(channel=>channel.conn_state!=='down');
+  for(const channel of available){
    const state=await env.DB.prepare('SELECT checked_at FROM wa_group_catalog_state WHERE channel_id=?').bind(channel.id).first();
    if(!state||state.checked_at<now-TTL){
     try{
@@ -70,24 +71,25 @@ export async function refreshClientGroups(env,phones=[],force=false){
      await env.DB.prepare('INSERT INTO wa_group_catalog_state VALUES(?,?,NULL) ON CONFLICT(channel_id) DO UPDATE SET checked_at=excluded.checked_at,error=NULL').bind(channel.id,now).run();
     }catch(e){await env.DB.prepare('INSERT INTO wa_group_catalog_state VALUES(?,0,?) ON CONFLICT(channel_id) DO UPDATE SET error=excluded.error').bind(channel.id,String(e.message).slice(0,180)).run();}
    }
-   // Resolve hidden phone numbers to WhatsApp LIDs without sending anything.
-   for(const p of phones){
-    const old=await env.DB.prepare('SELECT checked_at FROM wa_group_aliases WHERE channel_id=? AND phone=?').bind(channel.id,p).first();
-    if(old?.checked_at>=now-86400000)continue;
-    try{const data=await api(channel,'checkWhatsapp',{chatId:p+'@c.us'});const lid=data.existsWhatsapp===true&&String(data.chatId||'').endsWith('@lid')?data.chatId:null;
-     await env.DB.prepare('INSERT INTO wa_group_aliases VALUES(?,?,?,?) ON CONFLICT(channel_id,phone) DO UPDATE SET lid=excluded.lid,checked_at=excluded.checked_at').bind(channel.id,p,lid,now).run();
-    }catch{/* Phone IDs still match without LID lookup. */}
-   }
+
   }
-  const {results:due}=await env.DB.prepare('SELECT g.* FROM wa_group_directory g JOIN wa_channels ch ON ch.id=g.channel_id AND ch.active=1 WHERE g.checked_at<? AND g.attempt_at<? ORDER BY g.attempt_at,g.id LIMIT 8').bind(now-TTL,now-60000).all();
+  if(!available.length)return true;
+  const channelMarks=available.map(()=>'?').join(',');
+  const {results:due}=await env.DB.prepare(`SELECT * FROM wa_group_directory WHERE channel_id IN (${channelMarks}) AND checked_at<? AND attempt_at<? ORDER BY attempt_at,id LIMIT 8`).bind(...available.map(c=>c.id),now-TTL,now-60000).all();
   for(const group of due||[]){
-   const channel=channels.find(c=>c.id===group.channel_id);
+   const channel=available.find(c=>c.id===group.channel_id);
    await env.DB.prepare('UPDATE wa_group_directory SET attempt_at=? WHERE id=?').bind(now,group.id).run();
    try{
     const data=await api(channel,'getGroupData',{groupId:group.group_id});
     if(!Array.isArray(data.participants))throw new Error('Участники группы недоступны');
     const members=[...new Set(data.participants.flatMap(p=>[p.id,p.phoneNumber,p.lid]).filter(v=>typeof v==='string'&&/@(?:c\.us|lid)$/.test(v)))];
-    await env.DB.batch([env.DB.prepare('DELETE FROM wa_group_members WHERE group_key=?').bind(group.id),...members.map(id=>env.DB.prepare('INSERT INTO wa_group_members VALUES(?,?)').bind(group.id,id)),env.DB.prepare('UPDATE wa_group_directory SET checked_at=?,error=NULL WHERE id=?').bind(now,group.id)]);
+    const aliases=data.participants.flatMap(participant=>{
+     const ids=[participant.id,participant.phoneNumber,participant.lid].filter(id=>typeof id==='string');
+     const lid=ids.find(id=>id.endsWith('@lid'));
+     const number=phone(ids.find(id=>!id.endsWith('@lid')));
+     return lid&&number?[env.DB.prepare('INSERT INTO wa_group_aliases VALUES(?,?,?,?) ON CONFLICT(channel_id,phone) DO UPDATE SET lid=excluded.lid,checked_at=excluded.checked_at').bind(channel.id,number,lid,now)]:[];
+    });
+    await env.DB.batch([env.DB.prepare('DELETE FROM wa_group_members WHERE group_key=?').bind(group.id),...members.map(id=>env.DB.prepare('INSERT INTO wa_group_members VALUES(?,?)').bind(group.id,id)),...aliases,env.DB.prepare('UPDATE wa_group_directory SET checked_at=?,error=NULL WHERE id=?').bind(now,group.id)]);
    }catch(e){await env.DB.prepare('UPDATE wa_group_directory SET checked_at=0,error=? WHERE id=?').bind(String(e.message).slice(0,180),group.id).run();}
   }
  }finally{await env.DB.prepare('UPDATE wa_group_discovery_lock SET until_at=0 WHERE id=1 AND owner=?').bind(owner).run();}
@@ -104,7 +106,7 @@ export async function processClientGroupRefresh(env){
  const job=await env.DB.prepare('SELECT * FROM wa_group_discovery_requests ORDER BY requested_at LIMIT 1').first();
  if(!job)return;
  const phones=parse(job.phones);
- if(!await refreshClientGroups(env,phones,!!job.force))return;
+ if(!await refreshClientGroups(env,!!job.force))return;
  const state=await readClientGroups(env,phones);
  if(state.discovery.catalogReady&&state.discovery.checked===state.discovery.total&&!state.discovery.errors)await env.DB.prepare('DELETE FROM wa_group_discovery_requests WHERE id=?').bind(job.id).run();
  else await env.DB.prepare('UPDATE wa_group_discovery_requests SET force=0,requested_at=? WHERE id=?').bind(Date.now(),job.id).run();

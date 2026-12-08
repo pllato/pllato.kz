@@ -8,22 +8,24 @@ async function fixture(){
 }
 test('existing groups match phone/LID by channel; shared membership never overwrites deal; no sends',async()=>{
  const {db,env}=await fixture();const prev=globalThis.fetch;let members=['77010000001@c.us','77010000002@c.us'];const methods=[];
- globalThis.fetch=async(url,opt)=>{const parts=new URL(url).pathname.split('/');const method=parts[2],instance=parts[1];methods.push(method);if(method==='getContacts')return Response.json([{id:'123@g.us',name:'Existing group'}]);if(method==='checkWhatsapp')return Response.json({existsWhatsapp:true,chatId:instance==='waInstance111'?'opaque@lid':'other@lid'});if(method==='getGroupData')return Response.json({participants:(instance==='waInstance111'?members:['different@lid']).map(id=>({id}))});throw Error('Unexpected write '+method);};
+ globalThis.fetch=async(url,opt)=>{const parts=new URL(url).pathname.split('/');const method=parts[2],instance=parts[1];methods.push(method);if(method==='getContacts')return Response.json([{id:'123@g.us',name:'Existing group'}]);if(method==='getGroupData')return Response.json({participants:(instance==='waInstance111'?members:['different@lid']).map(id=>id==='opaque@lid'?{id,phoneNumber:'77010000001@c.us'}:{id})});throw Error('Unexpected write '+method);};
  try{
   const phones=await clientGroupPhones(env,'c');assert.deepEqual(phones,['77010000001','77010000002']);
   await requestClientGroupRefresh(env,phones);await processClientGroupRefresh(env);
   assert.equal((await readClientGroups(env,phones)).chats.length,1);
   assert.equal((await readClientGroups(env,['77010000002'])).chats[0].instance_id,'111');
   assert.equal((await readClientGroups(env,['77010000099'])).chats.length,0);
-  db.exec("UPDATE wa_chats SET deal_id='original' WHERE instance_id='111'");members=['opaque@lid'];await refreshClientGroups(env,phones,true);
+  db.exec("UPDATE wa_chats SET deal_id='original' WHERE instance_id='111'");members=['opaque@lid'];await refreshClientGroups(env,true);
   assert.equal((await readClientGroups(env,phones)).chats.length,1,'hidden phone resolves through the same channel LID');
+  assert.equal(db.prepare("SELECT lid FROM wa_group_aliases WHERE channel_id='a' AND phone='77010000001'").get().lid,'opaque@lid');
+  members=['opaque@lid'];
   assert.equal(db.prepare("SELECT deal_id FROM wa_chats WHERE instance_id='111'").get().deal_id,'original');
-  members=[];await refreshClientGroups(env,phones,true);assert.equal((await readClientGroups(env,phones)).chats.length,0,'departed participant no longer matches');
-  assert.ok(methods.every(m=>['getContacts','checkWhatsapp','getGroupData'].includes(m)));
+  members=[];await refreshClientGroups(env,true);assert.equal((await readClientGroups(env,phones)).chats.length,0,'departed participant no longer matches');
+  assert.ok(methods.every(m=>['getContacts','getGroupData'].includes(m)));
  }finally{globalThis.fetch=prev;}
 });
 test('large catalogs continue in bounded batches and cache avoids provider calls',async()=>{
  const {db,env}=await fixture();db.exec("DELETE FROM wa_channels WHERE id='b'");const prev=globalThis.fetch;let details=0;
- globalThis.fetch=async url=>{if(url.includes('/getContacts/'))return Response.json(Array.from({length:11},(_,i)=>({id:`${i+100}@g.us`,name:'Group '+i})));if(url.includes('/checkWhatsapp/'))return Response.json({existsWhatsapp:true});if(url.includes('/getGroupData/')){details++;return Response.json({participants:[{phoneNumber:'77010000001@c.us'}]});}throw Error('Unexpected');};
+ globalThis.fetch=async url=>{if(url.includes('/getContacts/'))return Response.json(Array.from({length:11},(_,i)=>({id:`${i+100}@g.us`,name:'Group '+i})));if(url.includes('/getGroupData/')){details++;return Response.json({participants:[{phoneNumber:'77010000001@c.us'}]});}throw Error('Unexpected');};
  try{await requestClientGroupRefresh(env,['77010000001']);await processClientGroupRefresh(env);assert.equal(details,8);assert.equal((await readClientGroups(env,['77010000001'])).discovery.checked,8);await processClientGroupRefresh(env);assert.equal(details,11);assert.equal((await readClientGroups(env,['77010000001'])).chats.length,11);await requestClientGroupRefresh(env,['77010000001']);await processClientGroupRefresh(env);assert.equal(details,11);}finally{globalThis.fetch=prev;}
 });
