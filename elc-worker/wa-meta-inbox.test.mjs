@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { handleMetaInbox, inboxEvents } from './wa-meta-inbox.js';
+import { handleMetaConversation, handleMetaInbox, inboxEvents } from './wa-meta-inbox.js';
 
 const phone = '77012345678';
 const envSecrets = {
@@ -97,4 +97,33 @@ test('sending is disabled when there is no customer message in the last 24 hours
     method: 'POST', body: JSON.stringify({ phone, text: 'Здравствуйте' }),
   }), env, allow);
   assert.equal(response.status, 409);
+});
+
+
+test('deal conversation sends to the bound contact through production Meta and reports webhook delivery', async t => {
+  const env = { ...envSecrets, DB: fakeD1() };
+  const send = (to, text) => handleMetaConversation(request('send', {
+    method: 'POST', body: JSON.stringify({ phone: to, text }),
+  }), env, { route: 'send', json: allow.json, dealPhone: phone });
+  const graph = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.match(url, /\/1456458850891178\/messages$/);
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.to, phone);
+    assert.equal(payload.text.body, 'Ответ клиенту');
+    return Response.json({messages: [{id:'wamid.out'}]});
+  });
+  assert.equal((await send('77019999999', 'Ответ клиенту')).status, 409);
+  assert.equal((await send(phone, 'Ответ клиенту')).status, 409);
+  assert.equal(graph.mock.callCount(), 0);
+
+  const incoming = { id:'wamid.in', from:phone, timestamp:String(Math.floor(Date.now()/1000)),
+    type:'text', text:{body:'Добрый день'} };
+  await handleMetaInbox(eventRequest(payload([incoming])), env, allow);
+  assert.equal((await send(phone, 'Ответ клиенту')).status, 200);
+  assert.equal(graph.mock.callCount(), 1);
+  await handleMetaInbox(eventRequest(payload([], [{id:'wamid.out',status:'delivered'}])), env, allow);
+  const result = await handleMetaConversation(request('messages?phone=77019999999'), env,
+    {route:'messages',json:allow.json,dealPhone:phone});
+  const {items} = await result.json();
+  assert.deepEqual(items.map(m => [m.id, m.status]), [['wamid.in', null], ['wamid.out', 'delivered']]);
 });
