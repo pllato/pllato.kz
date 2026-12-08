@@ -9313,7 +9313,7 @@ function kepChartScales(series,activityLines){
   return scales;
 }
 function kepChartLegend(series,{options,selected,activityLines}){
-  return `<div class="fc-kep-scales">${kepChartScales(series,activityLines)}</div>${options.size?`<label>Активность: <select aria-label="Менеджер для графика активности" onchange="selectKepActivityManager(this)">${[...options].map(([key,name])=>`<option value="${mEsc(key)}"${key===selected?' selected':''}>${mEsc(name)}</option>`).join('')}</select></label>`:''}`;
+  return `<div class="fc-kep-scales">${kepChartScales(series,activityLines)}</div>${options.size?`<label>Активность: <select aria-label="Менеджер для графика активности" data-kep-manager>${[...options].map(([key,name])=>`<option value="${mEsc(key)}"${key===selected?' selected':''}>${mEsc(name)}</option>`).join('')}</select></label>`:''}`;
 }
 function selectKepActivityManager(select){
   KEP_ACTIVITY_MANAGER=select.value;
@@ -9322,12 +9322,15 @@ function selectKepActivityManager(select){
   const model=kepActivityModel(series);
   document.querySelectorAll('[data-kep-chart]').forEach(chart=>{
     chart.querySelector('.fc-kep-scales').innerHTML=kepChartScales(series,model.activityLines);
-    chart.querySelector('select').value=model.selected;
+    chart.querySelector('[data-kep-manager]').value=model.selected;
     if(!series.every(point=>point.unavailable)){
       chart.closest('.fc-card').querySelector('.fc-plot').innerHTML=financeChartSvg('kep',series,model.activityLines);
     }
   });
 }
+document.addEventListener('change',event=>{
+  if(event.target.matches?.('[data-kep-manager]')) selectKepActivityManager(event.target);
+});
 function financeChartShortcut(event){
   if(event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey)return;
   if(event.code!=='KeyF' && !['f','а'].includes(String(event.key||'').toLowerCase()))return;
