@@ -14,6 +14,11 @@ test('activity counts only outbound IP calls and accepted CRM sends, preserves m
     INSERT INTO call_log VALUES ('i','out','sip-webrtc','2026-12-08T10:00:00.000Z'),('i','in','sip-webrtc','2026-12-08T10:01:00.000Z'),
       ('i','out','tel-link','2026-12-08T10:02:00.000Z'),('x','out','sip-webrtc','2026-12-08T10:03:00.000Z'),
       ('p','out','sip-webrtc','2026-12-09T00:00:00.000Z');
+    CREATE TABLE wa_channels(id,id_instance);
+    INSERT INTO wa_channels VALUES ('one','1');
+    CREATE TABLE wa_scheduled_messages(created_by,sent_at,sent_message_id,chat_id,channel_id,status);
+    INSERT INTO wa_scheduled_messages VALUES ('p',unixepoch('2026-12-09T10:00:00Z')*1000,'scheduled','chat','one','sent'),
+      ('p',unixepoch('2026-12-09T11:00:00Z')*1000,NULL,'chat','one','pending');
     CREATE TABLE audit_log(id,actor_uid,action,created_at,meta,target_id);
     INSERT INTO audit_log VALUES (1,'i','wa_send','2026-12-08 10:04:00','invalid','chat'),
       (2,'i','wa_send','2026-12-08 10:04:01','{"messageId":"m"}','chat'),
@@ -27,7 +32,7 @@ test('activity counts only outbound IP calls and accepted CRM sends, preserves m
   const root=await managerActivity(db,buckets,{role:'admin'});
   assert.equal(root.showTotal,true);
   assert.deepEqual(root.charts.callsOut.map(p=>p.value),[1,1]);
-  assert.deepEqual(root.charts.waOut.map(p=>p.value),[2,0]);
+  assert.deepEqual(root.charts.waOut.map(p=>p.value),[2,1]);
   assert.deepEqual(root.managers.waOut.map(p=>p.name),['Irina','Платон']);
   const irina=await managerActivity(db,buckets,{role:'agent',canonicalUid:'i',userRecord:{active:1}});
   assert.equal(irina.showTotal,false);
