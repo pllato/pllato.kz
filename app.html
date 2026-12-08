@@ -1338,6 +1338,7 @@ body {
 .task-editor-title-field{grid-column:1/-1;}
 #financeWeekTaskOvl .has-amount .task-editor-project{grid-column:1/-1;grid-row:2;}
 #financeWeekTaskOvl .fc-week-task-fields input,#financeWeekTaskOvl .fc-week-task-fields select,#financeWeekTaskOvl .fc-week-task-fields textarea{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0 0;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);padding:10px 12px;font:inherit;font-size:14px;font-weight:400;line-height:1.5;}
+#financeWeekTaskText{field-sizing:content;min-height:72px;resize:none;overflow:hidden;}
 #financeWeekTaskOvl .fc-week-task-fields select{height:42px;text-overflow:ellipsis;padding-right:28px;}
 #financeWeekTaskOvl .task-editor-project > select[hidden]{display:none;}
 #financeWeekTaskOvl .task-project-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:42px;margin-top:6px;padding:9px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
@@ -9788,11 +9789,20 @@ async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.closeEditor();});
   const amountField=showAmount?`<label for="financeWeekTaskAmount">Сумма, ₸<input id="financeWeekTaskAmount"${automatic?' readonly':''} type="number" min="0" step="1000" inputmode="numeric" value="${Math.max(0,Number(existing?.amount)||0)}" placeholder="0"></label>`:'';
   const projects=appDemoRecords();
-  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" maxlength="300" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
+  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
   document.body.appendChild(ovl);
   mountTaskProjectPicker(ovl,projects);
   if(existing)mountTaskDiscussion(ovl.querySelector('[data-task-chat]'),{taskId:existing.id,apiFetch,getUsers:()=>MANAGER_USERS});
-  const input=document.getElementById('financeWeekTaskText');
+  const input=ovl.querySelector('#financeWeekTaskText');
+  if(!CSS.supports('field-sizing', 'content')){
+    const fitText=()=>{
+      input.style.height='auto';
+      const borders=input.offsetHeight-input.clientHeight;
+      input.style.height=(input.scrollHeight+borders)+'px';
+    };
+    fitText();
+    input.addEventListener('input',fitText);
+  }
   ovl.dataset.taskId=taskId||`chart-task-${kind}-${Number(start)}-${crypto.randomUUID()}`;
   initTaskEditorAutosave({overlay:ovl,save:()=>saveFinanceWeekTask(kind,start,end,ovl.dataset.taskId,ovl)});
   setTimeout(()=>existing?ovl.querySelector('.task-editor')?.focus():input?.focus(),30);
