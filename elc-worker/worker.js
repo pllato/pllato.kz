@@ -12,7 +12,7 @@ import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
 import { normalPhone, findRecordingCall, recordingToken, lookupRecordingLinks } from './call-recordings.js';
 import {resolvePllatoDemoStages} from './demo-chart.js';
 import { greenApiHost } from './green-api-host.js';
-import { channelCreatesLeads } from './wa-channel-policy.js';
+import { channelCreatesLeads, PLLATO_TECH_INSTANCE, waInboundCanCreateLead } from './wa-channel-policy.js';
 import { managerStageError, managerPatchError } from './manager-stage-gate.js';
 import { assignLeadManagers, handleLeadDistribution } from './lead-distribution.js';
 import { DurableObject } from 'cloudflare:workers';
@@ -5103,7 +5103,7 @@ async function getFirstStageId(env, pipelineId) {
 // существующую). Учитываем все стадии (включая closed=1) чтобы revive потом
 // мог их вернуть из «Провал» в «Новые».
 async function ensureDealForWaContact(env, channel, contactId, contactName, phone, options = {}) {
-  if (!channelCreatesLeads(channel)) return null;
+  if (!channelCreatesLeads(channel) && !waInboundCanCreateLead(channel, options.inbound)) return null;
   // 1) Точный поиск по contactId (быстрый путь — если 1 контакт = 1 сделка)
   let existing = await env.DB.prepare(`
     SELECT id FROM deals
@@ -5161,18 +5161,34 @@ async function ensureDealForWaContact(env, channel, contactId, contactName, phon
   const managers=await assignLeadManagers(env,channel.default_pipeline_id,stageId,newId);
   if(managers) responsibleUid=managers.leadUid;
   await ensureStageChangedAtColumn(env);
-  await env.DB.prepare(`
+  const dedupeInbound = String(channel.id_instance) === PLLATO_TECH_INSTANCE;
+  const phonePattern = `%${normalizeWaPhone(phone)}%`;
+  const inserted = await env.DB.prepare(`
     INSERT INTO deals (
       id, title, pipeline_id, stage_id, responsible_uid,
       contact_id, source_description, closed, bitrix_id,
       bitrix_date_create, bitrix_date_modify, stage_changed_at, custom_fields
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+    ) SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?
+    ${dedupeInbound ? `WHERE NOT EXISTS (
+      SELECT 1 FROM deals WHERE pipeline_id = ? AND (
+        contact_id = ? OR contact_id IN (SELECT id FROM contacts WHERE phones LIKE ?)
+      )
+    )` : ''}
   `).bind(
     newId, title,
     channel.default_pipeline_id, stageId,
     responsibleUid,
     contactId, sourceDescription, bitrixKey, nowIso, nowIso, nowIso, JSON.stringify({...((channel.default_pipeline_id===ASTANA_PIPELINE)?{astanaSource:'WhatsApp',astanaChannelId:channel.id}:{}),...(managers?{kepManagerUid:managers.kepUid}:{})}),
+    ...(dedupeInbound ? [channel.default_pipeline_id, contactId, phonePattern] : []),
   ).run();
+  if (dedupeInbound && !inserted.meta.changes) {
+    const concurrent = await env.DB.prepare(`
+      SELECT id FROM deals WHERE pipeline_id = ? AND (
+        contact_id = ? OR contact_id IN (SELECT id FROM contacts WHERE phones LIKE ?)
+      ) ORDER BY (closed = 0) DESC, bitrix_date_modify DESC LIMIT 1
+    `).bind(channel.default_pipeline_id, contactId, phonePattern).first();
+    return concurrent?.id || null;
+  }
   await logStageEvent(env, newId, channel.default_pipeline_id, stageId, nowIso);
   await notifyPllatoStartNewLead(env, {
     id: newId,
@@ -5432,7 +5448,9 @@ function extractWaWebhookEnvelope(body) {
     displayName = chatName || null;
   }
   const waMessageId = body?.idMessage;
-  const ts = (body?.timestamp || Math.floor(Date.now() / 1000)) * 1000;
+  const providerTs = Number(body?.timestamp) * 1000;
+  const sentAt = Number.isSafeInteger(providerTs) && providerTs > 0 && providerTs <= 8.64e15 ? providerTs : null;
+  const ts = sentAt ?? Date.now();
 
   const md = body?.messageData || {};
   const ext = md?.extendedTextMessageData || {};
@@ -5478,7 +5496,7 @@ function extractWaWebhookEnvelope(body) {
     mediaMimeType = md.fileMessageData?.mimeType || null;
     caption = md.fileMessageData?.caption || null;
   }
-  return { direction: isIncoming ? 'in' : 'out', instanceId: instance, chatId, phone, senderName, chatName, displayName, isGroup, waMessageId, ts, text, mediaKind, mediaUrl, mediaFileName, mediaMimeType, caption, metaAdAttribution };
+  return { direction: isIncoming ? 'in' : 'out', instanceId: instance, chatId, phone, senderName, chatName, displayName, isGroup, waMessageId, ts, sentAt, text, mediaKind, mediaUrl, mediaFileName, mediaMimeType, caption, metaAdAttribution };
 }
 
 // Ленивая идемпотентная миграция: колонка sender_name в wa_messages (для показа
@@ -5537,11 +5555,16 @@ async function handleWaWebhook(request, env) {
   await ensureWaMetaAdColumns(env);
 
   const isGroup = evt.chatId?.endsWith('@g.us') || false;
+  const allowInboundLead = waInboundCanCreateLead(channel, evt);
+  const historicalPllatoMessage = String(channel.id_instance) === PLLATO_TECH_INSTANCE
+    && evt.direction === 'in' && !allowInboundLead;
   let contactId = null;
-  if (!isGroup && evt.phone) contactId = await findOrCreateContactByPhone(env, evt.phone, evt.senderName);
+  if (!isGroup && evt.phone && !historicalPllatoMessage) {
+    contactId = await findOrCreateContactByPhone(env, evt.phone, evt.senderName);
+  }
   let dealId = null;
-  if (evt.direction === 'in' && contactId && channelCreatesLeads(channel)) {
-    dealId = await ensureDealForWaContact(env, channel, contactId, evt.senderName, evt.phone);
+  if (allowInboundLead && contactId) {
+    dealId = await ensureDealForWaContact(env, channel, contactId, evt.senderName, evt.phone, { inbound: evt });
     // Auto-routing: ВСЕ сделки в воронке с этим телефоном (не только dealId)
     // — если в Fail-стадии, переводим в первую активную. Несколько сделок
     // на один номер допустимы: все они должны «оживать».
@@ -6564,7 +6587,7 @@ async function handleWaListChannelsPublic(request, env) {
   const items = allowed.map(r => ({
     id: r.id,
     idInstance: r.id_instance,
-    createsLeads: channelCreatesLeads(r),
+    createsLeads: Boolean(r.default_pipeline_id),
     displayName: r.display_name || ('Канал ' + r.id_instance),
     pipelineId: r.default_pipeline_id,
     pipelineName: r.default_pipeline_id ? (pipelineNames[r.default_pipeline_id] || '—') : null,
@@ -6730,7 +6753,7 @@ async function handleWaChannelBackfillDeals(request, env, channelId) {
   if (!channel.default_pipeline_id) {
     return json({ error: "у канала не задана воронка — сначала привяжите её" }, 400, request);
   }
-  if (!channelCreatesLeads(channel)) return json({error:'Технический номер: создание лидов отключено'}, 409, request);
+  if (!channelCreatesLeads(channel)) return json({error:'Для этого номера лиды создаются только по новым входящим сообщениям'}, 409, request);
   let chats = [];
   try {
     const { results } = await env.DB.prepare(
