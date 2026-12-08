@@ -1,7 +1,7 @@
 import {practicalRoute,expirePractical} from './practical.js';
 import { sendWebPush } from '../elc-worker/webpush.js';
 import { assessSubmission, registryChart } from './assessment.js';
-import { intakeReviewerOK, intakeRoute, sendPendingIntake } from './intake.js';
+import { intakeRoute, sendPendingIntake } from './intake.js';
 /* pllato-hr-worker — воронка найма.
    • Кандидат (публично, без входа): POST /api/hr/submit — присылает заявку с результатом.
    • Ответственный/команда (по паролю HR_TEAM_PASSWORD в заголовке X-HR-Team):
@@ -28,9 +28,16 @@ function json(data, status, request) {
   });
 }
 function sanId(s) { return String(s || "").replace(/[^0-9a-zA-Zа-яА-Я_+-]/g, "").slice(0, 60); }
-function teamOK(request, env) {
-  const pw = request.headers.get("X-HR-Team") || "";
-  return !!env.HR_TEAM_PASSWORD && pw === env.HR_TEAM_PASSWORD;
+async function teamPasswordOK(password, env) {
+  if (typeof password !== 'string' || !password) return false;
+  if (env.HR_TEAM_PASSWORD && password === env.HR_TEAM_PASSWORD) return true;
+  if (!env.HR_TEAM_ADDITIONAL_PASSWORD || password.length > 256) return false;
+  const encoder = new TextEncoder();
+  const [provided, expected] = await Promise.all([password, env.HR_TEAM_ADDITIONAL_PASSWORD]
+    .map(value => crypto.subtle.digest('SHA-256', encoder.encode(value)).then(hash => new Uint8Array(hash))));
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= provided[i] ^ expected[i];
+  return difference === 0;
 }
 
 export default {
@@ -45,9 +52,10 @@ export default {
     if (path === "/api/hr/health") return json({ ok: true, ts: nowISO() }, 200, request);
 
     try {
-      const intake=await intakeRoute(request,env,teamOK(request,env));
+      const isTeam=await teamPasswordOK(request.headers.get('X-HR-Team'),env);
+      const intake=await intakeRoute(request,env,isTeam);
       if(intake)return json(intake.data,intake.status,request);
-      const practical=await practicalRoute(request,env,teamOK(request,env),id=>{if(ctx)ctx.waitUntil(notifyCompletion(env,id,'practical').catch(()=>{}))});
+      const practical=await practicalRoute(request,env,isTeam,id=>{if(ctx)ctx.waitUntil(notifyCompletion(env,id,'practical').catch(()=>{}))});
       if(practical)return json(practical.data,practical.status,request);
       if(path==='/api/hr/attempt' && request.method==='POST'){
         const b=await request.json();
@@ -95,13 +103,12 @@ export default {
       // ---------- Проверка пароля команды ----------
       if (path === "/api/hr/login" && request.method === "POST") {
         const b = await request.json().catch(() => ({}));
-        if (b?.password && env.HR_TEAM_PASSWORD && b.password === env.HR_TEAM_PASSWORD) return json({ ok: true }, 200, request);
-        if (await intakeReviewerOK(b?.password, env)) return json({ ok: true, role: 'intake_reviewer' }, 200, request);
+        if (await teamPasswordOK(b?.password, env)) return json({ ok: true }, 200, request);
         return json({ error: "Неверный пароль" }, 401, request);
       }
 
       // ---------- Дальше — только с паролем ----------
-      if (!teamOK(request, env)) return json({ error: "Нужен пароль команды" }, 401, request);
+      if (!isTeam) return json({ error: "Нужен пароль команды" }, 401, request);
 
       if(path==='/api/hr/summary'||path==='/api/hr/submissions')await expirePractical(env);
       if(path==='/api/hr/summary'&&request.method==='GET'){

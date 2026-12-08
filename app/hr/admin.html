@@ -744,63 +744,6 @@ setTimeout(()=>{ if(!app.children.length) renderGate('Не удалось под
   function addSignOut(){ const bar=document.querySelector('.top'); if(!document.getElementById('signOutBtn')){ const b=document.createElement('button'); b.id='signOutBtn'; b.className='nav'; b.textContent='Выйти'; b.onclick=window.hrSignOut; bar.appendChild(b);} }
   window.hrSignOut=function(){ localStorage.removeItem(PW_KEY); const b=document.getElementById('signOutBtn'); if(b)b.remove(); renderGate(); };
 
-  function openIntakeReviewer(password){
-    const bar=document.querySelector('.top');
-    const address=new URL(location.href);
-    address.searchParams.set('filter','intake');
-    address.searchParams.delete('candidate');
-    history.replaceState(null,'',address);
-    bar.hidden=true;
-    bar.style.display='none';
-    app.innerHTML=`<section class="card"><div class="row" style="justify-content:space-between">
-      <h1>Ответы на входную анкету</h1><button class="btn ghost sm" data-review-exit>Выйти</button></div>
-      <div class="row"><button class="btn ghost sm" data-review-refresh>Обновить</button><span role="status" class="muted" data-review-status></span></div>
-      <div data-review-results></div></section>`;
-    const view=app.firstElementChild;
-    const refresh=view.querySelector('[data-review-refresh]');
-    const status=view.querySelector('[data-review-status]');
-    const results=view.querySelector('[data-review-results]');
-    view.querySelector('[data-review-exit]').onclick=()=>{
-      bar.hidden=false;
-      bar.style.removeProperty('display');
-      window.hrSignOut();
-    };
-    refresh.onclick=async()=>{
-      refresh.disabled=true;
-      status.textContent='Загружаем ответы…';
-      try{
-        const [{intakeQuestions},{items}]=await Promise.all([
-          import('./data/intake.js'),
-          api('/api/hr/intake/review',{headers:{'X-HR-Team':password}}),
-        ]);
-        if(!view.isConnected)return;
-        status.textContent='Получено анкет: '+items.length;
-        results.innerHTML=items.length?items.map(item=>`<details class="card">
-          <summary>${esc(item.name||'Без имени')} · ${esc(formatIntakeDate(item.submitted_at))}</summary>
-          <dl>${intakeQuestions.map(question=>`<dt style="font-weight:700;margin-top:14px">${esc(question.title)}</dt>
-            <dd style="margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.answers[question.id]||'—')}</dd>`).join('')}</dl></details>`).join('')
-          :'<p>Ответов пока нет.</p>';
-      }catch(error){
-        results.replaceChildren();
-        status.textContent=error.message;
-      }finally{refresh.disabled=false;}
-    };
-    refresh.click();
-  }
-
-  async function finishSignIn(response,password,remember){
-    if(!response.ok)return false;
-    const data=await response.json();
-    if(data.role==='intake_reviewer'){
-      openIntakeReviewer(password);
-    }else{
-      if(remember)localStorage.setItem(PW_KEY,password);
-      addSignOut();
-      bootPanel();
-    }
-    return true;
-  }
-
   // Экран входа по паролю (перекрывает базовый renderGate)
   window.renderGate=function(msg){
     document.getElementById('who').textContent='';
@@ -814,7 +757,7 @@ setTimeout(()=>{ if(!app.children.length) renderGate('Не удалось под
     const go=()=>{ const pw=document.getElementById('pwInp').value; if(!pw)return;
       document.getElementById('pwBtn').textContent='Проверяю…';
       fetch(WORKER+'/api/hr/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})})
-        .then(async r=>{ if(!(await finishSignIn(r,pw,true)))renderGate('Неверный пароль'); })
+        .then(r=>{ if(r.ok){ localStorage.setItem(PW_KEY,pw); addSignOut(); bootPanel(); } else { renderGate('Неверный пароль'); } })
         .catch(e=>renderGate('Сервер недоступен: '+e.message)); };
     document.getElementById('pwBtn').onclick=go;
     document.getElementById('pwInp').onkeydown=e=>{ if(e.key==='Enter') go(); };
@@ -826,7 +769,7 @@ setTimeout(()=>{ if(!app.children.length) renderGate('Не удалось под
   const saved=localStorage.getItem(PW_KEY);
   if(saved){
     fetch(WORKER+'/api/hr/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:saved})})
-      .then(async r=>{ if(!(await finishSignIn(r,saved,false))){localStorage.removeItem(PW_KEY);renderGate();} })
+      .then(r=>{ if(r.ok){ addSignOut(); bootPanel(); } else { localStorage.removeItem(PW_KEY); renderGate(); } })
       .catch(()=>renderGate('Сервер недоступен. Повторите позже.'));
   } else { renderGate(); }
 })();
