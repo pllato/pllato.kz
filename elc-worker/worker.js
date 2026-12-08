@@ -2362,11 +2362,14 @@ async function handleCallEvent(request, env) {
   const direction = body.direction === "in" ? "in" : "out";
   const phone = String(body.phone || "").trim();
   if (!phone) return json({ error: "phone required" }, 400, request);
+  const sipLineId = direction === 'out' && body.provider === 'sip-webrtc'
+    ? await configuredOutgoingSipLine(env, auth.claims)
+    : null;
 
   const result = await env.DB.prepare(
     `INSERT INTO call_log (caller_uid, direction, phone, contact_id, deal_id,
-      started_at, status, provider, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      started_at, status, provider, note, sip_line_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     auth.uid,
     direction,
@@ -2377,6 +2380,7 @@ async function handleCallEvent(request, env) {
     body.status || "attempted",
     body.provider || "tel-link",
     body.note || null,
+    sipLineId,
   ).run();
   return json({ ok: true, id: result.meta?.last_row_id }, 200, request);
 }
@@ -8869,13 +8873,27 @@ async function sipAgentCreds(env, uid) {
   try {
     await ensureSipTables(env);
     const row = await env.DB.prepare(
-      `SELECT extension, endpoint_password, enabled FROM sip_agents WHERE uid = ?`
+      `SELECT extension, endpoint_password, enabled, line_id FROM sip_agents WHERE uid = ?`
     ).bind(uid).first();
     if (row && row.enabled && row.extension && row.endpoint_password) {
-      return { user: String(row.extension), password: String(row.endpoint_password) };
+      return { user: String(row.extension), password: String(row.endpoint_password), lineId: row.line_id };
     }
   } catch (e) {}
   return null;
+}
+
+async function configuredOutgoingSipLine(env, claims) {
+  try {
+    const me = await resolveCanonicalUser(env, claims);
+    const agent = await sipAgentCreds(env, me.canonicalUid);
+    // Match the Asterisk dialplan: use the assigned active line or its first active line.
+    const line = await env.DB.prepare('SELECT id FROM sip_lines WHERE enabled=1 ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END, number LIMIT 1')
+      .bind(agent?.lineId || '').first();
+    return line?.id || null;
+  } catch (error) {
+    console.warn('Unable to identify outgoing SIP line:', error?.message);
+    return null;
+  }
 }
 
 // GET /api/sip/asterisk-config?secret=XXX — генерирует pjsip.conf + extensions.conf

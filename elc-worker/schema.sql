@@ -381,6 +381,7 @@ CREATE TABLE call_log (
   recording_url    TEXT,
   recording_r2_key TEXT,
   provider         TEXT,                      -- binotel | voximplant | tel-link | etc
+  sip_line_id      TEXT,                      -- исходящая линия, зафиксированная при звонке
   note             TEXT,
   created_at       TEXT DEFAULT CURRENT_TIMESTAMP
 );
