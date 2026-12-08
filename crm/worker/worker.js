@@ -2444,6 +2444,8 @@ function normalizeProjectFinance(payload) {
     chartScale: {
       inquiries: normalizeScale(rawScale.inquiries),
       kep: normalizeScale(rawScale.kep),
+      callsOut: normalizeScale(rawScale.callsOut),
+      waOut: normalizeScale(rawScale.waOut),
       demos: normalizeScale(rawScale.demos),
       orders: normalizeScale(rawScale.orders),
       cash: normalizeScale(rawScale.cash),
@@ -2905,7 +2907,7 @@ async function handleProjectFinanceChartsGet(env, actor, url) {
     chartAccess: canAccessProjectFinance(actor) ? finance.chartAccess : {},
     visible,
     chartVisibility: Object.fromEntries(visibleKinds.map((kind) => [kind, finance.chartVisibility[kind]])),
-    chartScale: Object.fromEntries(visibleKinds.map((kind) => [kind, finance.chartScale[kind]])),
+    chartScale: Object.fromEntries([...visibleKinds,"callsOut","waOut"].map(kind=>[kind,finance.chartScale[kind]])),
     period: granularity,
     boundary: { weekday: 4, hour: 14, timeZone: "Asia/Almaty" },
   };
@@ -3111,7 +3113,7 @@ async function handleProjectFinanceChartsPut(request, env, actor) {
   const current = normalizeProjectFinance(stored || {});
   requireProjectFinanceAccess(actor);
   const kind = String(body.kind || "").trim();
-  if (!FINANCE_KINDS.includes(kind)) throw new HttpError(400, "Неизвестный график");
+  if (![...FINANCE_KINDS,"callsOut","waOut"].includes(kind)) throw new HttpError(400, "Неизвестный график");
   const nextVisibility = { ...current.chartVisibility, [kind]: body.chartVisibility?.[kind] ?? current.chartVisibility[kind] };
   const nextScale = { ...current.chartScale, [kind]: body.chartScale?.[kind] ?? current.chartScale[kind] };
   const normalized = normalizeProjectFinance({
