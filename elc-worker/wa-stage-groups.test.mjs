@@ -47,6 +47,7 @@ test('только будущие переходы, группа одна, ли�
   f.stage();await processStageGroups(f.env);f.stage('b');await processStageGroups(f.env);
   assert.equal(f.calls.filter(x=>x.method==='createGroup').length,1);assert.equal(f.calls.filter(x=>x.method==='sendMessage'&&x.body.chatId.endsWith('@c.us')).length,1);
   assert.equal(f.db.prepare("SELECT status FROM wa_group_people WHERE chat_id='77010000003@c.us'").get().status,'member');
+  assert.equal(f.calls.filter(x=>x.method==='checkWhatsapp').length,2,'updates to existing groups do not check numbers');
  }finally{globalThis.fetch=prev;}
 });
 test('неопределённый результат создания не повторяет POST',async()=>{

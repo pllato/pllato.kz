@@ -13,6 +13,7 @@ export function groupName(name,date=new Date()){
 }
 export async function groupSchema(env){
  await env.DB.batch([
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_group_create_checks (channel_id TEXT NOT NULL,chat_id TEXT NOT NULL,exists_whatsapp INTEGER NOT NULL,lid TEXT,checked_at INTEGER NOT NULL,PRIMARY KEY(channel_id,chat_id))'),
   env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_group_admin_options (id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 0)'),
   env.DB.prepare("CREATE TABLE IF NOT EXISTS wa_group_admin_policy (deal_id TEXT PRIMARY KEY,checked_at INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'pending',error TEXT)"),
   env.DB.prepare('CREATE TABLE IF NOT EXISTS deal_stage_events (id INTEGER PRIMARY KEY AUTOINCREMENT,deal_id TEXT,pipeline_id TEXT,stage_id TEXT,entered_at TEXT)'),
@@ -48,6 +49,19 @@ async function participants(env,deal,uids){
  }
  return people;
 }
+const CONTACT_CHECK_TTL=24*60*60*1000;
+const groupCheck=(env,channel,chatId)=>env.DB.prepare('SELECT exists_whatsapp,lid FROM wa_group_create_checks WHERE channel_id=? AND chat_id=? AND checked_at>=?').bind(channel.id,chatId,Date.now()-CONTACT_CHECK_TTL).first();
+
+async function checkNewGroupPerson(env,channel,person){
+ const cached=await groupCheck(env,channel,person.chatId);
+ if(cached)return cached;
+ const result=await provider(channel,'checkWhatsapp',{chatId:person.chatId});
+ if(typeof result.existsWhatsapp!=='boolean')throw new Error('WhatsApp не подтвердил проверку номера');
+ const check={exists_whatsapp:Number(result.existsWhatsapp),lid:result.existsWhatsapp&&typeof result.chatId==='string'&&result.chatId.endsWith('@lid')?result.chatId:null};
+ await env.DB.prepare('INSERT INTO wa_group_create_checks VALUES(?,?,?,?,?) ON CONFLICT(channel_id,chat_id) DO UPDATE SET exists_whatsapp=excluded.exists_whatsapp,lid=excluded.lid,checked_at=excluded.checked_at').bind(channel.id,person.chatId,check.exists_whatsapp,check.lid,Date.now()).run();
+ return check;
+}
+
 const adminOptionKey=(pipeline,stage)=>JSON.stringify(['stage',pipeline,stage]);
 async function processJob(env,job,rule){
  const deal=await env.DB.prepare('SELECT * FROM deals WHERE id=?').bind(job.deal_id).first();
@@ -56,26 +70,29 @@ async function processJob(env,job,rule){
  let group=await env.DB.prepare('SELECT * FROM wa_deal_groups WHERE deal_id=?').bind(deal.id).first();
  const channelId=group?.channel_id||rule.channel_id;
  const channel=await env.DB.prepare('SELECT * FROM wa_channels WHERE id=? AND active=1').bind(channelId).first();
- if(!channel)throw new Error('Рабочий WhatsApp-номер отключён');
+ if(!channel||channel.conn_state==='down')throw new Error('Рабочий WhatsApp-номер отключён');
  if(!groupParticipantAllowed(channel,people[0].chatId))throw new Error('Для этого номера автоматическое создание клиентской группы отключено');
  people=people.filter(person=>groupParticipantAllowed(channel,person.chatId));
  const requiredAdmins=requiredGroupAdmins(channel);
  for(const person of requiredAdmins)if(!people.some(p=>p.chatId===person.chatId))people.push({...person});
- for(const person of people){
-  const found=await provider(channel,'checkWhatsapp',{chatId:person.chatId});
-  if(found.existsWhatsapp!==true)throw new Error(person.label+': номер не найден в WhatsApp');
-  person.lid=found.chatId;
+ if(group?.group_id){
+  for(const person of people)person.lid=(await groupCheck(env,channel,person.chatId))?.lid;
  }
- if(!group){
-  await env.DB.prepare('INSERT OR IGNORE INTO wa_deal_groups(deal_id,channel_id,name,created_at) VALUES(?,?,?,?)').bind(deal.id,channel.id,groupName(people[0].label),Date.now()).run();
-  group=await env.DB.prepare('SELECT * FROM wa_deal_groups WHERE deal_id=?').bind(deal.id).first();
- }
- if(!group.group_id){
-  if(group.status==='creating')throw new Error('Создание группы не подтверждено. Проверьте WhatsApp и привяжите созданную группу по ID, чтобы не создать дубль.');
+ if(!group?.group_id){
+  if(group?.status==='creating')throw new Error('Создание группы не подтверждено. Проверьте WhatsApp и привяжите созданную группу по ID, чтобы не создать дубль.');
   const lockId='create:'+channel.id_instance;
   await env.DB.prepare('INSERT OR IGNORE INTO wa_group_locks VALUES(?,0,?)').bind(lockId,'').run();
   const slot=await env.DB.prepare('UPDATE wa_group_locks SET until_at=? WHERE id=? AND until_at<=?').bind(Date.now()+300000,lockId,Date.now()).run();
   if(!changed(slot))return false;
+  for(const person of people){
+   const found=await checkNewGroupPerson(env,channel,person);
+   if(!found.exists_whatsapp)throw new Error(person.label+': номер не найден в WhatsApp');
+   person.lid=found.lid;
+  }
+  if(!group){
+   await env.DB.prepare('INSERT OR IGNORE INTO wa_deal_groups(deal_id,channel_id,name,created_at) VALUES(?,?,?,?)').bind(deal.id,channel.id,groupName(people[0].label),Date.now()).run();
+   group=await env.DB.prepare('SELECT * FROM wa_deal_groups WHERE deal_id=?').bind(deal.id).first();
+  }
   // Save intent before external POST; an ambiguous response must never repeat it.
   group.name=groupName(people[0].label);
   await env.DB.prepare("UPDATE wa_deal_groups SET status='creating',name=?,created_at=? WHERE deal_id=?").bind(group.name,Date.now(),deal.id).run();
@@ -283,15 +300,15 @@ export async function reconcileGroupAdmins(env){
  if(!group)return;
  try{
   const channel=await env.DB.prepare('SELECT * FROM wa_channels WHERE id=? AND active=1').bind(group.channel_id).first();
-  if(!channel)throw Error('Рабочий WhatsApp-номер отключён');
+  if(!channel||channel.conn_state==='down')throw Error('Рабочий WhatsApp-номер отключён');
   const data=await provider(channel,'getGroupData',{groupId:group.group_id});
   if(!Array.isArray(data.participants))throw Error('Не удалось проверить администраторов');
   const required=requiredGroupAdmins(channel).map(a=>({...a,ids:[a.chatId]}));
   const matches=(p,a)=>[p.id,p.chatId,p.phoneNumber,p.lid].filter(Boolean).some(id=>a.ids.includes(id)||(!String(id).endsWith('@lid')&&groupPhone(String(id).split('@')[0])===groupPhone(a.chatId.split('@')[0])));
   // WhatsApp иногда возвращает только LID: сопоставляем его с обязательным номером.
   for(const admin of required)if(!data.participants.some(p=>matches(p,admin))){
-   const found=await provider(channel,'checkWhatsapp',{chatId:admin.chatId});
-   if(found.chatId)admin.ids.push(found.chatId);
+   const cached=await groupCheck(env,channel,admin.chatId);
+   if(cached?.lid)admin.ids.push(cached.lid);
   }
   const optionId=JSON.stringify(['manual',group.deal_id]);
   // Отключение «все администраторы» не отменяет обязательных администраторов номера.
