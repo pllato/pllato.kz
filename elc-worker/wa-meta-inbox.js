@@ -63,36 +63,6 @@ function saveMessage(db, id, phone, direction, text, ts) {
     (id, phone, direction, text, ts) VALUES (?, ?, ?, ?, ?)`).bind(id, phone, direction, text, ts);
 }
 
-export async function sendHrIntake(env, { phone, link, template }) {
-  if (!PHONE_PATTERN.test(phone) || !/^https:\/\/pllato\.kz\/app\/hr\/intake\.html#[a-f0-9]{64}$/.test(link)
-      || !/^hr_intake_[a-z0-9_]+$/.test(template) || !env.WA_META_INBOX_ACCESS_TOKEN) {
-    return { state: 'failed', id: null };
-  }
-  await ensureSchema(env.DB);
-  let data;
-  try {
-    data = await metaGraph(`${PHONE_ID}/messages`, env.WA_META_INBOX_ACCESS_TOKEN, {
-      messaging_product: 'whatsapp',
-      recipient_type: 'individual',
-      to: phone,
-      type: 'template',
-      template: {
-        name: template,
-        language: { code: 'ru' },
-        components: [{ type: 'body', parameters: [{ type: 'text', text: link }] }],
-      },
-    });
-  } catch (error) {
-    if (/^Meta API: \d+\./.test(error.message)) return { state: 'failed', id: null };
-    throw error;
-  }
-  const id = data.messages?.[0]?.id;
-  if (!id) return { state: 'uncertain', id: null };
-  // The private intake token stays in the offer to the candidate and the HR database.
-  await saveMessage(env.DB, id, phone, 'out', 'Приглашение заполнить входную анкету Pllato', Date.now()).run().catch(()=>{});
-  return { state: 'sent', id };
-}
-
 export function inboxEvents(body) {
   if (body?.object !== 'whatsapp_business_account') return [];
   return (body.entry || [])

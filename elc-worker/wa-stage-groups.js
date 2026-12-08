@@ -130,9 +130,17 @@ async function processJob(env,job,rule){
   const set=async(status,error=null)=>env.DB.prepare('INSERT INTO wa_group_people VALUES(?,?,?,?,?) ON CONFLICT(deal_id,chat_id) DO UPDATE SET status=excluded.status,error=excluded.error,label=excluded.label').bind(deal.id,person.chatId,person.label,status,error).run();
   if(members.has(person.chatId)||(person.lid&&members.has(person.lid))){await set('member');continue;}
   if(old?.status==='invited')continue;
+  if(old?.status==='adding'){issues.push(person.label+': добавление не подтверждено. Проверьте состав группы.');continue;}
   if(old?.status==='sending'){issues.push(person.label+': отправка приглашения не подтверждена');continue;}
   let added=false;
-  try{const r=await provider(channel,'addGroupParticipant',{groupId:group.group_id,participantChatId:person.chatId});added=r.addParticipant===true;}catch{}
+  await set('adding');
+  try{const r=await provider(channel,'addGroupParticipant',{groupId:group.group_id,participantChatId:person.chatId});if(typeof r.addParticipant!=='boolean')throw new Error('Добавление не подтверждено');added=r.addParticipant;}
+  catch(error){
+   if(!/^addGroupParticipant: HTTP (400|401|403|404|422)$/.test(error.message)){
+    issues.push(person.label+': добавление не подтверждено. Проверьте состав группы.');
+    continue;
+   }
+  }
   if(added){await set('member');continue;}
   const check=await provider(channel,'getGroupData',{groupId:group.group_id});
   if(!Array.isArray(check.participants))throw new Error('Не удалось проверить результат добавления');
@@ -255,6 +263,7 @@ export async function handleStageGroups(request,env,deps){
    }else if(group?.status==='creating')return json({error:'Сначала проверьте созданную группу в WhatsApp и укажите её ID'},409,request);
    await env.DB.prepare("UPDATE wa_stage_group_jobs SET status='pending',error=NULL WHERE deal_id=? AND status='error'").bind(dealId).run();
    await env.DB.prepare("UPDATE wa_manual_group_jobs SET status='pending',error=NULL WHERE deal_id=? AND status='error'").bind(dealId).run();
+   await env.DB.prepare("UPDATE wa_group_admin_policy SET status='pending',error=NULL,checked_at=0 WHERE deal_id=? AND status='error'").bind(dealId).run();
    return json({ok:true},200,request);
   }
   if(me.role!=='admin')return json({error:'Настройки доступны администратору'},403,request);
@@ -296,11 +305,15 @@ export async function handleStageGroups(request,env,deps){
 
 // One opted-in group per run, capped work; new invitees are picked up on subsequent checks.
 export async function reconcileGroupAdmins(env){
- const group=await env.DB.prepare("SELECT g.*,p.checked_at FROM wa_group_admin_policy p JOIN wa_deal_groups g ON g.deal_id=p.deal_id WHERE g.group_id IS NOT NULL AND g.status='active' AND p.checked_at<=? ORDER BY p.checked_at LIMIT 1").bind(Date.now()-60000).first();
+ const group=await env.DB.prepare("SELECT g.*,p.checked_at FROM wa_group_admin_policy p JOIN wa_deal_groups g ON g.deal_id=p.deal_id WHERE g.group_id IS NOT NULL AND g.status='active' AND p.status!='error' AND p.checked_at<=? ORDER BY p.checked_at LIMIT 1").bind(Date.now()-60000).first();
  if(!group)return;
  try{
   const channel=await env.DB.prepare('SELECT * FROM wa_channels WHERE id=? AND active=1').bind(group.channel_id).first();
-  if(!channel||channel.conn_state==='down')throw Error('Рабочий WhatsApp-номер отключён');
+  if(!channel)throw Error('Рабочий WhatsApp-номер отключён');
+  if(channel.conn_state==='down'){
+   await env.DB.prepare('UPDATE wa_group_admin_policy SET checked_at=? WHERE deal_id=?').bind(Date.now(),group.deal_id).run();
+   return;
+  }
   const data=await provider(channel,'getGroupData',{groupId:group.group_id});
   if(!Array.isArray(data.participants))throw Error('Не удалось проверить администраторов');
   const required=requiredGroupAdmins(channel).map(a=>({...a,ids:[a.chatId]}));
@@ -321,13 +334,14 @@ export async function reconcileGroupAdmins(env){
   }
   const pending=data.participants.filter(p=>!p.isAdmin&&!p.isSuperAdmin&&(promoteAll||required.some(a=>matches(p,a))));
   const issues=required.filter(a=>!data.participants.some(p=>matches(p,a))).map(a=>a.label+': ожидаем вступления в группу');
+  let providerFailure=false;
   for(const person of pending.slice(0,10)){
    const id=person.id||person.chatId||person.phoneNumber||person.lid;
-   if(!id){issues.push('Не получен ID участника');continue;}
+   if(!id){issues.push('Не получен ID участника');providerFailure=true;continue;}
    try{const result=await provider(channel,'setGroupAdmin',{groupId:group.group_id,participantChatId:id});
     if(result.setGroupAdmin!==true){const check=await provider(channel,'getGroupData',{groupId:group.group_id});if(!check.participants?.some(p=>(p.id===id||p.chatId===id||p.phoneNumber===id||p.lid===id)&&(p.isAdmin||p.isSuperAdmin)))throw Error('WhatsApp не подтвердил назначение');}
-   }catch(e){issues.push(e.message);}
+   }catch(e){issues.push(e.message);providerFailure=true;break;}
   }
-  await env.DB.prepare('UPDATE wa_group_admin_policy SET checked_at=?,status=?,error=? WHERE deal_id=?').bind(Date.now(),issues.length?'error':pending.length>10?'pending':'active',issues.length?issues.join('; ').slice(0,1000):null,group.deal_id).run();
+  await env.DB.prepare('UPDATE wa_group_admin_policy SET checked_at=?,status=?,error=? WHERE deal_id=?').bind(Date.now(),providerFailure?'error':issues.length||pending.length>10?'pending':'active',issues.length?issues.join('; ').slice(0,1000):null,group.deal_id).run();
  }catch(e){await env.DB.prepare("UPDATE wa_group_admin_policy SET checked_at=?,status='error',error=? WHERE deal_id=?").bind(Date.now(),e.message,group.deal_id).run();}
 }

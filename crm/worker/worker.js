@@ -3,7 +3,8 @@ import {notifyTask,taskRecipients,validateTaskSchedule,handleTaskReminders} from
 import {TASK_COMMENTS_COLLECTION,handleTaskDiscussion,handleTaskDiscussionSummaries,sharedTaskEditable} from './chart-task-discussion.js';
 import {insertChartTaskIfAbsent} from './chart-task-create.js';
 import {handleContractOtp} from './contract-otp.js';
-import {sendMetaContractOtp} from './contract-otp-meta.js';
+import { isPrivateServiceMessage } from '../../elc-worker/wa-private-messages.js';
+import { GreenSendUnknown, sendGreenOnce } from '../../elc-worker/wa-green-send.js';
 import {handleProjectProgrammers} from './project-programmers.js';
 import {PRODUCTION_COLLECTION,handleProductionActivity} from './production-activity.js';
 import productionSources from './production-sources.json';
@@ -4469,12 +4470,16 @@ async function sendContractOtp(env, phone, message) {
   const token = sanitizeGreenApiToken(settings.token || '');
   if (!instance || !token) throw new HttpError(503, 'Канал подтверждения WhatsApp не настроен');
   const base = normalizeGreenApiBaseUrl(settings.base || 'https://api.green-api.com', 'https://api.green-api.com');
-  const response = await fetch(`${base}/waInstance${instance}/sendMessage/${token}`, {
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({chatId:phone+'@c.us',message,linkPreview:false}),signal:AbortSignal.timeout(20000),
-  });
+  let response;
+  try {
+    response = await fetch(`${base}/waInstance${instance}/sendMessage/${token}`, {
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chatId:phone+'@c.us',message,linkPreview:false}),signal:AbortSignal.timeout(20000),
+    });
+  } catch { throw new GreenSendUnknown(); }
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.idMessage) throw new HttpError(502,'WhatsApp не принял сообщение');
+  if ([400,401,403,404,422].includes(response.status)) throw new HttpError(502,'WhatsApp отклонил сообщение');
+  if (!response.ok || !data?.idMessage) throw new GreenSendUnknown();
   return String(data.idMessage);
 }
 
@@ -4482,9 +4487,7 @@ async function contractOtpRoute(request, env, token, universal, action) {
   const resolved = universal ? {contract:await loadContractByPublicTokenOr404(env,token)} : await loadSignerByTokenOr404(env,token);
   return handleContractOtp(request,env,{...resolved,scope:universal?'universal':resolved.signer.id,action},{
     db:requireStoreDb(env),fail:(status,message)=>new HttpError(status,message),
-    send:(phone,text,code)=>env.CONTRACT_OTP_META_ACCESS_TOKEN
-      ? sendMetaContractOtp(env,phone,code)
-      : sendContractOtp(env,phone,text),
+    send:(phone,text)=>sendContractOtp(env,phone,text),
     sync:async()=>{const row=await loadContractOr404(env,resolved.contract.id); if(row.status !== "cancelled") await syncContractStatus(env,row);},
   });
 }
@@ -4511,7 +4514,7 @@ async function handleWaSend(request, env, actor) {
   const urlFile = safeUrl(body.urlFile);
   const isFileMode = Boolean(urlFile);
 
-  let endpoint;
+  let method;
   let payload;
   if (isFileMode) {
     const fileName = String(body.fileName || "").trim() || guessFileName(urlFile, "file.bin");
@@ -4525,7 +4528,7 @@ async function handleWaSend(request, env, actor) {
       typingTime: Number(body.typingTime) || undefined,
       quotedMessageId: String(body.quotedMessageId || "").trim() || undefined,
     };
-    endpoint = `${apiUrl}/waInstance${idInstance}/sendFileByUrl/${token}`;
+    method = "sendFileByUrl";
   } else {
     if (!text) throw new HttpError(400, "Текст сообщения пустой");
     payload = {
@@ -4534,31 +4537,18 @@ async function handleWaSend(request, env, actor) {
       quotedMessageId: String(body.quotedMessageId || "").trim() || undefined,
       linkPreview: body.linkPreview !== false,
     };
-    endpoint = `${apiUrl}/waInstance${idInstance}/sendMessage/${token}`;
+    method = "sendMessage";
   }
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const responseText = await res.text();
-  let providerBody = responseText;
-  try { providerBody = JSON.parse(responseText); } catch {}
-
-  await logEvent(env, "wa_messages", {
-    at: nowIso(),
-    actorUid: actor.uid,
-    actorEmail: actor.email,
-    channelId: channel.id,
-    chatId,
-    providerStatus: res.status,
-    providerOk: res.ok,
-    sendMode: isFileMode ? "file" : "text",
-    providerBody,
-  });
-
-  if (!res.ok) throw new HttpError(502, "Green-API вернул ошибку", providerBody);
+  let receipt;
+  try {
+    receipt = await sendGreenOnce(env, {id_instance:idInstance,api_url:apiUrl,api_token_instance:token}, method, payload);
+  } catch (error) {
+    throw new HttpError(error instanceof GreenSendUnknown ? 409 : 502, error.message);
+  }
+  const providerBody = {idMessage:receipt.idMessage};
+  const response = {ok:true,mode:isFileMode?'file':'text',providerStatus:200,providerBody,idMessage:receipt.idMessage};
+  if (receipt.duplicate) return response;
 
   const outgoingEvent = {
     instanceId: idInstance,
@@ -4581,15 +4571,8 @@ async function handleWaSend(request, env, actor) {
     raw: providerBody,
     from: "me",
   };
-  await upsertWaConversationEvent(env, actor.email || actor.uid, outgoingEvent);
-
-  return {
-    ok: true,
-    mode: isFileMode ? "file" : "text",
-    providerStatus: res.status,
-    providerBody,
-    idMessage: providerBody?.idMessage || null,
-  };
+  await upsertWaConversationEvent(env, actor.email || actor.uid, outgoingEvent).catch(() => {});
+  return response;
 }
 
 async function handleWaQr(request, env, actor, url) {
@@ -4712,6 +4695,7 @@ async function handleWaWebhook(request, env) {
     return { ok: true, received: true, ignored: true, typeWebhook: envelope.typeWebhook };
   }
 
+  if (envelope.from==="me" && isPrivateServiceMessage(envelope.text)) return {ok:true,received:true,ignored:true};
   await upsertWaConversationEvent(env, "green-api-webhook", envelope);
 
   await logEvent(env, "wa_webhooks", {

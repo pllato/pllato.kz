@@ -68,3 +68,15 @@ test('Meta receives the numeric recipient and copy-code template without contrac
  await f.call('request');
  assert.equal(f.sql.prepare('SELECT provider_id FROM contract_otp').get().provider_id,'wamid.test');
 });
+
+test('uncertain Green receipt preserves the code and stops resending until expiry', async()=>{
+ const f=fixture();
+ const {GreenSendUnknown}=await import('../../../elc-worker/wa-green-send.js');
+ f.deps.send=async(phone,text,code)=>{f.sent.push({phone,text,code});throw new GreenSendUnknown();};
+ const first=await f.call('request');
+ assert.equal(first.delivery,'uncertain');
+ assert.equal((await f.call('request')).challengeId,first.challengeId);
+ assert.equal(f.sent.length,1);
+ const result=await f.call('verify',{challengeId:first.challengeId,code:f.code(),consent:true});
+ assert.equal(result.signer.status,'signed');
+});

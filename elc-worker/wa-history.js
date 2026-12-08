@@ -1,3 +1,4 @@
+import { isPrivateServiceMessage } from './wa-private-messages.js';
 import {saveQuote} from './wa-message-tools.js';
 import { greenApiHost } from './green-api-host.js';
 // Восстановление истории не должно повторно создавать лиды, менять стадии
@@ -17,6 +18,7 @@ export function historyMessage(message, chat) {
   const kinds = { imageMessage: 'image', stickerMessage: 'image', videoMessage: 'video',
     audioMessage: 'audio', documentMessage: 'document' };
   const ext = message.extendedTextMessage || {};
+  if (message.type === 'outgoing' && isPrivateServiceMessage(message.textMessage || ext.text || '')) return null;
   const ad = (ext.showAdAttribution || ext.sourceId || ext.sourceType === 'ad') ? {
     adId: ext.sourceId ? String(ext.sourceId) : null, sourceType: ext.sourceType || null,
     sourceUrl: ext.sourceUrl || null, title: ext.title || null, description: ext.description || null,

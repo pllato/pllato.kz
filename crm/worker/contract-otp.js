@@ -1,3 +1,4 @@
+import { GreenSendUnknown } from '../../elc-worker/wa-green-send.js';
 // Подтверждение конкретного файла кодом WhatsApp. Это не CMS/ЭЦП.
 const TTL = 10 * 60 * 1000;
 export const OTP_CONSENT = 'Я ознакомился с договором и согласен с его условиями. Подтверждаю согласие одноразовым кодом, отправленным на мой номер WhatsApp.';
@@ -52,24 +53,36 @@ export async function handleContractOtp(request, env, {contract, signer, scope, 
   if (action === 'request') {
     if (signer && signer.status !== 'pending') throw fail(409,'Этот участник уже завершил подписание');
     if (body.fileHash !== contract.file_hash) throw fail(409,'Документ изменился. Обновите страницу.');
+    const recent = await db.prepare(`SELECT id,created_at,expires_at,name,file_hash,status FROM contract_otp
+      WHERE contract_id=? AND scope=? AND phone=? ORDER BY created_at DESC LIMIT 1`).bind(contract.id,scope,phone).first();
+    if (recent?.expires_at>now && ['sending','uncertain'].includes(recent.status)) {
+      if (recent.name!==name || recent.file_hash!==contract.file_hash) throw fail(409,'Предыдущий запрос кода ещё действует.');
+      return {ok:true,challengeId:recent.id,expiresAt:recent.expires_at,retryAfter:Math.ceil((recent.expires_at-now)/1000),phone:'+'+phone,delivery:'uncertain'};
+    }
+    if (recent && now - recent.created_at < 60000) throw fail(429,'Повторный код можно запросить через минуту.');
     // HMAC-секрет только на сервере; в БД нет кода в открытом виде.
     const ipKey = hex(await digest(env, 'ip:'+ip));
     const phoneKey = hex(await digest(env, 'phone:'+phone));
     const day = Math.floor(now/86400000), minute = Math.floor(now/60000);
     for (const [id,max,end] of [[`ip:${ipKey}:${day}`,30,(day+1)*86400000],[`phone:${phoneKey}:${day}`,10,(day+1)*86400000],[`contract:${contract.id}:${day}`,30,(day+1)*86400000],[`minute:${phoneKey}:${minute}`,1,(minute+1)*60000]]) await quota(db,id,max,end,deps.fail);
-    const recent = await db.prepare(`SELECT created_at FROM contract_otp WHERE contract_id=? AND scope=? AND phone=? ORDER BY created_at DESC LIMIT 1`).bind(contract.id,scope,phone).first();
-    if (recent && now - recent.created_at < 60000) throw fail(429,'Повторный код можно запросить через минуту.');
     const code = randomCode();
     const row = {id:crypto.randomUUID(),contract_id:contract.id,scope,file_hash:contract.file_hash,name,phone};
     const signerId = signer?.id || 'sg_otp_' + row.id.replaceAll('-','');
     const codeHash = hex(await digest(env,proof(row,code)));
     await db.batch([
-      db.prepare(`UPDATE contract_otp SET status='superseded' WHERE contract_id=? AND scope=? AND phone=? AND status IN ('ready','sending')`).bind(contract.id,scope,phone),
+      db.prepare(`UPDATE contract_otp SET status='superseded' WHERE contract_id=? AND scope=? AND phone=? AND status IN ('ready','sending','uncertain')`).bind(contract.id,scope,phone),
       db.prepare(`INSERT INTO contract_otp(id,contract_id,scope,file_hash,name,phone,code_hash,created_at,expires_at,status,signer_id) VALUES (?,?,?,?,?,?,?,?,?,'sending',?)`).bind(row.id,contract.id,scope,contract.file_hash,name,phone,codeHash,now,now+TTL,signerId),
     ]);
     let messageId;
     try { messageId = await send(phone,otpMessage(contract.title,name,code,contract.file_hash),code); }
-    catch { await db.prepare(`UPDATE contract_otp SET status='failed' WHERE id=?`).bind(row.id).run(); throw fail(502,'Не удалось отправить код в WhatsApp. Проверьте номер и повторите через минуту.'); }
+    catch (error) {
+      if (error instanceof GreenSendUnknown) {
+        await db.prepare("UPDATE contract_otp SET status='uncertain' WHERE id=? AND status='sending'").bind(row.id).run();
+        return {ok:true,challengeId:row.id,expiresAt:now+TTL,retryAfter:TTL/1000,phone:'+'+phone,delivery:'uncertain'};
+      }
+      await db.prepare("UPDATE contract_otp SET status='failed' WHERE id=? AND status='sending'").bind(row.id).run();
+      throw fail(502,'Не удалось отправить код в WhatsApp. Проверьте номер и повторите через минуту.');
+    }
     await db.prepare(`UPDATE contract_otp SET status='ready',provider_id=? WHERE id=? AND status='sending'`).bind(messageId,row.id).run();
     // Ограниченные по времени служебные записи; подтверждения остаются в договоре.
     await db.batch([db.prepare(`DELETE FROM contract_otp_limits WHERE expires_at < ?`).bind(now-86400000),db.prepare(`DELETE FROM contract_otp WHERE expires_at < ? AND status != 'used'`).bind(now-86400000)]);
@@ -81,21 +94,21 @@ export async function handleContractOtp(request, env, {contract, signer, scope, 
   let row = await db.prepare(`SELECT * FROM contract_otp WHERE id=? AND contract_id=? AND scope=?`).bind(String(body.challengeId || ''),contract.id,scope).first();
   if (!row || row.name !== name || row.phone !== phone || row.file_hash !== contract.file_hash || body.fileHash !== contract.file_hash) throw fail(409,'Данные изменились. Запросите новый код.');
   if (row.status !== 'used') {
-    row = await db.prepare(`UPDATE contract_otp SET attempts=attempts+1 WHERE id=? AND status='ready' AND expires_at>? AND attempts<5 RETURNING *`).bind(row.id,now).first();
+    row = await db.prepare(`UPDATE contract_otp SET attempts=attempts+1 WHERE id=? AND status IN ('ready','sending','uncertain') AND expires_at>? AND attempts<5 RETURNING *`).bind(row.id,now).first();
     if (!row) throw fail(409,'Код истёк или попытки закончились. Запросите новый код.');
   }
   if (!(await crypto.subtle.verify('HMAC',await key(env),unhex(row.code_hash),enc.encode(proof(row,code))))) throw fail(400,'Неверный код');
   if (row.status !== 'used') {
     const evidence = JSON.stringify({method:'whatsapp_otp',consent:OTP_CONSENT,contractId:contract.id,fileHash:row.file_hash,name,phone:'+'+phone,requestedAt:row.created_at,acceptedAt:now,ip,userAgent:(request.headers.get('User-Agent') || '').slice(0,500),providerMessageId:row.provider_id,challengeId:row.id});
     // Все записи фиксируются одной транзакцией. Повторный запрос не создаёт второго подписанта.
-    const guard = `EXISTS(SELECT 1 FROM contract_otp o JOIN contracts c ON c.id=o.contract_id WHERE o.id=? AND o.status='ready' AND c.status!='cancelled' AND c.file_hash=o.file_hash)`;
+    const guard = `EXISTS(SELECT 1 FROM contract_otp o JOIN contracts c ON c.id=o.contract_id WHERE o.id=? AND o.status IN ('ready','sending','uncertain') AND c.status!='cancelled' AND c.file_hash=o.file_hash)`;
     const statements = [];
     if (signer) {
       statements.push(db.prepare(`UPDATE contract_signers SET status='signed',full_name=?,contact=?,signature_method='whatsapp_otp',confirmation_json=?,signed_at=?,signed_ip=?,updated_at=? WHERE id=? AND status='pending' AND ${guard}`).bind(name,'+'+phone,evidence,now,ip,now,signer.id,row.id));
     } else {
       statements.push(db.prepare(`INSERT OR IGNORE INTO contract_signers(id,contract_id,role,full_name,contact,token,order_index,status,signature_method,confirmation_json,signed_at,signed_ip,created_at,updated_at) SELECT ?,?,'employee',?,?,?,(SELECT COALESCE(MAX(order_index),0)+1 FROM contract_signers WHERE contract_id=?),'signed','whatsapp_otp',?,?,?,?,? WHERE ${guard}`).bind(row.signer_id,contract.id,name,'+'+phone,crypto.randomUUID(),contract.id,evidence,now,ip,now,now,row.id));
     }
-    statements.push(db.prepare(`UPDATE contract_otp SET status='used',accepted_at=?,evidence=? WHERE id=? AND status='ready' AND EXISTS(SELECT 1 FROM contract_signers WHERE id=? AND signature_method='whatsapp_otp' AND confirmation_json=?)`).bind(now,evidence,row.id,row.signer_id,evidence));
+    statements.push(db.prepare(`UPDATE contract_otp SET status='used',accepted_at=?,evidence=? WHERE id=? AND status IN ('ready','sending','uncertain') AND EXISTS(SELECT 1 FROM contract_signers WHERE id=? AND signature_method='whatsapp_otp' AND confirmation_json=?)`).bind(now,evidence,row.id,row.signer_id,evidence));
     await db.batch(statements);
   }
   const fresh = await db.prepare(`SELECT * FROM contract_signers WHERE id=?`).bind(row.signer_id).first();
