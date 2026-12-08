@@ -6,8 +6,10 @@ const MAX_WEBHOOK_BYTES = 1024 * 1024;
 const CUSTOMER_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DELIVERY_RANK = { sent: 1, failed: 2, delivered: 3, read: 4 };
 const PHONE_PATTERN = /^[1-9]\d{6,14}$/;
+const initializedDatabases = new WeakSet();
 
 async function ensureSchema(db) {
+  if (initializedDatabases.has(db)) return;
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS wa_meta_inbox_messages (
       id TEXT PRIMARY KEY, phone TEXT NOT NULL, direction TEXT NOT NULL,
@@ -19,6 +21,7 @@ async function ensureSchema(db) {
       id TEXT PRIMARY KEY, status TEXT NOT NULL, rank INTEGER NOT NULL
     )`),
   ]);
+  initializedDatabases.add(db);
 }
 
 async function sameSecret(expected, actual) {
@@ -157,9 +160,8 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   const token = env.WA_META_INBOX_ACCESS_TOKEN;
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
-  await ensureSchema(env.DB);
-
   if (route === 'chats' && request.method === 'GET') {
+    await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(`WITH conversations AS (
       SELECT phone, MAX(ts) AS last_at FROM wa_meta_inbox_messages GROUP BY phone
       ORDER BY last_at DESC, phone LIMIT 200
@@ -169,9 +171,18 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
     ) AS preview FROM conversations ORDER BY last_at DESC, phone`).all();
     return json({ items: results }, 200, request);
   }
+  return handleMetaConversation(request, env, { route, json, token });
+}
+
+export async function handleMetaConversation(request, env, {
+  route, json, token = env.WA_META_INBOX_ACCESS_TOKEN, dealPhone,
+}) {
+  if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
+  const url = new URL(request.url);
   if (route === 'messages' && request.method === 'GET') {
-    const phone = url.searchParams.get('phone') || '';
+    const phone = dealPhone ?? (url.searchParams.get('phone') || '');
     if (!PHONE_PATTERN.test(phone)) return json({ error: 'Некорректный номер.' }, 400, request);
+    await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(`SELECT m.*, d.status FROM wa_meta_inbox_messages m
       LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id WHERE m.phone=?
       ORDER BY m.ts DESC, m.id DESC LIMIT 100`).bind(phone).all();
@@ -181,11 +192,15 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
     let body;
     try { body = await request.json(); }
     catch { return json({ error: 'Некорректный запрос.' }, 400, request); }
-    const phone = String(body?.phone || '');
+    const phone = dealPhone ?? String(body?.phone || '');
+    if (dealPhone !== undefined && String(body?.phone || '') !== dealPhone) {
+      return json({ error: 'Номер контакта изменился. Откройте карточку заново.' }, 409, request);
+    }
     const text = String(body?.text || '').trim();
     if (!PHONE_PATTERN.test(phone) || !text || text.length > 4096) {
       return json({ error: 'Укажите номер и текст до 4096 символов.' }, 400, request);
     }
+    await ensureSchema(env.DB);
     const inbound = await env.DB.prepare(`SELECT ts FROM wa_meta_inbox_messages
       WHERE phone=? AND direction='in' ORDER BY ts DESC LIMIT 1`).bind(phone).first();
     if (!inbound || Date.now() - inbound.ts >= CUSTOMER_WINDOW_MS) {

@@ -3296,6 +3296,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 
 <!-- Firebase SDK -->
 <script type="module">
+import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel} from './deal-wa-meta.js?v=1';
 import {zoomClient} from './zoom-crm.js?v=20261027-clear';
 import {mountDealTranscripts} from './deal-transcripts.js?v=20261027-meet';
 const crmMeet=zoomClient({base:'https://pllato-elc-worker.uurraa.workers.dev',getToken:()=>fbAuth.currentUser.getIdToken()});
@@ -11535,7 +11536,9 @@ function renderWaMessageHtml(m, isGroup) {
     </a>`;
   }
   const text = m.text || m.caption || '';
-  const tick = cls === 'out' ? '<span class="wa-tick" style="color:#8a8a8a" title="Отправлено в сервис WhatsApp; доставка не подтверждена">✓</span>' : '';
+  const tick = cls === 'out' && m.waba
+    ? `<span class="wa-tick">${escapeHtml(wabaDeliveryLabel(m.status))}</span>`
+    : cls === 'out' ? '<span class="wa-tick" style="color:#8a8a8a" title="Отправлено в сервис WhatsApp; доставка не подтверждена">✓</span>' : '';
   return `<div class="wa-msg ${cls}">
     ${senderHtml}
     ${mediaHtml}
@@ -11564,22 +11567,49 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     return;
   }
   const rawChatId = `${digits}@c.us`;
-
-  // Резолвим canonicalChatId через worker (нужен instanceId) — ищем существующий
-  // чат, иначе используем "wa::{phone}@c.us" как фолбэк. Send всё равно сработает —
-  // worker сам построит chatDocId из id_instance активного канала.
-  let canonicalChatId = null;
-  try {
+  const waba = deal.pipelineId === PLLATO_START_PIPELINE;
+  const rawDealId = String(deal.id || deal.bitrixId || '');
+  const dealId = rawDealId.startsWith('deal_') ? rawDealId : 'deal_' + rawDealId;
+  const findHistory = async () => {
     const idToken = await fbAuth.currentUser.getIdToken();
-    const list = await fetch(`${WORKER_BASE_URL}/api/wa/chats?scope=all&limit=500${digits ? `&phone=${encodeURIComponent(digits)}` : ''}`, {
-      headers: { 'Authorization': `Bearer ${idToken}` },
-    }).then(r => r.ok ? r.json() : null).catch(() => null);
-    const match = findWaRecipientChat(list?.items, rawChatId);
-    if (match) canonicalChatId = match.id;
-  } catch {}
+    const r = await fetch(`${WORKER_BASE_URL}/api/wa/chats?scope=all&limit=500&phone=${encodeURIComponent(digits)}`, {
+      headers: {Authorization: `Bearer ${idToken}`},
+    });
+    if (!r.ok) throw new Error('Не удалось загрузить историю.');
+    const list = await r.json();
+    const chats = waba ? (list.items||[]).filter(c => String(c.instanceId) === PLLATO_WA_LEGACY_INSTANCE) : list.items;
+    return findWaRecipientChat(chats, rawChatId);
+  };
 
-  // Сохраним state на pane для send/poll
-  pane._waState = { rawChatId, canonicalChatId, phone: digits, contactName, dealId: deal.bitrixId };
+  let canonicalChatId = null;
+  if (waba) {
+    statusEl.previousElementSibling.textContent = PLLATO_WABA_LABEL;
+    const history = document.createElement('details');
+    history.innerHTML = '<summary>История Green API</summary><div class="dc-wa-body"></div>';
+    pane.after(history);
+    const archive = history.querySelector('div');
+    history.ontoggle = async () => {
+      if (!history.open || archive.dataset.loaded) return;
+      archive.textContent = 'Загружаем историю…';
+      try {
+        const match = await findHistory();
+        if (!match) { archive.textContent = 'Истории пока нет.'; return; }
+        const idToken = await fbAuth.currentUser.getIdToken();
+        const r = await fetch(`${WORKER_BASE_URL}/api/wa/messages?chatId=${encodeURIComponent(match.id)}&limit=200`, {
+          headers: {Authorization: `Bearer ${idToken}`},
+        });
+        if (!r.ok) throw new Error('Не удалось загрузить историю.');
+        const {items} = await r.json();
+        archive.innerHTML = items.map(m => renderWaMessageHtml(m)).join('') || 'Истории пока нет.';
+        archive.scrollTop = archive.scrollHeight;
+        archive.dataset.loaded = '1';
+      } catch (e) { archive.textContent = e.message; }
+    };
+  } else {
+    try { canonicalChatId = (await findHistory())?.id || null; } catch {}
+  }
+
+  pane._waState = { rawChatId, canonicalChatId, phone: digits, contactName, dealId, waba };
 
   // Первый рендер
   await renderDealWaMessages(pane);
@@ -11587,7 +11617,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   // Mark-read для всей сделки (обнуляет unread по всем привязанным чатам)
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
-    fetch(`${WORKER_BASE_URL}/api/wa/mark-read-by-deal`, {
+    if (!waba) fetch(`${WORKER_BASE_URL}/api/wa/mark-read-by-deal`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
       body: JSON.stringify({ dealId: deal.bitrixId }),
@@ -11610,18 +11640,21 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       window.__dcWaPollTimer = null;
       return;
     }
-    renderDealWaMessages(pane, { silent: true });
+    if (!document.hidden) renderDealWaMessages(pane, { silent: true });
   }, 3000);
 
   // Handlers
   if (sendBtn && input) {
     const send = async (mediaUrl, fileName) => {
-      const text = input.value.trim();
-      if (!text && !mediaUrl) return;
+      const draft = input.value;
+      const text = draft.trim();
+      if (sendBtn.disabled || (!text && !mediaUrl) || (waba && (!text || mediaUrl))) return;
       sendBtn.disabled = true;
       try {
         const idToken = await fbAuth.currentUser.getIdToken();
-        const r = await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
+        const data = waba
+          ? await requestDealWaba(WORKER_BASE_URL, idToken, dealId, {phone:digits, text})
+          : await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
           body: JSON.stringify({
@@ -11629,10 +11662,12 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
             phone: pane._waState.phone,
             text, mediaUrl, fileName,
           }),
+        }).then(async r => {
+          const result = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(result.error || `HTTP ${r.status}`);
+          return result;
         });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-        input.value = '';
+        if (input.value === draft) input.value = '';
         if (data.chatId) pane._waState.canonicalChatId = data.chatId;
         await renderDealWaMessages(pane);
       } catch (e) {
@@ -11648,6 +11683,10 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     });
   }
   const voiceBtn = modal.querySelector('#dc-wa-voice');
+  if (waba) {
+    for (const button of [voiceBtn, attachBtn]) if (button) button.hidden = true;
+    return;
+  }
   const chatRefGetter = () => ({ rawChatId: pane._waState.rawChatId, canonicalChatId: pane._waState.canonicalChatId, phone: pane._waState.phone });
   const onSentRefresh = async () => { await renderDealWaMessages(pane); };
   bindWaVoiceButton(voiceBtn, chatRefGetter, onSentRefresh);
@@ -11663,7 +11702,7 @@ async function renderDealWaMessages(pane, opts = {}) {
   const state = pane._waState;
   if (!state) return;
 
-  if (!state.canonicalChatId) {
+  if (!state.canonicalChatId && !state.waba) {
     // Чата ещё нет — покажем заглушку
     if (!opts.silent) {
       body.innerHTML = `<div class="dc-wa-empty">📭 Истории пока нет.<br>Напиши первое сообщение — оно создаст диалог.</div>`;
@@ -11673,6 +11712,18 @@ async function renderDealWaMessages(pane, opts = {}) {
 
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
+    if (state.waba) {
+      const {items} = await requestDealWaba(WORKER_BASE_URL, idToken, state.dealId);
+      if (!pane.isConnected) return;
+      const html = items.map(m => renderWaMessageHtml({...m, waba:true})).join('')
+        || `<div class="dc-wa-empty">${escapeHtml(PLLATO_WABA_EMPTY)}</div>`;
+      if (html === body._wabaHtml) return;
+      const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 50;
+      body.innerHTML = html;
+      body._wabaHtml = html;
+      if (!opts.silent || atBottom) body.scrollTop = body.scrollHeight;
+      return;
+    }
     // Реактивность: на silent-polling — only delta (since=lastTs).
     // На full render — все 200 last messages.
     const lastTs = parseInt(body.dataset.lastTs || '0', 10);

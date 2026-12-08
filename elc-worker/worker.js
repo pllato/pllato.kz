@@ -4,7 +4,7 @@ import {handleCallbackCalendar,validateCallbackTask,CALLBACK_MARK} from './callb
 import {handleAstanaAdmissions,ASTANA_PIPELINE,astanaAllowed,astanaEditTargetAllowed} from './astana-admissions.js';
 import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
-import { handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
+import { handleMetaConversation, handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
 export { HRWhatsApp } from './hr-whatsapp.js';
 import {assertWaChannelReady,waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
@@ -5746,6 +5746,29 @@ async function canEditWaChat(env,me,chat){
  for(const deal of results)if(await canEditRecord(env,me,'deals',deal.id))return true;
  return false;
 }
+async function handleDealMetaConversation(request, env, dealId, route) {
+  const auth = await requireAuthFlexible(request, env);
+  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  const access = dealAccessSql(me);
+  const deal = await env.DB.prepare(
+    `SELECT contact_id FROM deals WHERE id = ? AND pipeline_id = ?${access.where}`
+  ).bind(dealId, 'pipeline_r22lrm', ...access.params).first();
+  if (!deal) return json({ error: 'Сделка не найдена.' }, 404, request);
+  if (route === 'send' && !await canEditRecord(env, me, 'deals', dealId)) {
+    return json({ error: 'У вас нет доступа к отправке сообщений по этой сделке.' }, 403, request);
+  }
+  const contact = deal.contact_id
+    ? await env.DB.prepare('SELECT phones FROM contacts WHERE id = ?').bind(deal.contact_id).first()
+    : null;
+  let phones;
+  try { phones = JSON.parse(contact?.phones || '[]'); } catch { phones = []; }
+  const primary = Array.isArray(phones) ? phones[0] : null;
+  const phone = normalizeWaPhone(typeof primary === 'string' ? primary : primary?.value);
+  if (!phone) return json({ error: 'У контакта не указан номер WhatsApp.' }, 400, request);
+  return handleMetaConversation(request, env, { route, json, dealPhone: phone });
+}
+
 async function handleWaSend(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
@@ -12967,6 +12990,11 @@ export default {
 
     if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: ingestMetaInbox });
     if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json });
+    const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|send)$/);
+    if (dealMeta && request.method === (dealMeta[2] === 'messages' ? 'GET' : 'POST')) {
+      return handleDealMetaConversation(request, env, dealMeta[1], dealMeta[2]);
+    }
+
 
     // /api/wa/* — WhatsApp Green-API
     if (path === "/api/wa/webhook" && request.method === "POST") {

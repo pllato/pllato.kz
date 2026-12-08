@@ -3492,6 +3492,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 <link rel="stylesheet" href="/app/elc/astana.css?v=4">
 <script type="module">
 import {compactAstanaCard,fitAstanaBoard} from '/app/astana-kanban.js?v=20261127';
+import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel} from '/app/deal-wa-meta.js?v=1';
 import {bindDealWaTools,messageToolsHtml} from '/app/deal-wa-tools.js?v=20261130-composer';
 let astanaCompact=true;try{astanaCompact=localStorage.getItem('pllato:astana-density')!=='comfortable';}catch{}
 import {createAstana,ASTANA} from '/app/elc/astana.js?v=4';
@@ -8188,7 +8189,7 @@ function openWaScheduleModal(chat, text, onDone, options = {}) {
 
 async function loadDealWaScheduled(pane) {
   const state=pane._waState,box=pane.querySelector('#dc-wa-scheduled');
-  if(!state||!box)return;
+  if(!state||state.waba||state.readOnly||!box)return;
   const current=()=>pane.isConnected&&pane._waState===state;
   try {
     const token=await fbAuth.currentUser.getIdToken();
@@ -12451,6 +12452,7 @@ async function mountDealSourceSelect(modal, deal) {
 
 function renderWaMessageHtml(m, isGroup) {
   const tools=messageToolsHtml(m);
+  if (m.readOnly || m.waba) tools.actions = '';
   const cls = m.direction === 'in' ? 'in' : 'out';
   const messageDate = waMessageDate(m.ts);
   const ts = messageDate ? messageDate.toLocaleString('ru-RU', {timeZone:'Asia/Almaty',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}) : 'Дата не указана';
@@ -12479,7 +12481,9 @@ function renderWaMessageHtml(m, isGroup) {
     </a>`;
   }
   const text = m.text || m.caption || '';
-  const tick = cls === 'out' ? '<span class="wa-tick" style="color:#8a8a8a" title="Отправлено в сервис WhatsApp; доставка не подтверждена">✓</span>' : '';
+  const tick = cls === 'out' && m.waba
+    ? `<span class="wa-tick">${escapeHtml(wabaDeliveryLabel(m.status))}</span>`
+    : cls === 'out' ? '<span class="wa-tick" style="color:#8a8a8a" title="Отправлено в сервис WhatsApp; доставка не подтверждена">✓</span>' : '';
   return `<div class="wa-msg ${cls}" data-wa-message="${escapeHtml(m.waMessageId||'')}">
     ${tools.quote}
     ${senderHtml}
@@ -12496,6 +12500,7 @@ function renderWaMessageHtml(m, isGroup) {
 // Личный и групповой чаты сделки используют отдельные получатели и черновики.
 async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, contactName) {
   const admissions=deal.pipelineId===ASTANA;
+  const usesWaba=deal.pipelineId===PLLATO_START_PIPELINE;
   const pane = modal.querySelector('#dc-wa-pane');
   const body = modal.querySelector('#dc-wa-body');
   const input = modal.querySelector('#dc-wa-input');
@@ -12534,6 +12539,14 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   controls.forEach(el => { if (el) el.disabled = true; });
   const digits = String(contactPhone || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
   const states = [];
+  const applyProviderControls = () => {
+    const state = pane._waState;
+    const legacyOnly = [attachBtn, laterBtn, modal.querySelector('#dc-wa-voice')];
+    for (const button of legacyOnly) {
+      if (button) button.hidden = !!(state?.waba || state?.readOnly);
+    }
+    input.closest('.dc-wa-input-wrap').style.display = state?.readOnly ? 'none' : '';
+  };
   let groupsError = '', discovery=null, refreshing=false;
   const select = (state) => {
     if (pane._waState){if(pane._waState.edit)pane._waState.editDraft=input.value;else pane._waState.draft=input.value;}
@@ -12551,6 +12564,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     const queue=pane.querySelector('#dc-wa-scheduled');queue.hidden=true;queue.dataset.sig='';
     drawFile();
     tools.draw();
+    applyProviderControls();
     drawTabs();
     if(state)loadDealWaScheduled(pane);
     if (state) renderDealWaMessages(pane);
@@ -12562,7 +12576,8 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     for (const state of states) {
       const button = document.createElement('button');
       button.className = 'tbtn tbtn-sm';
-      button.textContent = state.isGroup ? '👥 ' + state.contactName : '💬 Личная переписка';
+      button.textContent = state.isGroup ? '👥 ' + state.contactName
+        : state.readOnly ? 'История Green API' : state.waba ? PLLATO_WABA_LABEL : '💬 Личная переписка';
       button.setAttribute('aria-pressed', String(pane._waState === state));
       button.style.fontWeight = pane._waState === state ? '700' : '400';
       button.style.borderColor = pane._waState === state ? '#25D366' : '';
@@ -12602,16 +12617,30 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
     else drawTabs();
   };
   if (digits) {
-    const state = {rawChatId:`${digits}@c.us`,canonicalChatId:null,phone:digits,instanceId:admissions?'720122810934':null,contactName,isGroup:false};
-    try {
+    const rawChatId = `${digits}@c.us`;
+    const findHistory = async (instanceId) => {
       const token = await fbAuth.currentUser.getIdToken();
       const r = await fetch(`${WORKER_BASE_URL}/api/wa/chats?scope=all&limit=500&phone=${encodeURIComponent(digits)}`, {headers:{Authorization:`Bearer ${token}`}});
       if (!r.ok) throw new Error('Не удалось загрузить личную переписку');
       const list = await r.json();
-      const match = findWaRecipientChat(admissions?(list.items||[]).filter(c=>String(c.instanceId)==='720122810934'):list.items, state.rawChatId);
-      if (match) { state.canonicalChatId = match.id; state.instanceId = match.instanceId; }
-      states.push(state);
-    } catch (e) { statusEl.textContent = e.message; }
+      const chats = instanceId ? (list.items||[]).filter(c=>String(c.instanceId)===instanceId) : list.items;
+      return findWaRecipientChat(chats, rawChatId);
+    };
+    const state = {rawChatId, canonicalChatId:null, phone:digits, instanceId:admissions?'720122810934':null, contactName, isGroup:false};
+    if (usesWaba) {
+      states.push({...state, waba:true, dealId});
+      findHistory(PLLATO_WA_LEGACY_INSTANCE).then(match => {
+        if (!match || !pane.isConnected) return;
+        states.push({...state, canonicalChatId:match.id, instanceId:match.instanceId, readOnly:true});
+        drawTabs();
+      }).catch(() => {});
+    } else {
+      try {
+        const match = await findHistory(state.instanceId);
+        if (match) { state.canonicalChatId = match.id; state.instanceId = match.instanceId; }
+        states.push(state);
+      } catch (e) { statusEl.textContent = e.message; }
+    }
   }
   if (!pane.isConnected) return;
   select(states[0] || null);
@@ -12641,14 +12670,17 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       const draft = input.value;
       const text = draft.trim();
       const file=state?.file;
-      if (!state || state.sending || (!text && !mediaUrl && !file)) return;
+      if (!state || state.readOnly || state.sending || (!text && !mediaUrl && !file)) return;
+      if (state.waba && (!text || file || mediaUrl)) return;
       state.sending = true;
       sendBtn.disabled = true;
       laterBtn.disabled = true;
       try {
         if(file){const upload=await uploadWaMediaFile(file,file.name);mediaUrl=upload.publicUrl;fileName=upload.fileName;}
         const idToken = await fbAuth.currentUser.getIdToken();
-        const r = await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
+        const data = state.waba
+          ? await requestDealWaba(WORKER_BASE_URL, idToken, state.dealId, {phone:state.phone, text})
+          : await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
           body: JSON.stringify({
@@ -12657,9 +12689,11 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
             instanceId: state.instanceId,
             text, mediaUrl, fileName,quotedMessageId:reply?.id,
           }),
+        }).then(async r => {
+          const result = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(result.error || `HTTP ${r.status}`);
+          return result;
         });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
         if(state.reply===reply)tools.clearReply(state);
         if (state.draft === draft) state.draft = '';
         if(state.file===file)state.file=null;
@@ -12689,14 +12723,14 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
   const onSentRefresh = async () => { await renderDealWaMessages(pane); };
   bindWaVoiceButton(voiceBtn, chatRefGetter, onSentRefresh);
   if(attachBtn)attachBtn.onclick=async()=>{
-    const state=pane._waState;if(!state||state.sending)return;
+    const state=pane._waState;if(!state||state.sending||state.waba||state.readOnly)return;
     const file=await pickWaFile('*/*');if(!file)return;
     if(file.size>50*1024*1024){alert('Максимальный размер файла — 50 МБ');return;}
     state.file=file;if(pane._waState===state)drawFile();
   };
   laterBtn.onclick=()=>{
     const state=pane._waState,draft=input.value,file=state?.file;
-    if(!state||state.sending)return;
+    if(!state||state.sending||state.waba||state.readOnly)return;
     if(!draft.trim()&&!file){statusEl.textContent='Напишите сообщение или прикрепите файл.';input.focus();return;}
     openWaScheduleModal({chatId:state.canonicalChatId||state.rawChatId,phone:state.phone,instanceId:state.instanceId,contactName:state.contactName},draft.trim(),data=>{
       state.instanceId=data.instanceId||state.instanceId;
@@ -12720,11 +12754,11 @@ async function renderDealWaMessages(pane, opts = {}) {
   const state = pane._waState;
   if (!state) return;
   const generation = pane._waGeneration;
-  if (opts.silent && pane._waLoading === generation) return;
+  if (opts.silent && (state.readOnly || pane._waLoading === generation)) return;
   const current = () => pane.isConnected && pane._waState === state && pane._waGeneration === generation;
 
   const requestChatId=state.canonicalChatId || (state.instanceId ? `wa:${state.instanceId}:${state.rawChatId}` : null);
-  if (!requestChatId) {
+  if (!requestChatId && !state.waba) {
     // Чата ещё нет — покажем заглушку
     if (!opts.silent) {
       drawDealClientChat(pane, '<div class="dc-wa-empty">Истории пока нет. Отправьте первое сообщение, чтобы начать переписку.</div>');
@@ -12735,6 +12769,13 @@ async function renderDealWaMessages(pane, opts = {}) {
   pane._waLoading = generation;
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
+    if (state.waba) {
+      const {items} = await requestDealWaba(WORKER_BASE_URL, idToken, state.dealId);
+      if (!current()) return;
+      state.messages = new Map(items.map(({id, ...message}) => [id, {...message, waMessageId:id, waba:true}]));
+      drawDealClientChat(pane, `<div class="dc-wa-empty">${escapeHtml(PLLATO_WABA_EMPTY)}</div>`, !opts.silent);
+      return;
+    }
     // Реактивность: на silent-polling — only delta (since=lastTs).
     // На full render — все 200 last messages.
     const lastTs = parseInt(body.dataset.lastTs || '0', 10);
@@ -12748,9 +12789,9 @@ async function renderDealWaMessages(pane, opts = {}) {
     const items = data.items || [];
     state.lastToolsSync=data.syncAt||Date.now();
     if(!opts.silent||!state.messages)state.messages=new Map();
-    for(const m of items)state.messages.set(m.waMessageId,m);
+    for(const m of items)state.messages.set(m.waMessageId,state.readOnly ? {...m, readOnly:true} : m);
     if(items.length)state.canonicalChatId=requestChatId;
-    if(!opts.silent||items.some(m=>m.direction==='in'&&Number(m.ts)>lastTs))fetch(`${WORKER_BASE_URL}/api/wa/mark-read`, {method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${idToken}`},body:JSON.stringify({chatId:requestChatId})}).catch(() => {});
+    if(!state.readOnly&&(!opts.silent||items.some(m=>m.direction==='in'&&Number(m.ts)>lastTs)))fetch(`${WORKER_BASE_URL}/api/wa/mark-read`, {method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${idToken}`},body:JSON.stringify({chatId:requestChatId})}).catch(() => {});
 
     if (opts.silent && lastTs > 0) {
       // Delta-режим — добавляем только новые в конец
