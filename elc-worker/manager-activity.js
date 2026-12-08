@@ -27,12 +27,23 @@ export async function managerActivity(db, buckets, me) {
       WHERE caller_uid IN (SELECT value FROM json_each(?))
         AND direction='out' AND provider='sip-webrtc' AND started_at>=?
       GROUP BY caller_uid,b.key`},
-    {kind:'waOut',query:`SELECT actor_uid AS uid, CAST(b.key AS INTEGER) AS bucket,
-       COUNT(DISTINCT COALESCE(CASE WHEN json_valid(meta) THEN target_id || ':' || json_extract(meta,'$.messageId') END,'audit:' || audit_log.id)) AS value
-      FROM audit_log JOIN json_each(?) b
-        ON unixepoch(created_at)>=json_extract(b.value,'$[0]') AND unixepoch(created_at)<json_extract(b.value,'$[1]')
-      WHERE actor_uid IN (SELECT value FROM json_each(?)) AND action='wa_send' AND created_at>=?
-      GROUP BY actor_uid,b.key`},
+    {kind:'waOut',query:`WITH periods AS (SELECT key,value FROM json_each(?)),
+      actors AS (SELECT value AS uid FROM json_each(?)), from_day AS (SELECT ? AS day),
+      sends AS (
+        SELECT actor_uid AS uid, unixepoch(created_at) AS ts,
+          COALESCE(CASE WHEN json_valid(meta) THEN target_id || ':' || json_extract(meta,'$.messageId') END,'audit:' || audit_log.id) AS message_key
+        FROM audit_log
+        WHERE actor_uid IN (SELECT uid FROM actors) AND action='wa_send' AND created_at>=(SELECT day FROM from_day)
+        UNION ALL
+        SELECT w.created_by, CAST(w.sent_at/1000 AS INTEGER),
+          'wa:'||ch.id_instance||':'||w.chat_id||':'||w.sent_message_id
+        FROM wa_scheduled_messages w JOIN wa_channels ch ON ch.id=w.channel_id
+        WHERE w.created_by IN (SELECT uid FROM actors) AND w.status='sent' AND w.sent_message_id IS NOT NULL
+          AND w.sent_at>=unixepoch((SELECT day FROM from_day))*1000
+      )
+      SELECT sends.uid,CAST(b.key AS INTEGER) AS bucket,COUNT(DISTINCT sends.message_key) AS value
+      FROM sends JOIN periods b ON sends.ts>=json_extract(b.value,'$[0]') AND sends.ts<json_extract(b.value,'$[1]')
+      GROUP BY sends.uid,b.key`},
   ];
   const charts = {}, managers = {};
   await Promise.all(clauses.map(async ({kind,query}) => {
