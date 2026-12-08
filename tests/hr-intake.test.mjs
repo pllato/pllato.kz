@@ -30,10 +30,10 @@ const env = { DB, HR_TEAM_PASSWORD: 'fixture', HR_WHATSAPP: { async sendIntake(i
   calls.push(invite);
   return invite.phone.endsWith('2') ? { state:'failed', id:null } : { state:'sent', id:'fixture-accepted' };
 } } };
-async function request(route, body, authenticated = false) {
+async function request(route, body, authenticated = false, method = body ? 'POST' : 'GET') {
   const response = await worker.fetch(new Request('https://example.test/api/hr/' + route, {
-    method: body ? 'POST' : 'GET',
-    headers: { ...(authenticated ? { 'X-HR-Team':'fixture' } : {}), 'Content-Type':'application/json' },
+    method,
+    headers: { ...(authenticated ? { 'X-HR-Team':authenticated===true?'fixture':authenticated } : {}), 'Content-Type':'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
   }), env);
   return { ...await response.json(), status: response.status };
@@ -60,6 +60,20 @@ const list=await request('submissions',null,true);
 assert.equal(list.items.filter(record=>record.intake_submitted_at).length,1);
 assert.ok(!JSON.stringify(list).includes(token));
 assert.ok(!JSON.stringify(list).includes('intake_answers'));
+env.HR_INTAKE_REVIEW_PASSWORD='fixture-viewer';
+assert.deepEqual(await request('login',{password:'fixture-viewer'}),{ok:true,role:'intake_reviewer',status:200});
+assert.deepEqual(await request('login',{password:'fixture'}),{ok:true,status:200});
+assert.equal((await request('intake/review')).status,401);
+assert.equal((await request('intake/review',null,'wrong')).status,401);
+const external=await request('intake/review',null,'fixture-viewer');
+assert.equal(external.items.length,1);
+assert.deepEqual(Object.keys(external.items[0]).sort(),['answers','name','submitted_at']);
+assert.equal(external.items[0].answers.identity,'Ответ');
+assert.equal((await request('intake/review',{},'fixture-viewer')).status,404);
+assert.equal((await request('submissions',null,'fixture-viewer')).status,401);
+assert.equal((await request('submission/primary',null,'fixture-viewer')).status,401);
+assert.equal((await request('submission/primary',{decision:'hire'},'fixture-viewer','PATCH')).status,401);
+assert.equal((await request('intake/invite',{id:'primary'},'fixture-viewer')).status,401);
 
 await worker.scheduled(null,env);
 assert.deepEqual(calls,[]);

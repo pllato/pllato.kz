@@ -1,7 +1,7 @@
 import {practicalRoute,expirePractical} from './practical.js';
 import { sendWebPush } from '../elc-worker/webpush.js';
 import { assessSubmission, registryChart } from './assessment.js';
-import { intakeRoute, sendPendingIntake } from './intake.js';
+import { intakeReviewerOK, intakeRoute, sendPendingIntake } from './intake.js';
 /* pllato-hr-worker — воронка найма.
    • Кандидат (публично, без входа): POST /api/hr/submit — присылает заявку с результатом.
    • Ответственный/команда (по паролю HR_TEAM_PASSWORD в заголовке X-HR-Team):
@@ -95,7 +95,8 @@ export default {
       // ---------- Проверка пароля команды ----------
       if (path === "/api/hr/login" && request.method === "POST") {
         const b = await request.json().catch(() => ({}));
-        if (b.password && env.HR_TEAM_PASSWORD && b.password === env.HR_TEAM_PASSWORD) return json({ ok: true }, 200, request);
+        if (b?.password && env.HR_TEAM_PASSWORD && b.password === env.HR_TEAM_PASSWORD) return json({ ok: true }, 200, request);
+        if (await intakeReviewerOK(b?.password, env)) return json({ ok: true, role: 'intake_reviewer' }, 200, request);
         return json({ error: "Неверный пароль" }, 401, request);
       }
 
