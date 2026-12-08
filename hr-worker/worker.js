@@ -145,7 +145,7 @@ export default {
         const id = decodeURIComponent(gm[1]);
         const b = await request.json();
         const fields = [], vals = [];
-        if (b.decision !== undefined && ![null,'','hire','reserve','reject','internship'].includes(b.decision)) return json({error:'Неизвестный статус кандидата'},400,request);
+        if (b.decision !== undefined && ![null,'','hire','reserve','interview','reject','internship'].includes(b.decision)) return json({error:'Неизвестный статус кандидата'},400,request);
         if (b.reviewed !== undefined && typeof b.reviewed !== 'boolean') return json({error:'Некорректная отметка обработки'},400,request);
         if (b.reviewed !== undefined || b.decision) { fields.push("reviewed_at=?"); vals.push(b.reviewed === false && !b.decision ? null : nowISO()); }
         if (b.decision !== undefined) { fields.push("decision=?"); vals.push(b.decision || null); }

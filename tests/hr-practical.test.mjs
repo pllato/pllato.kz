@@ -26,7 +26,8 @@ assert.equal((await req('practical/save',{...s,revision:3,answers:emptyAnswers()
 const detail=(await req('submission/'+s.id,null,true)).item;assert.equal(HR.decodeResult(detail.code).data.ans.practical[0][0],'Цитата клиента');
 assert.equal((await req('practical/grade',{id:s.id,scores:[4,3,4,3,3,3]})).http,401);
 assert.equal((await req('practical/grade',{id:s.id,scores:[5,3,4,3,3,3]},true)).http,400);
-assert.equal((await req('practical/grade',{id:s.id,scores:[4,3,4,3,3,3],decision:'reserve',notes:'Discuss'},true)).total,20);
+assert.equal((await req('practical/grade',{id:s.id,scores:[4,3,4,3,3,3],decision:'interview',notes:'Discuss'},true)).total,20);
+assert.equal((await req('submission/'+s.id,null,true)).item.decision,'interview');
 assert.equal((await req('summary',null,true)).pending,0);
 const timed=await req('practical/start',{cand,consent:true});await req('practical/save',{...timed,revision:1,answers});sql.prepare('UPDATE hr_practical_sessions SET deadline=? WHERE id=?').run(new Date(Date.now()-1000).toISOString(),timed.id);
 const late=await req('practical/save',{...timed,revision:2,answers:emptyAnswers(),finish:true});assert.equal(late.timedOut,true);assert.equal(late.answers[0][0],'Цитата клиента');
