@@ -69,13 +69,13 @@ export async function refreshClientGroups(env,force=false){
      const ids=new Set(groups.map(g=>g.id));
      for(const g of old||[])if(!ids.has(g.group_id))await env.DB.batch([env.DB.prepare('DELETE FROM wa_group_members WHERE group_key=?').bind(g.id),env.DB.prepare('DELETE FROM wa_group_directory WHERE id=?').bind(g.id)]);
      await env.DB.prepare('INSERT INTO wa_group_catalog_state VALUES(?,?,NULL) ON CONFLICT(channel_id) DO UPDATE SET checked_at=excluded.checked_at,error=NULL').bind(channel.id,now).run();
-    }catch(e){await env.DB.prepare('INSERT INTO wa_group_catalog_state VALUES(?,0,?) ON CONFLICT(channel_id) DO UPDATE SET error=excluded.error').bind(channel.id,String(e.message).slice(0,180)).run();}
+    }catch(e){await env.DB.prepare('INSERT INTO wa_group_catalog_state VALUES(?,?,?) ON CONFLICT(channel_id) DO UPDATE SET checked_at=excluded.checked_at,error=excluded.error').bind(channel.id,now,String(e.message).slice(0,180)).run();}
    }
 
   }
   if(!available.length)return true;
   const channelMarks=available.map(()=>'?').join(',');
-  const {results:due}=await env.DB.prepare(`SELECT * FROM wa_group_directory WHERE channel_id IN (${channelMarks}) AND checked_at<? AND attempt_at<? ORDER BY attempt_at,id LIMIT 8`).bind(...available.map(c=>c.id),now-TTL,now-60000).all();
+  const {results:due}=await env.DB.prepare(`SELECT * FROM wa_group_directory WHERE channel_id IN (${channelMarks}) AND checked_at<? AND attempt_at < CASE WHEN error IS NULL THEN ? ELSE ? END ORDER BY attempt_at,id LIMIT 8`).bind(...available.map(c=>c.id),now-TTL,now-60000,now-TTL).all();
   for(const group of due||[]){
    const channel=available.find(c=>c.id===group.channel_id);
    await env.DB.prepare('UPDATE wa_group_directory SET attempt_at=? WHERE id=?').bind(now,group.id).run();

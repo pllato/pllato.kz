@@ -1,4 +1,4 @@
-import {initOtp,readSigningIdentity} from './otp.js?v=20261027-1';
+import {initOtp,readSigningIdentity} from './otp.js?v=20261208-no-repeat';
 import { visibleParticipants, participantTypeLabel, signatureCountLabel } from './participants.js?v=20261003-4';
 import { signWithEgov, pendingEgov, clearEgov } from './egov.js?v=20261027-recovery';
 // Публичная страница договора (без логина).

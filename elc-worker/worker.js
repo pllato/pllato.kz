@@ -6,11 +6,13 @@ import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
 import { handleMetaConversation, handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
 export { HRWhatsApp } from './hr-whatsapp.js';
-import {assertWaChannelReady,waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
+import {waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
 import { normalPhone, findRecordingCall, recordingToken, lookupRecordingLinks } from './call-recordings.js';
 import {resolvePllatoDemoStages} from './demo-chart.js';
+import { isPrivateServiceMessage } from './wa-private-messages.js';
+import { GreenSendUnknown, pruneGreenSendGuard, sendGreenOnce } from './wa-green-send.js';
 import { greenApiHost } from './green-api-host.js';
 import { channelCreatesLeads, PLLATO_TECH_INSTANCE, waInboundCanCreateLead } from './wa-channel-policy.js';
 import { managerStageError, managerPatchError } from './manager-stage-gate.js';
@@ -5544,6 +5546,7 @@ async function handleWaWebhook(request, env) {
     return json({ error: "invalid webhook token" }, 401, request);
   }
   if (!channel.active) return json({ ok: true, ignored: true, reason: "channel inactive" }, 200, request);
+  if (evt.direction==='out' && isPrivateServiceMessage(evt.text)) return json({ok:true,ignored:true},200,request);
   if(body.messageData?.typeMessage==='editedMessage'){await applyMessageEdit(env.DB,evt,body.messageData.editedMessageData);return json({ok:true,edited:true},200,request);}
   // Повторная доставка или история, восстановленная до webhook: не увеличивать
   // непрочитанные повторно и не возвращать старую сделку в начало воронки.
@@ -5695,67 +5698,43 @@ async function handleWaWebhook(request, env) {
 // Бросает Error при сбое Green-API, чтобы вызывающий мог пометить failed.
 // Возвращает { idMessage, chatDocId }.
 async function deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName, quotedMessageId }) {
-  await assertWaChannelReady(channel);
-  const baseUrl = `${greenApiHost(channel.api_url)}/waInstance${channel.id_instance}`;
-  const apiToken = channel.api_token_instance;
   text = (text || '').trim();
   fileName = fileName || 'file';
-
-  let apiResp;
-  let providerStatus = 0;
-  let providerText = '';
-  if (mediaUrl) {
-    const r = await fetch(`${baseUrl}/sendFileByUrl/${apiToken}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({ chatId, urlFile: mediaUrl, fileName, caption: text || undefined, ...(quotedMessageId?{quotedMessageId}:{}) }),
-    });
-    providerStatus = r.status;
-    providerText = (await r.text()).slice(0, 500);
-  } else if (text) {
-    const r = await fetch(`${baseUrl}/sendMessage/${apiToken}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({ chatId, message: text, ...(quotedMessageId?{quotedMessageId}:{}) }),
-    });
-    providerStatus = r.status;
-    providerText = (await r.text()).slice(0, 500);
-  } else {
-    throw new Error('text or mediaUrl required');
-  }
-
-  try { apiResp = providerText ? JSON.parse(providerText) : {}; }
-  catch { apiResp = { error: providerText || 'empty response', status: providerStatus }; }
-
-  if (providerStatus < 200 || providerStatus >= 300) {
-    throw new Error(`Green-API HTTP ${providerStatus}: ${JSON.stringify(apiResp).slice(0, 300)}`);
-  }
-
-  const waMessageId = apiResp?.idMessage || null;
-  if (!waMessageId) throw new Error('green-api did not return idMessage: ' + JSON.stringify(apiResp).slice(0, 300));
-
+  const quote = quotedMessageId ? {quotedMessageId} : {};
+  const method = mediaUrl ? 'sendFileByUrl' : 'sendMessage';
+  const payload = mediaUrl
+    ? {chatId, urlFile:mediaUrl, fileName, caption:text || undefined, ...quote}
+    : {chatId, message:text, ...quote};
+  const {idMessage:waMessageId, duplicate} = await sendGreenOnce(env, channel, method, payload);
   const chatDocId = waChatDocId(channel.id_instance, chatId);
-  const nowMs = Date.now();
-  const preview = (text || (mediaUrl ? `[file] ${fileName}` : '')).slice(0, 200);
+  if (duplicate) return {idMessage:waMessageId,chatDocId};
+  try {
+    const nowMs = Date.now();
+    const preview = (text || (mediaUrl ? `[file] ${fileName}` : '')).slice(0, 200);
 
-  const existing = await env.DB.prepare("SELECT id FROM wa_chats WHERE id = ?").bind(chatDocId).first();
-  if (existing) {
+    const existing = await env.DB.prepare("SELECT id FROM wa_chats WHERE id = ?").bind(chatDocId).first();
+    if (existing) {
+      await env.DB.prepare(`
+        UPDATE wa_chats SET last_message_text = ?, last_message_at = ?, last_message_from = 'me', updated_at = datetime('now')
+        WHERE id = ?
+      `).bind(preview, nowMs, chatDocId).run();
+    } else {
+      const phoneDigits = chatId.split('@')[0];
+      await env.DB.prepare(`
+        INSERT INTO wa_chats (id, instance_id, chat_id, phone, name, last_message_text, last_message_at, last_message_from, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'me', datetime('now'))
+      `).bind(chatDocId, channel.id_instance, chatId, phoneDigits, '+' + phoneDigits, preview, nowMs).run();
+    }
+
+    const msgDocId = waMessageDocId(channel.id_instance, waMessageId);
     await env.DB.prepare(`
-      UPDATE wa_chats SET last_message_text = ?, last_message_at = ?, last_message_from = 'me', updated_at = datetime('now')
-      WHERE id = ?
-    `).bind(preview, nowMs, chatDocId).run();
-  } else {
-    const phoneDigits = chatId.split('@')[0];
-    await env.DB.prepare(`
-      INSERT INTO wa_chats (id, instance_id, chat_id, phone, name, last_message_text, last_message_at, last_message_from, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'me', datetime('now'))
-    `).bind(chatDocId, channel.id_instance, chatId, phoneDigits, '+' + phoneDigits, preview, nowMs).run();
+      INSERT OR IGNORE INTO wa_messages (id, chat_id, wa_message_id, direction, text, media_kind, media_url, media_file_name, ts)
+      VALUES (?, ?, ?, 'out', ?, ?, ?, ?, ?)
+    `).bind(msgDocId, chatDocId, waMessageId, text || null, mediaUrl ? 'document' : null, mediaUrl || null, fileName, nowMs).run();
+
+  } catch (error) {
+    console.warn('[wa-send] accepted by provider, CRM history write failed:', error?.name);
   }
-
-  const msgDocId = waMessageDocId(channel.id_instance, waMessageId);
-  await env.DB.prepare(`
-    INSERT OR IGNORE INTO wa_messages (id, chat_id, wa_message_id, direction, text, media_kind, media_url, media_file_name, ts)
-    VALUES (?, ?, ?, 'out', ?, ?, ?, ?, ?)
-  `).bind(msgDocId, chatDocId, waMessageId, text || null, mediaUrl ? 'document' : null, mediaUrl || null, fileName, nowMs).run();
-
   return { idMessage: waMessageId, chatDocId };
 }
 
@@ -5772,15 +5751,13 @@ async function canEditWaChat(env,me,chat){
 async function handleDealMetaConversation(request, env, dealId, route) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
+  if (route === 'send') return json({error:'Для отправки сейчас используется Green API. Обновите карточку сделки.'},409,request);
   const me = await resolveCanonicalUser(env, auth.claims);
   const access = dealAccessSql(me);
   const deal = await env.DB.prepare(
     `SELECT contact_id FROM deals WHERE id = ? AND pipeline_id = ?${access.where}`
   ).bind(dealId, 'pipeline_r22lrm', ...access.params).first();
   if (!deal) return json({ error: 'Сделка не найдена.' }, 404, request);
-  if (route === 'send' && !await canEditRecord(env, me, 'deals', dealId)) {
-    return json({ error: 'У вас нет доступа к отправке сообщений по этой сделке.' }, 403, request);
-  }
   const contact = deal.contact_id
     ? await env.DB.prepare('SELECT phones FROM contacts WHERE id = ?').bind(deal.contact_id).first()
     : null;
@@ -5878,6 +5855,7 @@ async function handleWaSend(request, env) {
     result = await deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName, quotedMessageId:quote?.id });
   } catch (e) {
     if (e instanceof WaChannelUnavailable) return json({ error: e.message }, 503, request);
+    if (e instanceof GreenSendUnknown) return json({error:e.message,status:'uncertain'},409,request);
     return json({ error: "green-api send failed: " + e.message }, 502, request);
   }
 
@@ -13415,6 +13393,7 @@ export default {
   // Обрабатываем отложенные WA-сообщения которые пора слать.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(repairScheduledWaTimers(env).catch(e=>console.error('[wa-timer-repair]',e.message)));
+    ctx.waitUntil(pruneGreenSendGuard(env).catch(e=>console.error('[wa-send-guard]',e.name)));
     ctx.waitUntil(processClientGroupRefresh(env).catch(e=>console.error('[wa-group-discovery]',e.message)));
     ctx.waitUntil(processStageGroups(env).catch(e=>console.error('[wa-stage-groups]',e.message)));
     CURRENT_CTX = ctx; // для фоновой рассылки Web Push из produceDeedReminders

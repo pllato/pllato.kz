@@ -47,7 +47,9 @@ export function initOtp({contract,signApi,onDone}) {
     try {
       const data=await post('request',{});challenge=data.challengeId;retryAt=Date.now()+data.retryAfter*1000;
       $('#otp-entry').hidden=false;$('#otp-code').value='';$('#otp-code').focus();$('#btn-otp-send').textContent='Отправить повторно';
-      status.textContent='Код отправлен в WhatsApp на '+data.phone+'. Действует 10 минут.';
+      status.textContent=data.delivery==='uncertain'
+        ? 'WhatsApp пока не подтвердил отправку. Если код пришёл, введите его. Новый код можно запросить после окончания текущего.'
+        : 'Код передан в WhatsApp на '+data.phone+'. Действует 10 минут.';
     }catch(e){showError(e)}finally{lock(false)}
   };
   $('#btn-otp-verify').onclick=async()=>{
