@@ -10,6 +10,7 @@ import {waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
 import { normalPhone, findRecordingCall, recordingToken, lookupRecordingLinks } from './call-recordings.js';
+import {managerActivity} from './manager-activity.js';
 import {resolvePllatoDemoStages} from './demo-chart.js';
 import { isPrivateServiceMessage } from './wa-private-messages.js';
 import { GreenSendUnknown, pruneGreenSendGuard, sendGreenOnce } from './wa-green-send.js';
@@ -5707,7 +5708,7 @@ async function deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName
     : {chatId, message:text, ...quote};
   const {idMessage:waMessageId, duplicate} = await sendGreenOnce(env, channel, method, payload);
   const chatDocId = waChatDocId(channel.id_instance, chatId);
-  if (duplicate) return {idMessage:waMessageId,chatDocId};
+  if (duplicate) return {idMessage:waMessageId,chatDocId,duplicate:true};
   try {
     const nowMs = Date.now();
     const preview = (text || (mediaUrl ? `[file] ${fileName}` : '')).slice(0, 200);
@@ -5860,7 +5861,7 @@ async function handleWaSend(request, env) {
   }
 
   if(quote)await saveQuote(env.DB,waMessageDocId(channel.id_instance,result.idMessage),quote);
-  await auditLog(env, me, "wa_send", "wa_chat", result.chatDocId, { hasMedia: !!mediaUrl });
+  if (!result.duplicate) await auditLog(env, me, "wa_send", "wa_chat", result.chatDocId, { hasMedia: !!mediaUrl, messageId:result.idMessage });
   return json({ ok: true, idMessage: result.idMessage, chatId: result.chatDocId, status: "pending" }, 200, request);
 }
 
@@ -10499,6 +10500,17 @@ async function handlePublicPllatoKep(request, env, kind = 'kep') {
   }, 200, request);
 }
 
+async function handleManagerActivity(request, env) {
+  const auth = await requireAuth(request, env);
+  if (auth.error) return json({error:auth.error},auth.status,request);
+  const me = await resolveCanonicalUser(env,auth.claims);
+  const {searchParams} = new URL(request.url);
+  const period = ['day','week','month'].includes(searchParams.get('period')) ? searchParams.get('period') : 'week';
+  const points = Math.min(16,Math.max(4,Math.trunc(Number(searchParams.get('points')))||8));
+  const result = await managerActivity(env.DB,buildChartBuckets(period,points),me);
+  return result ? json(result,200,request) : json({error:'Нет доступа к активности менеджеров'},403,request);
+}
+
 // Имена и персональные ряды никогда не выдаются публичным маршрутом.
 async function handlePllatoKepManagers(request, env, kind = 'kep') {
   const auth = await requireAuth(request, env);
@@ -13292,6 +13304,9 @@ export default {
     }
     if (path === "/api/charts/pllato-demos-managers" && request.method === "GET") {
       return handlePllatoKepManagers(request, env, 'demos');
+    }
+    if (path === "/api/charts/pllato-manager-activity" && request.method === "GET") {
+      return handleManagerActivity(request, env);
     }
     if (path === "/api/charts/pllato-kep-managers" && request.method === "GET") {
       return handlePllatoKepManagers(request, env);
