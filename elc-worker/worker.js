@@ -6,7 +6,7 @@ import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
 import { handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
 export { HRWhatsApp } from './hr-whatsapp.js';
-import {waDeliveryStatus} from './wa-delivery-status.js';
+import {assertWaChannelReady,waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
 import { normalPhone, findRecordingCall, recordingToken, lookupRecordingLinks } from './call-recordings.js';
@@ -5672,6 +5672,7 @@ async function handleWaWebhook(request, env) {
 // Бросает Error при сбое Green-API, чтобы вызывающий мог пометить failed.
 // Возвращает { idMessage, chatDocId }.
 async function deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName, quotedMessageId }) {
+  await assertWaChannelReady(channel);
   const baseUrl = `${greenApiHost(channel.api_url)}/waInstance${channel.id_instance}`;
   const apiToken = channel.api_token_instance;
   text = (text || '').trim();
@@ -5830,6 +5831,7 @@ async function handleWaSend(request, env) {
   try {
     result = await deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName, quotedMessageId:quote?.id });
   } catch (e) {
+    if (e instanceof WaChannelUnavailable) return json({ error: e.message }, 503, request);
     return json({ error: "green-api send failed: " + e.message }, 502, request);
   }
 

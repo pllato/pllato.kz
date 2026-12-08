@@ -1,4 +1,23 @@
 import {greenApiHost} from './green-api-host.js';
+
+export class WaChannelUnavailable extends Error {}
+
+// Recheck a known outage so a just-reconnected account can send before the monitor catches up.
+export async function assertWaChannelReady(channel, fetcher=fetch) {
+  if(channel.conn_state!=='down')return;
+  const label=channel.display_name||'WhatsApp';
+  const base=`${greenApiHost(channel.api_url)}/waInstance${channel.id_instance}`;
+  let state;
+  try{
+    const response=await fetcher(`${base}/getStateInstance/${channel.api_token_instance}`,{signal:AbortSignal.timeout(5000)});
+    if(response.ok)state=(await response.json()).stateInstance;
+  }catch{}
+  if(state==='authorized')return;
+  if((state||channel.conn_raw)==='blocked')throw new WaChannelUnavailable(`Канал «${label}» заблокирован. Проверьте его в настройках WhatsApp.`);
+  if((state||channel.conn_raw)==='notAuthorized')throw new WaChannelUnavailable(`Канал «${label}» отключён. Подключите WhatsApp заново и повторите отправку.`);
+  throw new WaChannelUnavailable(`Канал «${label}» сейчас недоступен. Повторите отправку, когда подключение восстановится.`);
+}
+
 // A send API receipt confirms queue acceptance only, never delivery.
 export async function waDeliveryStatus(channel, chatId, messageId, fetcher=fetch) {
   const base=`${greenApiHost(channel.api_url)}/waInstance${channel.id_instance}`;
