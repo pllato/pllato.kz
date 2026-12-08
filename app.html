@@ -924,6 +924,13 @@ body {
 .fc-card-actions .fc-access:focus-visible { outline:2px solid var(--bronze-deep);outline-offset:2px; }
 .fc-manager-legend { display:flex;flex-wrap:wrap;align-items:center;align-content:start;gap:4px 12px;font-size:11px;line-height:18px;margin:2px 0 8px;max-height:40px;overflow:auto;scrollbar-width:thin; }
 .fc-manager-legend > span { display:inline-flex;align-items:center;gap:4px;white-space:nowrap; }
+.fc-kep-legend { display:grid;gap:5px;max-height:none;overflow:visible; }
+.fc-kep-legend .fc-kep-scales { display:flex;flex-wrap:wrap;gap:3px 10px; }
+.fc-kep-scales span { display:inline-flex;align-items:center;gap:4px;white-space:nowrap; }
+.fc-kep-scales i { width:14px;border-top:2px solid currentColor; }
+.fc-kep-scales small { color:var(--text-3);font-size:inherit; }
+.fc-kep-legend select { border:1px solid var(--line-2);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;padding:2px 5px;max-width:100%; }
+.fc-scale-metric + .fc-scale-metric { margin-top:10px; }
 @media(pointer:coarse){.fc-card-actions .fc-access{width:36px;height:36px;}}
 .fc-fullscreen { z-index:250; position:fixed; inset:0; width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; padding:clamp(12px,2vw,28px); border:0; box-sizing:border-box; background:var(--bg,var(--surface)); color:var(--text); }
 .fc-fullscreen .fc-week-tasks{max-height:40vh;display:flex;flex-direction:column;min-height:120px;overflow:auto;}
@@ -8905,8 +8912,8 @@ const FINANCE_CHART_META = {
   social: { title:'Количество исходящих постов', sub:'Instagram @pllato.kz · ежедневный учёт', color:'#16a34a' },
   inquiries: { title:'Количество новых обращений', sub:'Pllato Старт · стадия «Новая»', color:'#373d8d' },
   kep: { title:'Количество людей на КЭП', sub:'От «Создание Демо» до «Аванса» включительно', color:'#7c3aed' },
-  callsOut: { title:'Активность менеджеров: звонки', sub:'Количество исходящих звонков по IP-телефонии', color:'#0f766e', activity:true },
-  waOut: { title:'Активность менеджеров: WhatsApp', sub:'Количество исходящих сообщений, отправленных из CRM', color:'#15803d', activity:true },
+  callsOut: { title:'IP-звонки', color:'#0f766e', dash:'8 4' },
+  waOut: { title:'WhatsApp', color:'#1762a0', dash:'3 4' },
   demos: { title:'Количество проведённых Демо', sub:'По дате создания демо в App · одна карточка = одно демо. Ручные поправки учитываются отдельно', color:'#0891b2' },
   orders: { title:'Количество новых заказов', sub:'Сумма заказа + первый платёж', color:'#4f46e5' },
   cash: { title:'Количество денег в кассе', sub:'Все транзакции за период', color:'#16a34a' },
@@ -8977,6 +8984,9 @@ let LEAD_ANALYTICS_FILTER = { mode:'week', from:'', to:'' };
 let LEAD_ANALYTICS_FILTER_OWNER = '';
 const FINANCE_CHART_CACHE_VERSION = 6;
 const FINANCE_CHART_KINDS = ['social','inquiries','kep','callsOut','waOut','demos','orders','cash','releases'];
+const KEP_METRICS = ['kep','callsOut','waOut'];
+let KEP_CHART_DATA = {};
+let KEP_ACTIVITY_MANAGER = null;
 
 function financeChartCacheKey(){
   return `pllato_finance_charts_v${FINANCE_CHART_CACHE_VERSION}:${String(CURRENT?.email||'guest').toLowerCase()}:${FINANCE_CHART_PERIOD}`;
@@ -9183,9 +9193,8 @@ function cashChartValue(n){
 function financeValue(kind,n){
   return kind==='cash' ? cashChartValue(n)+' ₸' : String(Math.round(n||0));
 }
-function financeChartSvg(kind,series){
+function financeChartSvg(kind,series,activityLines=[]){
   const managers=kind==='kep'?[]:(MANAGER_CHARTS[kind]||[]);
-  const activity=FINANCE_CHART_META[kind].activity;
   const showTotal=CHART_EFFECTIVE_ACCESS[kind]?.total!==false;
   const count=series.length||1, vw=count*100, vh=650, top=66, bottom=32;
   const autoMax=Math.max(1,...series.map(x=>Number(x.value)||0),...managers.flatMap(m=>m.series.map(x=>Number(x.value)||0)));
@@ -9206,7 +9215,7 @@ function financeChartSvg(kind,series){
       const start=Number(p.start)||Number(series[i]?.start)||0;
       const end=Number(p.end)||Number(series[i]?.end)||0;
       const action=`openFinancePointDetails('${kind}',${start},${end},${Number(p.value)||0},${JSON.stringify(manager.email||'')})`;
-      const interaction=activity?'':`class="fc-point fc-manager-point" role="button" tabindex="0" aria-label="${mEsc(title)}. Показать состав" onclick="${mEsc(action)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${mEsc(action)}}"`;
+      const interaction=`class="fc-point fc-manager-point" role="button" tabindex="0" aria-label="${mEsc(title)}. Показать состав" onclick="${mEsc(action)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${mEsc(action)}}"`;
       if(Number(p.value)!==0){
         const occupied=labelRows[i]||(labelRows[i]=[]);
         let labelY=y(p.value)-14;
@@ -9217,7 +9226,7 @@ function financeChartSvg(kind,series){
         occupied.push(labelY);
         managerLabels.push(`<g ${interaction}><text class="fc-manager-value" x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="16" font-weight="500" fill-opacity=".7" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round"><title>${mEsc(title)}</title>${mEsc(financeValue(kind,p.value))}</text></g>`);
       }
-      return `<g ${interaction}><circle class="fc-hit" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="14"><title>${mEsc(title)}${activity?'':' · нажмите, чтобы увидеть состав'}</title></circle><circle class="fc-dot" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="3" opacity=".6" fill="${p.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2"><title>${mEsc(title)}</title></circle></g>`;
+      return `<g ${interaction}><circle class="fc-hit" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="14"><title>${mEsc(title)} · нажмите, чтобы увидеть состав</title></circle><circle class="fc-dot" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="3" opacity=".6" fill="${p.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2"><title>${mEsc(title)}</title></circle></g>`;
     }).join('');
   }).join('');
   const points=series.map((s,i)=>{
@@ -9229,9 +9238,9 @@ function financeChartSvg(kind,series){
     const commentMarker=comments.length
       ? `<circle class="fc-note-dot" cx="${x(i)+11}" cy="${Math.max(8,y(s.value)-10).toFixed(1)}" r="5"><title>${mEsc(comments.length===1?comments[0].text:`Комментариев: ${comments.length}`)}</title></circle>`
       : '';
-    const interaction=activity?'':`class="fc-point" role="button" tabindex="0" aria-label="${mEsc(title)}. Показать состав" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${action}}"`;
+    const interaction=`class="fc-point" role="button" tabindex="0" aria-label="${mEsc(title)}. Показать состав" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${action}}"`;
     return `<g ${interaction}>
-      <circle class="fc-hit" cx="${x(i)}" cy="${y(s.value).toFixed(1)}" r="19"><title>${mEsc(title)}${activity?'':' · нажмите, чтобы увидеть состав'}</title></circle>
+      <circle class="fc-hit" cx="${x(i)}" cy="${y(s.value).toFixed(1)}" r="19"><title>${mEsc(title)} · нажмите, чтобы увидеть состав</title></circle>
       <circle class="fc-dot" cx="${x(i)}" cy="${y(s.value).toFixed(1)}" r="4.5" fill="${s.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
       ${commentMarker}
       ${Number(s.value)!==0?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="20" font-weight="700">${mEsc(value)}</text>`:''}
@@ -9243,7 +9252,81 @@ function financeChartSvg(kind,series){
     <line x1="0" y1="${vh-bottom}" x2="${vw}" y2="${vh-bottom}" stroke="var(--line-2)" vector-effect="non-scaling-stroke"/>
     ${managerLines}
     <polyline style="display:${showTotal?'block':'none'}" points="${completed}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-    ${showTotal?points:''}${managerLabels.join('')}</svg>`;
+    ${showTotal?points:''}${managerLabels.join('')}
+    ${activityLines.map(line=>kepActivitySvgLine(line,x,top,vh-bottom,labelRows)).join('')}</svg>`;
+}
+function kepActivitySvgLine(line,x,top,bottom,labelRows){
+  const {title,color,dash}=FINANCE_CHART_META[line.kind];
+  const y=value=>bottom-(value/line.max)*(bottom-top);
+  let connected=false;
+  const path=line.points.map((point,i)=>{
+    if(!point || point.partial){connected=false;return '';}
+    const command=connected?'L':'M';
+    connected=true;
+    return `${command}${x(i)},${y(point.value).toFixed(1)}`;
+  }).join(' ');
+  const points=line.points.map((point,i)=>{
+    if(!point)return '';
+    const cy=y(point.value);
+    const occupied=labelRows[i];
+    let labelY=cy-14;
+    while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY-=24;
+    if(labelY<16){
+      labelY=cy+25;
+      while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY+=24;
+    }
+    if(point.value) occupied.push(labelY);
+    return `<g><title>${mEsc(title)} · ${mEsc(point.label)}: ${point.value}</title>
+      <circle cx="${x(i)}" cy="${cy.toFixed(1)}" r="4" fill="${point.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${point.value}</text>`:''}</g>`;
+  }).join('');
+  return `<g data-kep-line="${line.kind}"><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${points}</g>`;
+}
+function kepActivityModel(series){
+  const kinds=KEP_METRICS.slice(1);
+  const people=new Map(kinds.flatMap(kind=>(MANAGER_CHARTS[kind]||[]).map(person=>[person.email,person.name])));
+  const totals=kinds.some(kind=>CHART_EFFECTIVE_ACCESS[kind]?.total===true);
+  const options=new Map([...(totals?[['','Вся команда']]:[]),...people]);
+  const irina=[...people].find(([,name])=>/^(irina|ирина)(\s|$)/i.test(name))?.[0];
+  const selected=options.has(KEP_ACTIVITY_MANAGER)?KEP_ACTIVITY_MANAGER:(irina??options.keys().next().value);
+  const activityLines=kinds.flatMap(kind=>{
+    const source=selected
+      ? (MANAGER_CHARTS[kind]||[]).find(person=>person.email===selected)?.series
+      : CHART_EFFECTIVE_ACCESS[kind]?.total===true?KEP_CHART_DATA[kind]:null;
+    if(!source)return [];
+    const byStart=new Map(source.map(point=>[Number(point.start),point]));
+    const byLabel=new Map(source.map(point=>[point.label,point]));
+    const points=series.map(point=>point.start?byStart.get(Number(point.start)):byLabel.get(point.label));
+    const peak=Math.max(1,...points.map(point=>Number(point?.value)||0));
+    const guide=financeChartScale(kind)||peak;
+    return [{kind,points,guide,max:Math.max(guide,peak)}];
+  });
+  return {options,selected,activityLines};
+}
+function kepChartScales(series,activityLines){
+  const kepGuide=financeChartScale('kep')||Math.max(1,...series.map(point=>Number(point.value)||0));
+  const scales=[{kind:'kep',guide:kepGuide},...activityLines].map(({kind,guide})=>{
+    const {title,color}=FINANCE_CHART_META[kind];
+    const style=kind==='kep'?'solid':kind==='callsOut'?'dashed':'dotted';
+    return `<span><i aria-hidden="true" style="color:${color};border-top-style:${style}"></i>${kind==='kep'?'КЭП':title} <small>макс. ${financeValue(kind,guide)}</small></span>`;
+  }).join('');
+  return scales;
+}
+function kepChartLegend(series,{options,selected,activityLines}){
+  return `<div class="fc-kep-scales">${kepChartScales(series,activityLines)}</div>${options.size?`<label>Активность: <select aria-label="Менеджер для графика активности" onchange="selectKepActivityManager(this)">${[...options].map(([key,name])=>`<option value="${mEsc(key)}"${key===selected?' selected':''}>${mEsc(name)}</option>`).join('')}</select></label>`:''}`;
+}
+function selectKepActivityManager(select){
+  KEP_ACTIVITY_MANAGER=select.value;
+  const series=KEP_CHART_DATA.kep;
+  if(!Array.isArray(series))return;
+  const model=kepActivityModel(series);
+  document.querySelectorAll('[data-kep-chart]').forEach(chart=>{
+    chart.querySelector('.fc-kep-scales').innerHTML=kepChartScales(series,model.activityLines);
+    chart.querySelector('select').value=model.selected;
+    if(!series.every(point=>point.unavailable)){
+      chart.closest('.fc-card').querySelector('.fc-plot').innerHTML=financeChartSvg('kep',series,model.activityLines);
+    }
+  });
 }
 function financeChartShortcut(event){
   if(event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey)return;
@@ -9439,17 +9522,18 @@ function financeChartCard(kind,series){
   const periodMeta=financeChartPeriodMeta();
   const access=canSeeProjectMoney()?`<button class="fc-access" title="Настройки графика" aria-label="Настройки графика" onclick="${kind==='social'?'openSocialAccess()':`openFinanceAccess('${kind}')`}">Настройки</button>`:'';
   const unavailable=series.length>0 && series.every(point=>point?.unavailable);
+  const kepModel=kind==='kep'?kepActivityModel(series):null;
   const noted=series.flatMap(point=>financePointComments(kind,point.start).map(comment=>({...comment,label:point.label,end:point.end,value:point.value})));
   const notes=noted.length
     ? `<div class="fc-notes">${noted.slice(-3).reverse().map(comment=>`<button class="fc-note-chip" onclick="openFinancePointDetails('${kind}',${Number(comment.start)},${Number(comment.end)||0},${Number(comment.value)||0})" title="${mEsc(comment.text)}"><span class="d">● ${mEsc(comment.label)}</span><span class="t">${mEsc(comment.text)}</span></button>`).join('')}</div>`
     : '';
   return `<article class="fc-card">
     <div class="fc-card-head"><div><div class="fc-card-title">${meta.title}</div><div class="fc-card-sub">${meta.sub} · ${periodMeta.suffix}</div></div><div class="fc-card-actions">${chartFullscreenButton()}${access}</div></div>
-    ${financeManagerLegend(kind)}
-    <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series)}</div>
+    ${kepModel?`<div class="fc-manager-legend fc-kep-legend" data-kep-chart>${kepChartLegend(series,kepModel)}</div>`:financeManagerLegend(kind)}
+    <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series,kepModel?.activityLines)}</div>
     <div class="fc-labels">${series.map(s=>`<span>${mEsc(s.label)}</span>`).join('')}</div>
     ${notes}
-    ${meta.activity?'':kind==='social'?socialDailyBlock():financeWeekTaskBlock(kind,series)}
+    ${kind==='social'?socialDailyBlock():financeWeekTaskBlock(kind,series)}
   </article>`;
 }
 
@@ -10205,6 +10289,7 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
   }
   applyAppDemoChart(data);
   MANAGER_CHARTS=data.managerCharts||{};
+  KEP_CHART_DATA=data.charts;
   kinds=financeChartKinds(data);
   await loadGlobalSalesQuickLink();
   const hasFallback=(data.cachedKinds||[]).length>0 || (data.unavailableKinds||[]).length>0;
@@ -10218,7 +10303,7 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
   el.innerHTML='<div class="sales-quick-link" id="salesQuickLink"></div>'
     +status
     +financeChartsHeader()
-    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>kind!=='releases').map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
+    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
   const analyticsSlot=document.getElementById('leadAnalyticsSlot');
   if(analyticsSlot){
     analyticsSlot.innerHTML=kinds.includes('inquiries')&&kinds.includes('kep')?leadAnalyticsShell():'';
@@ -10794,9 +10879,8 @@ async function openFinancePointDetails(kind,start,end,chartValue,manager=null){
 }
 async function openFinanceAccess(kind){
   if(!canSeeProjectMoney() || !FINANCE_CHART_META[kind]) return;
-  const activity=FINANCE_CHART_META[kind].activity;
   let users=[];
-  try{ if(!activity)users=(await apiFetch('/users/list')).users||[]; }
+  try{ users=(await apiFetch('/users/list')).users||[]; }
   catch(e){ alert('Не удалось загрузить сотрудников: '+e.message); return; }
   document.getElementById('financeAccessOvl')?.remove();
   const selected=new Set(CHART_VISIBILITY[kind]||[]);
@@ -10804,23 +10888,21 @@ async function openFinanceAccess(kind){
   ovl.id='financeAccessOvl'; ovl.className='money-ovl show';
   ovl.addEventListener('click',e=>{if(e.target===ovl)ovl.remove();});
   const people=users.filter(u=>u.email && String(u.email).toLowerCase()!==String(CURRENT.email).toLowerCase());
-  const scales=normalizeFinanceChartScale({[kind]:CHART_SCALE[kind]})[kind];
-  const scaleHint=kind==='cash'?'например, 3000000':'например, 10';
+  const scaleKinds=kind==='kep'?KEP_METRICS:[kind];
+  const scales=scaleKinds.map(metric=>`<div class="fc-scale-metric"><strong>${mEsc(FINANCE_CHART_META[metric].title)}</strong><div class="fc-scale-grid">${Object.entries(FINANCE_CHART_PERIOD_META).map(([period,item])=>`<label><span>${mEsc(item.label)}</span><input data-scale-kind="${metric}" data-scale-period="${period}" type="number" min="0" step="1" value="${Number(CHART_SCALE[metric]?.[period])||''}"></label>`).join('')}</div></div>`).join('');
   ovl.innerHTML='<div class="money-modal"><div class="mm-h"><h3>Настройки: '+mEsc(FINANCE_CHART_META[kind].title)+'</h3><span class="mm-x" onclick="document.getElementById(\'financeAccessOvl\').remove()">✕</span></div>'
-    +'<div class="mm-b"><label>Максимум вертикальной шкалы</label><div class="fc-scale-grid">'
-    +Object.entries(FINANCE_CHART_PERIOD_META).map(([period,item])=>'<label><span>'+mEsc(item.label)+'</span><input data-scale-period="'+period+'" type="number" min="0" step="1" value="'+(Number(scales[period])||'')+'" placeholder="'+scaleHint+'"></label>').join('')
-    +'</div>'
+    +'<div class="mm-b"><p>Максимум вертикальной шкалы</p>'+scales
     +'<div style="font-size:10.5px;color:var(--text-3);margin-top:4px">Оставьте пустым — масштаб будет рассчитываться автоматически.</div>'
-    +(activity?'':'<div style="font-size:12px;margin-top:16px">Доступ к графикам и делам. Super Admin видит всё.'+(kind==='kep'?' Общая линия доступна всем.':kind==='demos'?' Общая линия и линии менеджеров доступны всем.':'')+'</div>'
+    +'<div style="font-size:12px;margin-top:16px">Доступ к графикам и делам. Super Admin видит всё.'+(kind==='kep'?' Общая линия КЭП доступна всем.':kind==='demos'?' Общая линия и линии менеджеров доступны всем.':'')+'</div>'
     +'<div class="fc-modal-list">'+people.map(u=>{
       const email=String(u.email).toLowerCase(), policy=CHART_ACCESS[kind]?.[email]||{total:selected.has(email),managers:selected.has(email)?'all':'none',tasks:selected.has(email)?'all':'own',taskManagers:[]};
       const options=(value,entries)=>entries.map(([key,label])=>`<option value="${key}"${value===key?' selected':''}>${label}</option>`).join('');
       return `<fieldset data-access-email="${mEsc(email)}" style="margin:12px 0;padding:12px;border:1px solid var(--line-2)"><legend>${mEsc(u.name||email)}</legend>
         <label><input type="checkbox" data-total ${policy.total||['kep','demos'].includes(kind)?'checked':''} ${['kep','demos'].includes(kind)?'disabled':''}> Общая линия</label>
-        <label style="display:block;margin:8px 0">Линии менеджеров <select data-managers ${['kep','demos'].includes(kind)?'disabled':''}>${options(['kep','demos'].includes(kind)?'all':policy.managers,['inquiries','kep'].includes(kind)?[['none','Не показывать']]:[['none','Не показывать'],['own','Своя'],['all','Все']])}</select></label>
+        ${kind==='kep'?'<input type="hidden" data-managers value="none">':`<label style="display:block;margin:8px 0">Линии менеджеров <select data-managers ${kind==='demos'?'disabled':''}>${options(kind==='demos'?'all':policy.managers,kind==='inquiries'?[['none','Не показывать']]:[['none','Не показывать'],['own','Своя'],['all','Все']])}</select></label>`}
         <label>Дела <select data-tasks>${options(policy.tasks,[['none','Не показывать'],['own','Свои'],['all','Всех'],['selected','Выбранных менеджеров']])}</select></label>
         <details style="margin-top:8px"><summary>Выбрать менеджеров для дел</summary>${users.filter(x=>x.email).map(x=>{const key=String(x.email).toLowerCase();return `<label style="display:block"><input data-task-manager type="checkbox" value="${mEsc(key)}"${(policy.taskManagers||[]).includes(key)?' checked':''}> ${mEsc(x.name||key)}</label>`;}).join('')}</details></fieldset>`;
-    }).join('')+'</div>')+'</div>'
+    }).join('')+'</div></div>'
     +'<div class="mm-f"><button onclick="document.getElementById(\'financeAccessOvl\').remove()">Отмена</button><button style="background:var(--navy);color:#fff" onclick="saveFinanceAccess(\''+kind+'\')">Сохранить</button></div></div>';
   document.body.appendChild(ovl);
 }
@@ -10829,19 +10911,23 @@ async function saveFinanceAccess(kind){
   if(!ovl) return;
   const policy={};
   ovl.querySelectorAll('[data-access-email]').forEach(row=>{policy[row.dataset.accessEmail]={total:row.querySelector('[data-total]').checked,managers:row.querySelector('[data-managers]').value,tasks:row.querySelector('[data-tasks]').value,taskManagers:[...row.querySelectorAll('[data-task-manager]:checked')].map(x=>x.value)};});
-  CHART_ACCESS={...CHART_ACCESS,[kind]:policy};
   const viewers=Object.keys(policy).filter(email=>policy[email].total||policy[email].managers!=='none');
-  CHART_VISIBILITY={...CHART_VISIBILITY,[kind]:viewers};
-  const scale={day:0,week:0,month:0};
+  const chartScale={};
   ovl.querySelectorAll('[data-scale-period]').forEach(input=>{
+    const scale=chartScale[input.dataset.scaleKind]??={};
     scale[input.dataset.scalePeriod]=Math.max(0,Math.round(Number(input.value)||0));
   });
-  CHART_SCALE=normalizeFinanceChartScale({...CHART_SCALE,[kind]:scale});
+  const button=ovl.querySelector('.mm-f button:last-child');
+  button.disabled=true;
   try{
-    await apiFetch('/project-finance/charts',{method:'PUT',body:{kind,chartAccess:CHART_ACCESS,chartVisibility:CHART_VISIBILITY,chartScale:CHART_SCALE}});
+    const saved=await apiFetch('/project-finance/charts',{method:'PUT',body:{kind,chartAccess:{[kind]:policy},chartVisibility:{[kind]:viewers},chartScale}});
+    CHART_ACCESS={...CHART_ACCESS,[kind]:policy};
+    CHART_VISIBILITY=saved.chartVisibility;
+    CHART_SCALE=normalizeFinanceChartScale(saved.chartScale);
     FINANCE_WEEK_TASKS_LOADED=false;
-    ovl.remove(); renderFinanceCharts();
-  }catch(e){ alert('Не удалось сохранить доступ: '+e.message); }
+    ovl.remove(); await renderFinanceCharts();
+  }catch(e){ alert('Не удалось сохранить настройки: '+e.message); }
+  finally{button.disabled=false;}
 }
 /* ===== Виджет «встречи сегодня» =====
    Источники те же, что в Календаре team.html, и собираются так же:

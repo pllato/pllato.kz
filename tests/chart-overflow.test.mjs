@@ -41,3 +41,25 @@ test('production activity uses the same overflow guide and zero line',()=>{
  const svg=c.svg([{key:'total',name:'Total',points:[{value:50},{value:200}]}],100);
  assert.match(svg,/y1="342" y2="342"/);assert.match(svg,/y="304"[^>]*>Максимум шкалы: 100/);assert.match(svg,/cy="480"/);assert.match(svg,/y1="618" y2="618"/);
 });
+test('combined KEP chart uses separate activity maxima and keeps the actual values',()=>{
+ const kep=[{start:1,end:2,label:'01.12',value:10},{start:2,end:3,label:'02.12',value:5,partial:true}];
+ const manager=(first,second)=>[{email:'irina@example.test',name:'Irina',series:kep.map((p,i)=>({...p,value:i?second:first}))}];
+ const c=vm.createContext({
+  KEP_METRICS:['kep','callsOut','waOut'],KEP_ACTIVITY_MANAGER:null,
+  MANAGER_CHARTS:{callsOut:manager(50,20),waOut:manager(5,2)},CHART_EFFECTIVE_ACCESS:{},
+  FINANCE_CHART_META:{kep:{title:'КЭП',color:'purple'},callsOut:{title:'IP-звонки',color:'teal',dash:'8 4'},waOut:{title:'WhatsApp',color:'blue',dash:'3 4'}},
+  financeChartScale:kind=>({kep:20,callsOut:100,waOut:20})[kind],
+  mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[],
+ });
+ for(const fn of ['financeChartSvg','kepActivitySvgLine','kepActivityModel','kepChartScales'])vm.runInContext(extract(app,fn),c);
+ const result=c.kepActivityModel(kep);
+ assert.equal(result.selected,'irina@example.test');
+ assert.equal(result.options.has(''),false);
+ const svg=c.financeChartSvg('kep',kep,result.activityLines);
+ assert.match(svg,/points="50,342\.0"/);
+ assert.match(svg,/data-kep-line="callsOut"><path d="M50,342\.0 "/);
+ assert.match(svg,/data-kep-line="waOut"><path d="M50,480\.0 "/);
+ assert.match(svg,/<title>IP-звонки · 01\.12: 50<\/title>/);
+ assert.match(svg,/<title>WhatsApp · 02\.12: 2<\/title>/);
+ assert.match(c.kepChartScales(kep,result.activityLines),/IP-звонки <small>макс\. 100<\/small>.*WhatsApp <small>макс\. 20<\/small>/);
+});

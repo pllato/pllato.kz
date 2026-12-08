@@ -3115,7 +3115,11 @@ async function handleProjectFinanceChartsPut(request, env, actor) {
   const kind = String(body.kind || "").trim();
   if (![...FINANCE_KINDS,"callsOut","waOut"].includes(kind)) throw new HttpError(400, "Неизвестный график");
   const nextVisibility = { ...current.chartVisibility, [kind]: body.chartVisibility?.[kind] ?? current.chartVisibility[kind] };
-  const nextScale = { ...current.chartScale, [kind]: body.chartScale?.[kind] ?? current.chartScale[kind] };
+  const scaleKinds = kind === "kep" ? ["kep", "callsOut", "waOut"] : [kind];
+  const nextScale = { ...current.chartScale };
+  for (const metric of scaleKinds) {
+    if (isObject(body.chartScale?.[metric])) nextScale[metric] = body.chartScale[metric];
+  }
   const normalized = normalizeProjectFinance({
     ...(stored || {}),
     chartAccess: { ...current.chartAccess, [kind]: body.chartAccess?.[kind] ?? current.chartAccess[kind] },
