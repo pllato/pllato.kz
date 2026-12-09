@@ -1,3 +1,5 @@
+import * as waScope from './wa-user-scope.js';
+import { PLLATO_TECH_INSTANCE } from './wa-channel-policy.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -7,7 +9,7 @@ import vm from 'node:vm';
 const worker=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
 let delivered;
 let deliveries = 0;
-const context=vm.createContext({
+const context=vm.createContext({ ...waScope, PLLATO_TECH_INSTANCE, isMetaTestChat:()=>false,
   requireAuthFlexible:async()=>({claims:{}}), resolveCanonicalUser:async()=>({}),
   getWaChannelByInstance:async(_,instance)=>({id:instance,id_instance:instance,active:1}),
   deliverWaMessage:async(_,args)=>{deliveries++;delivered=args;return{idMessage:'test-message',chatDocId:'wa:line-A:phone@c.us'};},
@@ -65,7 +67,7 @@ db.exec(`CREATE TABLE wa_channels(id_instance TEXT, active INTEGER, conn_state T
  ('wa:old:77011239999@c.us','old','77011239999@c.us','77011239999',0,999),
  ('wa:current:77011239999@c.us','current','77011239999@c.us','77011239999',0,1),
  ('wa:current:77775770557@c.us','current','77775770557@c.us','77775770557',0,1000);`);
-const listContext=vm.createContext({URL,
+const listContext=vm.createContext({URL,...waScope,PLLATO_TECH_INSTANCE,
  requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({role:'admin'}),
  ensureWaArchivedColumn:async()=>{},ensureWaAvatarColumn:async()=>{},
  normalizeWaPhone:phone=>String(phone||'').replace(/\D/g,''),
@@ -83,12 +85,15 @@ for (const file of ['../app/pllato-crm.html', '../team.html']) {
   const source=readFileSync(new URL(file,import.meta.url),'utf8');
   const helperStart=source.indexOf('function findWaRecipientChat(');
   const mountStart=source.indexOf('async function mountWhatsappPaneInDeal(');
-  const mountEnd=source.indexOf('  // Первый рендер',mountStart);
+  const teamPane=file.endsWith('team.html');
+  const mountEnd=source.indexOf(teamPane?'    if (usesPllatoGreen) states.push':'  // Первый рендер',mountStart);
   for (const includeRecipient of [true,false]) {
-    const pane={};
+    const pane={insertAdjacentHTML(){}};
     const body={};
     const recipient={id:'wa:current:77075263383@c.us',chatId:'77075263383@c.us',instanceId:'current'};
     const context=vm.createContext({
+      ASTANA:'astana',PLLATO_START_PIPELINE:'start',PLLATO_WA_LEGACY_INSTANCE:PLLATO_TECH_INSTANCE,
+      bindDealWaTools:()=>({}),clientCallListHtml:()=>'',getDealRecordId:()=>'',
       fbAuth:{currentUser:{getIdToken:async()=>'test-only'}},WORKER_BASE_URL:'https://test',
       fetch:async url=>{
         assert.equal(new URL(url).searchParams.get('phone'),'77075263383');
@@ -96,7 +101,7 @@ for (const file of ['../app/pllato-crm.html', '../team.html']) {
       }
     });
     vm.runInContext(source.slice(helperStart,source.indexOf('async function openWaChatModal(',helperStart)),context);
-    vm.runInContext(source.slice(mountStart,mountEnd)+'return pane._waState;\n}',context);
+    vm.runInContext(source.slice(mountStart,mountEnd)+(teamPane?'return states[0];\n}\n}':'return pane._waState;\n}'),context);
     const state=await context.mountWhatsappPaneInDeal({querySelector:id=>id==='#dc-wa-pane'?pane:id==='#dc-wa-body'?body:null},{bitrixId:null},null,'+77075263383','Бейбут');
     assert.equal(state.rawChatId,'77075263383@c.us',file);
     assert.equal(state.phone,'77075263383',file);

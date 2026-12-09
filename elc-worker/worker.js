@@ -15,6 +15,7 @@ import {resolvePllatoDemoStages} from './demo-chart.js';
 import { isPrivateServiceMessage } from './wa-private-messages.js';
 import { GreenSendUnknown, pruneGreenSendGuard, sendGreenOnce } from './wa-green-send.js';
 import { greenApiHost } from './green-api-host.js';
+import { pllatoOnlyWhatsApp, PLLATO_GREEN_CHANNEL, scopedGreenRecipient, waChatAllowed, waInstanceAllowed, waInstanceFilter } from './wa-user-scope.js';
 import { channelCreatesLeads, PLLATO_TECH_INSTANCE, waInboundCanCreateLead } from './wa-channel-policy.js';
 import { managerStageError, managerPatchError } from './manager-stage-gate.js';
 import { assignLeadManagers, handleLeadDistribution } from './lead-distribution.js';
@@ -2525,14 +2526,15 @@ async function handleContactCardByPhone(request, env) {
     }
     // WhatsApp — последние сообщения по телефону
     try {
+      const waScope = waInstanceFilter(auth, 'c.instance_id');
       const waRes = await env.DB.prepare(`
         SELECT m.direction, m.text, m.ts
         FROM wa_messages m
         JOIN wa_chats c ON c.id = m.chat_id
-        WHERE c.phone LIKE ? AND COALESCE(c.instance_id, '') NOT LIKE 'meta-test-%'
+        WHERE c.phone LIKE ? AND COALESCE(c.instance_id, '') NOT LIKE 'meta-test-%'${waScope.sql}
         ORDER BY m.ts DESC
         LIMIT 3
-      `).bind(`%${tail10}%`).all();
+      `).bind(`%${tail10}%`, ...waScope.params).all();
       for (const w of (waRes.results || [])) {
         const preview = String(w.text || "").slice(0, 60);
         activities.push({
@@ -4409,15 +4411,16 @@ async function handleDealTimeline(request, env, dealId) {
   `).bind(dealId).all();
 
   // 3. WA сообщения по сделке (последние 50)
+  const waScope = waInstanceFilter(auth, 'c.instance_id');
   const waRes = await env.DB.prepare(`
     SELECT m.id, m.chat_id, m.direction, m.text, m.media_kind, m.media_url, m.media_file_name,
            m.meta_ad_id, m.meta_ad_attribution, m.ts
     FROM wa_messages m
     JOIN wa_chats c ON c.id = m.chat_id
-    WHERE c.deal_id = ?
+    WHERE c.deal_id = ?${waScope.sql}
     ORDER BY m.ts DESC
     LIMIT 50
-  `).bind(dealId).all();
+  `).bind(dealId, ...waScope.params).all();
 
   // Объединяем в общий список с типом
   const events = [];
@@ -4523,14 +4526,15 @@ async function handleContactTimeline(request, env, contactId) {
     LIMIT 50
   `).bind(contactId).all();
 
+  const waScope = waInstanceFilter(auth, 'c.instance_id');
   const waRes = await env.DB.prepare(`
     SELECT m.id, m.chat_id, m.direction, m.text, m.media_kind, m.media_url, m.media_file_name, m.ts
     FROM wa_messages m
     JOIN wa_chats c ON c.id = m.chat_id
-    WHERE c.contact_id = ?
+    WHERE c.contact_id = ?${waScope.sql}
     ORDER BY m.ts DESC
     LIMIT 50
-  `).bind(contactId).all();
+  `).bind(contactId, ...waScope.params).all();
 
   const events = [];
   for (const r of (tlRes.results || [])) {
@@ -5744,7 +5748,7 @@ async function deliverWaMessage(env, { channel, chatId, text, mediaUrl, fileName
 }
 
 async function canEditWaChat(env,me,chat){
- if(me.role==='viewer')return false;
+ if(me.role==='viewer' || !waInstanceAllowed(me,chat.instance_id))return false;
  if(chat.deal_id)return canEditRecord(env,me,'deals',chat.deal_id);
  if(me.role==='admin')return true;
  if(!chat.contact_id)return false;
@@ -5781,7 +5785,10 @@ async function handleWaSend(request, env) {
 
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
+  body = scopedGreenRecipient(me, body);
+  if (!body) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if ([body.channelId, body.instanceId, body.chatId].some(isMetaTestChat)) {
+    if (pllatoOnlyWhatsApp(me)) return json({error:'Тестовый номер недоступен'},403,request);
     const guard = await requireAdmin(request, env);
     if (guard.error) return json({ error: guard.error }, guard.status, request);
     const expectedChat = `${META_TEST.recipient}@c.us`;
@@ -5845,6 +5852,7 @@ async function handleWaSend(request, env) {
   }
   if (!channel) return json({ error: "no active WhatsApp channel configured" }, 503, request);
 
+  if (!waInstanceAllowed(me, channel.id_instance)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (!channel.active) return json({ error: 'Выбранный канал WhatsApp отключён.' }, 503, request);
   if (instanceId && String(channel.id_instance) !== instanceId) return json({ error: 'Канал не совпадает с выбранным чатом.' }, 409, request);
 
@@ -5876,6 +5884,7 @@ async function handleWaDeliveryStatus(request, env) {
   await resolveCanonicalUser(env, auth.claims);
   const url=new URL(request.url), chatId=url.searchParams.get('chatId'), messageId=url.searchParams.get('messageId');
   if(!chatId || !messageId) return json({error:'chatId and messageId required'},400,request);
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (isMetaTestChat(chatId)) {
     const guard = await requireAdmin(request, env);
     if (guard.error) return json({error:guard.error},guard.status,request);
@@ -5901,10 +5910,11 @@ async function handleWaGroupSearch(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
   const q = String(new URL(request.url).searchParams.get('q') || '').trim().slice(0, 80);
+  const waScope = waInstanceFilter(auth, 'c.instance_id');
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.chat_id, c.instance_id, c.name, c.deal_id FROM wa_chats c JOIN wa_channels ch ON CAST(ch.id_instance AS TEXT) = CAST(c.instance_id AS TEXT) AND ch.active = 1
-     WHERE c.is_group = 1 AND c.chat_id LIKE '%@g.us' AND (? = '' OR c.name LIKE ?) ORDER BY c.last_message_at DESC LIMIT 30`
-  ).bind(q, '%' + q + '%').all();
+     WHERE c.is_group = 1 AND c.chat_id LIKE '%@g.us' AND (? = '' OR c.name LIKE ?) ${waScope.sql} ORDER BY c.last_message_at DESC LIMIT 30`
+  ).bind(q, '%' + q + '%', ...waScope.params).all();
   return json({ items: results || [] }, 200, request);
 }
 
@@ -5916,6 +5926,7 @@ async function handleWaLinkChatDeal(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const chatId = String(body.chatId || '').trim(), dealId = String(body.dealId || '').trim();
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   const chat = await env.DB.prepare("SELECT id, chat_id, deal_id FROM wa_chats WHERE id = ? AND is_group = 1 LIMIT 1").bind(chatId).first();
   if (!chat?.chat_id?.endsWith('@g.us')) return json({ error: 'Группа не найдена.' }, 404, request);
   for (const id of [dealId, chat.deal_id].filter(Boolean)) {
@@ -5943,6 +5954,7 @@ async function handleWaGroupAddAdmin(request, env) {
     if (instanceId && instanceId !== String(saved.instance_id)) return json({ error: 'Канал не совпадает с выбранной группой.' }, 409, request);
     chatId = saved.chat_id; instanceId = String(saved.instance_id || '');
   }
+  if (!waInstanceAllowed(me, instanceId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (!chatId.endsWith('@g.us')) return json({ error: 'Это не группа WhatsApp.' }, 400, request);
   const channel = instanceId ? await getWaChannelByInstance(env, instanceId) : null;
   if (!channel || !channel.active) return json({ error: 'Канал WhatsApp не найден или отключён.' }, 503, request);
@@ -6070,6 +6082,8 @@ async function handleWaScheduleCreate(request, env) {
   const scheduledAt = Number(body.scheduledAt);
   if (!text && !mediaUrl) return json({ error: 'Добавьте сообщение или файл.' }, 400, request);
   if (!Number.isSafeInteger(scheduledAt) || scheduledAt <= Date.now()) return json({ error: 'Выберите время в будущем.' }, 400, request);
+  body = scopedGreenRecipient(me, body);
+  if (!body) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   let recipient;
   try { recipient = await resolveScheduledWaRecipient(env, body); }
   catch (e) { return json({ error: e.message }, e.status || 503, request); }
@@ -6110,6 +6124,8 @@ async function handleWaScheduleList(request, env) {
   }
   const status = (url.searchParams.get("status") || "pending").trim();
 
+  if (!waInstanceAllowed(auth, instanceId || PLLATO_TECH_INSTANCE)) return json({error:"Доступ только к WhatsApp Pllato"},403,request);
+  if (pllatoOnlyWhatsApp(auth)) instanceId = PLLATO_TECH_INSTANCE;
   const where = [];
   const params = [];
   if (chatId) { where.push("chat_id = ?"); params.push(chatId); }
@@ -6141,8 +6157,8 @@ async function handleWaScheduleCancel(request, env, id) {
   if (auth.error) return json({ error: auth.error }, auth.status, request);
   const me = await resolveCanonicalUser(env, auth.claims);
 
-  const row = await env.DB.prepare("SELECT id, status FROM wa_scheduled_messages WHERE id = ?").bind(id).first();
-  if (!row) return json({ error: "not found" }, 404, request);
+  const row = await env.DB.prepare("SELECT id, status, channel_id FROM wa_scheduled_messages WHERE id = ?").bind(id).first();
+  if (!row || (pllatoOnlyWhatsApp(me) && row.channel_id !== PLLATO_GREEN_CHANNEL)) return json({ error: "not found" }, 404, request);
   if (row.status !== 'pending') return json({ error: "already " + row.status }, 409, request);
 
   const cancelled = await env.DB.prepare("UPDATE wa_scheduled_messages SET status = 'cancelled' WHERE id = ? AND status = 'pending'").bind(id).run();
@@ -6225,6 +6241,7 @@ async function handleWaChatAvatarUpload(request, env) {
   const url = new URL(request.url);
   const chatId = (url.searchParams.get("chatId") || "").trim();
   if (!chatId) return json({ error: "chatId required" }, 400, request);
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (isMetaTestChat(chatId)) {
     const guard = await requireAdmin(request, env);
     if (guard.error) return json({ error: guard.error }, guard.status, request);
@@ -6253,6 +6270,7 @@ async function handleWaArchiveChat(request, env) {
   try { body = await request.json(); } catch { return json({ error: "invalid json" }, 400, request); }
   const chatId = body.chatId;
   if (!chatId) return json({ error: "chatId required" }, 400, request);
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (isMetaTestChat(chatId)) {
     const guard = await requireAdmin(request, env);
     if (guard.error) return json({ error: guard.error }, guard.status, request);
@@ -6308,6 +6326,9 @@ async function handleWaListChats(request, env) {
   const archivedCond = `COALESCE(c.archived, 0) = ${wantArchived ? 1 : 0}`;
   if (me.role !== 'admin') whereSQL += (whereSQL ? ' AND ' : 'WHERE ') + "c.instance_id NOT LIKE 'meta-test-%'";
   let finalWhere = whereSQL ? `${whereSQL} AND ${archivedCond}` : `WHERE ${archivedCond}`;
+  const waScope = waInstanceFilter(me, 'c.instance_id');
+  finalWhere += waScope.sql;
+  params.push(...waScope.params);
   const recipientPhone = normalizeWaPhone(url.searchParams.get('phone'));
   if (recipientPhone) {
     finalWhere += ' AND c.chat_id = ?';
@@ -6328,7 +6349,7 @@ async function handleWaListChats(request, env) {
     lastMessageFrom: r.last_message_from, lastReadAt: r.last_read_at,
     unreadCount: r.unread_count || 0, archived: !!r.archived, avatar: r.avatar || null,
   }));
-  return json({ items, total: items.length, scope, archived: wantArchived }, 200, request);
+  return json({ items, total: items.length, scope, archived: wantArchived, allowedInstance: pllatoOnlyWhatsApp(me) ? PLLATO_TECH_INSTANCE : null }, 200, request);
 }
 
 // GET /api/wa/messages?chatId=X&limit=200&before=ts&since=ts
@@ -6341,6 +6362,7 @@ async function handleWaListMessages(request, env) {
   const url = new URL(request.url);
   const chatId = (url.searchParams.get("chatId") || "").trim();
   if (!chatId) return json({ error: "chatId required" }, 400, request);
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   await ensureWaSenderColumn(env);
   await ensureWaHistorySchema(env.DB);
   if (isMetaTestChat(chatId)) {
@@ -6393,6 +6415,7 @@ async function handleWaMarkRead(request, env) {
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const chatId = body.chatId;
   if (!chatId) return json({ error: "chatId required" }, 400, request);
+  if (!waChatAllowed(auth, chatId)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
   if (isMetaTestChat(chatId)) {
     const guard = await requireAdmin(request, env);
     if (guard.error) return json({ error: guard.error }, guard.status, request);
@@ -6424,6 +6447,7 @@ async function handleWaDealsActivity(request, env) {
   // он не использовал индексы и сканировал ВСЕ контакты на каждый опрос
   // канбана, что перегружало D1 ("D1 DB is overloaded"). Несколько сделок с
   // одним клиентом всё равно подсвечиваются: они ссылаются на один contact_id.
+  const waScope = waInstanceFilter(auth, 'w.instance_id');
   const sql = `
     SELECT d.id AS deal_id,
            MAX(w.last_message_at) AS last_message_at,
@@ -6432,12 +6456,12 @@ async function handleWaDealsActivity(request, env) {
            MAX(CASE WHEN w.last_message_from = 'them' THEN w.last_message_at ELSE 0 END) AS last_incoming_at
     FROM deals d
     INNER JOIN wa_chats w ON w.contact_id = d.contact_id AND w.contact_id IS NOT NULL
-    ${pipeline ? 'WHERE d.pipeline_id = ?' : ''}
+    WHERE 1=1 ${pipeline ? 'AND d.pipeline_id = ?' : ''}${waScope.sql}
     GROUP BY d.id
     HAVING unread_count > 0 OR last_message_at IS NOT NULL
   `;
   const params = pipeline ? [pipeline] : [];
-  const { results } = await env.DB.prepare(sql).bind(...params).all();
+  const { results } = await env.DB.prepare(sql).bind(...params, ...waScope.params).all();
 
   const items = results.map(r => ({
     dealId: r.deal_id,
@@ -6495,10 +6519,11 @@ async function handleWaMarkReadByDeal(request, env) {
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const dealId = body.dealId;
   if (!dealId) return json({ error: "dealId required" }, 400, request);
+  const waScope = waInstanceFilter(auth, 'instance_id');
   await env.DB.prepare(`
     UPDATE wa_chats SET unread_count = 0, last_read_at = ?, updated_at = datetime('now')
-    WHERE deal_id = ? AND COALESCE(instance_id, '') NOT LIKE 'meta-test-%'
-  `).bind(Date.now(), dealId).run();
+    WHERE deal_id = ? AND COALESCE(instance_id, '') NOT LIKE 'meta-test-%'${waScope.sql}
+  `).bind(Date.now(), dealId, ...waScope.params).run();
   return json({ ok: true }, 200, request);
 }
 
@@ -6510,7 +6535,9 @@ async function handleWaMarkAllRead(request, env) {
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   let body = {};
   try { body = await request.json(); } catch {}
-  const instanceId = body.instanceId ? String(body.instanceId) : null;
+  const auth = await requireAuthFlexible(request, env);
+  if (!waInstanceAllowed(auth, body.instanceId || PLLATO_TECH_INSTANCE)) return json({error:'Доступ только к WhatsApp Pllato'},403,request);
+  const instanceId = pllatoOnlyWhatsApp(auth) ? PLLATO_TECH_INSTANCE : (body.instanceId ? String(body.instanceId) : null);
   const now = Date.now();
   let res;
   if (instanceId) {
@@ -6532,7 +6559,8 @@ async function handleWaListChannels(request, env) {
   const { results } = await env.DB.prepare(
     "SELECT id, id_instance, api_url, display_name, active, default_pipeline_id, default_stage_id, responsible_uid, webhook_token, created_at FROM wa_channels ORDER BY created_at"
   ).all();
-  return json({ items: results }, 200, request);
+  const auth = await requireAuthFlexible(request, env);
+  return json({ items: results.filter(channel => waInstanceAllowed(auth, channel.id_instance)) }, 200, request);
 }
 
 // GET /api/wa/channels/public — нужен фронт-виджету (любому юзеру) чтобы
@@ -6567,7 +6595,7 @@ async function handleWaListChannelsPublic(request, env) {
     allowed = results.filter(r => !r.default_pipeline_id || whitelist.has(r.default_pipeline_id));
   }
 
-  const items = allowed.map(r => ({
+  const items = allowed.filter(channel => waInstanceAllowed(me, channel.id_instance)).map(r => ({
     id: r.id,
     idInstance: r.id_instance,
     createsLeads: Boolean(r.default_pipeline_id),
@@ -6992,9 +7020,9 @@ async function handleWaChannelsHealth(request, env) {
   let channels = [];
   try {
     const { results } = await env.DB.prepare(
-      "SELECT id, display_name, conn_state, conn_raw, conn_checked_at, conn_down_since FROM wa_channels WHERE active = 1"
+      "SELECT id_instance, id, display_name, conn_state, conn_raw, conn_checked_at, conn_down_since FROM wa_channels WHERE active = 1"
     ).all();
-    channels = (results || []).map(c => ({
+    channels = (results || []).filter(channel => waInstanceAllowed(auth, channel.id_instance)).map(c => ({
       id: c.id, name: c.display_name || c.id,
       state: c.conn_state || 'unknown', raw: c.conn_raw || null,
       down: c.conn_state === 'down', downSince: c.conn_down_since || null,
@@ -7395,6 +7423,7 @@ async function handleWaSyncGroups(request, env) {
     ).all();
     channels = results || [];
   }
+  channels = channels.filter(channel => waInstanceAllowed(me, channel.id_instance));
   if (!channels.length) return json({ error: "no active WhatsApp channel configured" }, 503, request);
 
   let created = 0, updated = 0, totalGroups = 0;
@@ -12563,6 +12592,13 @@ export default {
       if(token){
         let claims;
         try{claims=await requestClaims(request,token,env);}catch{return json({error:'invalid auth token'},401,request);}
+        if (pllatoOnlyWhatsApp(claims)) {
+          const channelAdmin = path.match(/^\/api\/wa\/channels\/(wa_[^/]+)/);
+          if ((channelAdmin && channelAdmin[1] !== PLLATO_GREEN_CHANNEL)
+            || path.startsWith('/api/wa/meta-test/')) {
+            return json({error:'Доступ только к WhatsApp Pllato'},403,request);
+          }
+        }
         let viewer;
         try{viewer=await restrictedViewer(env,claims.email);}catch{return json({error:'Не удалось проверить ограничения доступа'},503,request);}
         if(viewer){

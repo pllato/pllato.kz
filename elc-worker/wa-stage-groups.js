@@ -1,3 +1,4 @@
+import { pllatoOnlyWhatsApp, PLLATO_GREEN_CHANNEL, waInstanceAllowed } from './wa-user-scope.js';
 import { greenApiHost } from './green-api-host.js';
 import { requiredGroupAdmins, groupParticipantAllowed } from './wa-channel-policy.js';
 import {clientGroupSchema,clientGroupPhones,readClientGroups,requestClientGroupRefresh} from './wa-client-groups.js';
@@ -211,18 +212,19 @@ export async function handleStageGroups(request,env,deps){
     const phones=await clientGroupPhones(env,dealRecord.contact_id);
     const found=await readClientGroups(env,phones);
     await requestClientGroupRefresh(env,phones,url.searchParams.get('refreshGroups')==='1');
-    const group=await env.DB.prepare('SELECT name,group_id,invite_link,status FROM wa_deal_groups WHERE deal_id=?').bind(dealId).first();
+    const group=await env.DB.prepare('SELECT name,group_id,invite_link,status,channel_id FROM wa_deal_groups WHERE deal_id=?').bind(dealId).first();
     const {results:jobs}=await env.DB.prepare('SELECT event_id,status,error FROM wa_stage_group_jobs WHERE deal_id=? ORDER BY event_id DESC LIMIT 10').bind(dealId).all();
     const {results:people}=await env.DB.prepare('SELECT label,status,error FROM wa_group_people WHERE deal_id=?').bind(dealId).all();
-    const {results:chats}=await env.DB.prepare('SELECT id,chat_id,instance_id,name FROM wa_chats WHERE deal_id=? AND is_group=1 ORDER BY name').bind(dealId).all();
-    for(const chat of found.chats)if(!chats.some(c=>c.id===chat.id))chats.push(chat);
+    const {results:linkedChats}=await env.DB.prepare('SELECT id,chat_id,instance_id,name FROM wa_chats WHERE deal_id=? AND is_group=1 ORDER BY name').bind(dealId).all();
+    const chats=linkedChats.filter(chat=>waInstanceAllowed(me,chat.instance_id));
+    for(const chat of found.chats)if(waInstanceAllowed(me,chat.instance_id)&&!chats.some(c=>c.id===chat.id))chats.push(chat);
     const adminPolicy=await env.DB.prepare('SELECT status,error FROM wa_group_admin_policy WHERE deal_id=?').bind(dealId).first();
     const manual=await env.DB.prepare('SELECT status,error FROM wa_manual_group_jobs WHERE deal_id=?').bind(dealId).first();
     let options;
     if(url.searchParams.get('options')==='1'){
      const {results:users}=await env.DB.prepare('SELECT uid,name,last_name,phone FROM users WHERE active=1 ORDER BY name').all();
      const {results:channels}=await env.DB.prepare('SELECT id,display_name,id_instance FROM wa_channels WHERE active=1').all();
-     options={users,channels};
+     options={users,channels:channels.filter(channel=>waInstanceAllowed(me,channel.id_instance))};
     }
     const pipeline=await env.DB.prepare('SELECT id,name,stages FROM pipelines WHERE id=?').bind(dealRecord.pipeline_id||'').first();
     const {results:rules}=await env.DB.prepare('SELECT stage_id,employee_uids FROM wa_stage_group_rules WHERE pipeline_id=?').bind(dealRecord.pipeline_id||'').all();
@@ -236,10 +238,12 @@ export async function handleStageGroups(request,env,deps){
      stageRules.push({stage:stages[rule.stage_id]?.name||rule.stage_id,sort:stages[rule.stage_id]?.sort||0,employees});
     }
     stageRules.sort((a,b)=>a.sort-b.sort);
-    return json({adminPolicy,group,jobs:manual?[manual,...jobs]:jobs,people,chats,discovery:found.discovery,options,pipeline:pipeline?{id:pipeline.id,name:pipeline.name}:null,stageRules,admin:me.role==='admin'},200,request);
+    const groupVisible=!pllatoOnlyWhatsApp(me)||!group||group.channel_id===PLLATO_GREEN_CHANNEL;
+    return json({adminPolicy:groupVisible?adminPolicy:null,group:groupVisible?group:null,jobs:groupVisible?(manual?[manual,...jobs]:jobs):[],people:groupVisible?people:[],chats,discovery:found.discovery,options,pipeline:pipeline?{id:pipeline.id,name:pipeline.name}:null,stageRules,admin:me.role==='admin'},200,request);
    }
    if(request.method!=='POST')return json({error:'Method not allowed'},405,request);
    const body=await request.json(),group=await env.DB.prepare('SELECT * FROM wa_deal_groups WHERE deal_id=?').bind(dealId).first();
+   if(pllatoOnlyWhatsApp(me) && ((body.channel_id && body.channel_id!==PLLATO_GREEN_CHANNEL) || (group && group.channel_id!==PLLATO_GREEN_CHANNEL)))return json({error:'Доступ только к WhatsApp Pllato'},403,request);
    if(body.action==='create'){
     if(group)return json({error:'Группа уже создана или создаётся. Используйте существующую группу.'},409,request);
     if(!Array.isArray(body.employee_uids)||body.employee_uids.length>8)return json({error:'Выберите не больше 8 дополнительных сотрудников'},400,request);
@@ -266,7 +270,7 @@ export async function handleStageGroups(request,env,deps){
    await env.DB.prepare("UPDATE wa_group_admin_policy SET status='pending',error=NULL,checked_at=0 WHERE deal_id=? AND status='error'").bind(dealId).run();
    return json({ok:true},200,request);
   }
-  if(me.role!=='admin')return json({error:'Настройки доступны администратору'},403,request);
+  if(me.role!=='admin'||pllatoOnlyWhatsApp(me))return json({error:'Настройки доступны администратору'},403,request);
   const pipelineId=url.searchParams.get('pipeline');
   const pipeline=await env.DB.prepare('SELECT id,name,stages FROM pipelines WHERE id=?').bind(pipelineId||'').first();
   if(!pipeline)return json({error:'Воронка не найдена'},404,request);

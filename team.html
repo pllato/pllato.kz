@@ -8260,6 +8260,13 @@ async function refreshWaWidgetChats() {
     if (!r.ok) return;
     const data = await r.json();
     waWidget.chats = data.items || [];
+    if (data.allowedInstance && waWidget.view === 'chat' && waWidget.activeChatId
+      && !waWidget.activeChatId.startsWith('wa:' + data.allowedInstance + ':')
+      && !waWidget.activeChatId.startsWith('wa:virtual:')) {
+      waWidget.view = 'list';
+      waWidget.activeChatId = null;
+      waWidget.messages = [];
+    }
     recomputeWaWidgetUnread();
     // FIX: не перерисовываем когда юзер в активном чате (view='chat' или
     // 'team-chat') — это сбрасывает <textarea>, юзер теряет набранный текст.
@@ -22453,6 +22460,7 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
           style="width:100%;padding:7px 10px;border:1px solid var(--b1);border-radius:6px;background:var(--bg2);color:var(--t1);font-size:13px;outline:none">
       </div>
       ${window.currentUser?.role === 'admin' ? '<button type="button" class="btn btn-sm" data-meta-inbox style="margin:8px 12px">WhatsApp Pllato · 0317</button>' : ''}
+      <div data-wa-inbox-label hidden style="padding:0 12px 8px;color:var(--t3);font-size:12px">Чаты WhatsApp · Pllato Старт</div>
       <div id="wa-list-scroll" style="flex:1;overflow-y:auto;min-height:0">
         <div style="padding:14px;color:var(--t3);font-size:12px">⏳ Загрузка...</div>
       </div>`;
@@ -22473,6 +22481,14 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
+    const label = listEl.querySelector('[data-wa-inbox-label]');
+    if (label) label.hidden = !data.allowedInstance;
+    if (data.allowedInstance && chatsState.waSelectedChatId
+      && !chatsState.waSelectedChatId.startsWith('wa:' + data.allowedInstance + ':')) {
+      chatsState.waSelectedChatId = null;
+      const thread = document.getElementById('chat-thread');
+      if (thread) thread.innerHTML = '<div style="margin:auto;color:var(--t3)">Выберите чат Pllato слева</div>';
+    }
     chatsState.waChats = (data.items || []).slice()
       .sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
     renderWaChatsList();
