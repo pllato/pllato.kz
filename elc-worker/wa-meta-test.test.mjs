@@ -18,7 +18,7 @@ test('shared chat mutations reject non-admin Meta access before storage', async(
   const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
   for(const name of ['handleWaChatAvatarUpload','handleWaArchiveChat','handleWaMarkRead']){
     const start=source.indexOf('async function '+name+'('),end=source.indexOf('\n}',start)+2;
-    const fn=Function('requireAuthFlexible','requireAdmin','json','isMetaTestChat',source.slice(start,end)+';return '+name)(async()=>({claims:{}}),async()=>({error:'forbidden',status:403}),deps.json,v=>String(v).includes(META_TEST.instance));
+    const fn=Function('requireAuthFlexible','requireAdmin','json','isMetaTestChat','waChatAllowed',source.slice(start,end)+';return '+name)(async()=>({claims:{}}),async()=>({error:'forbidden',status:403}),deps.json,v=>String(v).includes(META_TEST.instance),()=>true);
     const chatId=`wa:${META_TEST.instance}:${META_TEST.recipient}@c.us`;
     const r=await fn(new Request('https://x/api?chatId='+encodeURIComponent(chatId),{method:'POST',body:JSON.stringify({chatId})}),{FILES:{}});
     assert.equal(r.status,403,name);
