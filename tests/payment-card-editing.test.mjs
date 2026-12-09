@@ -13,3 +13,37 @@ const a=app.indexOf('function ensurePaymentPlan('),b=app.indexOf('function payme
 Object.assign(context,{MONEY:again.money,PAYMENT_PLAN_STAGES:[{id:'second',label:'Второй платёж',percent:45,weeks:2},{id:'final',label:'Финальный платёж',percent:45,weeks:6}],PRESET_PAYMENT_PLANS:{},firstProjectPaymentAt:()=>1791882000000,mDeal:()=>1000,projectIsAutoComplete:()=>false});
 vm.runInContext(app.slice(a,b),context);context.ensurePaymentPlan('demo');assert.equal(context.MONEY.demo.paymentPlan[0].label,'После согласования');assert.equal(context.MONEY.demo.paymentPlan[0].dueAt,1792486800000);
 console.log('Payment title, received label/amount/date and auto stage name survive server normalization and reopening.');
+
+const weekEnd=Date.parse('2026-12-10T14:00:00+05:00');
+const payment=sum=>({sum});
+const customers={
+  'Аванс':{deal:100,pays:[payment(10)]},
+  'Ядро':{deal:100,pays:[payment(10),payment(45)],paymentPlan:[{id:'final',dueAt:weekEnd+1}]},
+  'К выпуску':{deal:100,pays:[payment(10),payment(45)],paymentPlan:[{id:'final',dueAt:weekEnd-1}]},
+  'Выпуск вручную':{deal:100,pays:[payment(10),payment(45)]},
+  'Оплачен':{deal:100,pays:[payment(10),payment(90)]},
+  'Завершён вручную':{deal:100,pays:[payment(10)],completedAt:1},
+  'Без оплаты':{deal:100,pays:[payment(0)]},
+  'Нет доступа':{deal:100,pays:[payment(10)]},
+};
+const releaseContext=vm.createContext({
+  MONEY:customers,MONEY_LOADED:true,canSeeProjectMoney:()=>true,
+  FINANCE_WEEK_TASKS:[{kind:'releases',sourceProjectId:'Выпуск вручную',start:weekEnd-86400000}],
+  document:{querySelectorAll:()=>Object.keys(customers).map(appId=>({dataset:{appId}}))},
+  cardAllowed:card=>card.dataset.appId!=='Нет доступа',projName:id=>id,
+  financeWeekBoundsAt:()=>({end:weekEnd}),financeWeekShortDate:()=>'09.12',
+});
+for(const name of ['mEsc','mDeal','mRecv','projectIsAutoComplete','projectIsComplete','paymentPlanProjectToken','planIsCustom','receivedProjectPayments','releaseClientsMarkup']){
+  const start=app.indexOf('function '+name+'(');
+  assert.ok(start>=0,name);
+  vm.runInContext(app.slice(start,app.indexOf('\nfunction ',start+1)),releaseContext);
+}
+const board=releaseContext.releaseClientsMarkup();
+const lanes=board.split('<section class="release-client-lane">').slice(1);
+assert.equal(lanes.length,3);
+assert.match(lanes[0],/Старты.*Аванс/);
+assert.match(lanes[1],/Вторые оплаты.*Ядро/);
+assert.match(lanes[2],/На завершении.*Выпуск вручную.*К выпуску/);
+assert.doesNotMatch(board,/Оплачен|Завершён вручную|Без оплаты|Нет доступа/);
+customers['Аванс'].pays.push(payment(45));
+assert.match(releaseContext.releaseClientsMarkup().split('<section class="release-client-lane">')[2],/Вторые оплаты.*Аванс/);

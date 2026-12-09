@@ -906,7 +906,28 @@ body {
 .sales-quick-link button, .sales-quick-link .sql-open { border:1px solid var(--line-2); background:transparent; color:var(--text-2); border-radius:8px; padding:6px 9px; font:700 11px/1.2 inherit; cursor:pointer; white-space:nowrap; text-decoration:none; }
 .sales-quick-link button:hover, .sales-quick-link .sql-open:hover { border-color:var(--bronze-deep); color:var(--bronze-deep); text-decoration:none; }
 .finance-charts.folded { margin-bottom: 18px; }
-.finance-charts.folded .fc-grid, .finance-charts.folded > .fc-empty, .finance-charts.folded > .fc-status { display: none; }
+.finance-charts.folded .fc-grid, .finance-charts.folded > .fc-releases, .finance-charts.folded > .fc-empty, .finance-charts.folded > .fc-status { display: none; }
+.fc-card.fc-releases { height:auto; margin-top:14px; display:grid; grid-template-columns:minmax(240px,1fr) minmax(0,2.5fr); column-gap:22px; align-items:start; }
+.fc-releases > :is(.fc-card-head,.fc-week-tasks) { grid-column:1 / -1; }
+.fc-releases > :is(.fc-manager-legend,.fc-plot,.fc-labels,.fc-notes) { grid-column:1; }
+.fc-releases > .fc-plot { height:auto; aspect-ratio:16 / 13; }
+.fc-releases > .fc-plot svg { position:absolute; inset:0; }
+.release-clients { grid-column:2; grid-row:2 / span 4; min-width:0; padding:10px 0 0; }
+.release-clients h3 { margin:0 0 10px; font-size:14px; }
+.release-client-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start; }
+.release-client-lane { min-width:0; padding:10px; border:1px solid var(--line-2); border-radius:10px; background:var(--bg); }
+.release-client-lane h4 { display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin:0; color:var(--text); font-size:12px; }
+.release-client-lane h4 span { color:var(--text-2); font-variant-numeric:tabular-nums; }
+.release-client-lane ul { display:grid; gap:6px; list-style:none; padding:0; margin:8px 0 0; }
+.release-client-lane button { width:100%; min-height:36px; padding:7px 8px; text-align:left; overflow-wrap:anywhere; border:1px solid var(--line-2); border-radius:7px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; font-weight:600; line-height:1.35; cursor:pointer; }
+.release-client-lane button:hover,.release-client-lane button:focus-visible { border-color:var(--bronze); color:var(--bronze-deep); }
+.release-client-lane small,.release-clients p { color:var(--text-2); font-size:11px; }
+.release-client-lane small { display:block; margin-top:3px; }
+@media(max-width:1000px) {
+  .fc-card.fc-releases { display:block; }
+  .fc-releases > :is(.fc-plot,.fc-labels) { width:min(100%,440px); }
+}
+@media(max-width:580px) { .release-client-columns { grid-template-columns:1fr; } }
 .lead-analytics-slot { margin:28px 0 8px; }
 .lead-analytics-slot:empty { display:none; }
 .lead-analytics-slot.finance-folded { display:none; }
@@ -8559,8 +8580,11 @@ function renderMoneyStrip(id){
     + '<div class="ms-row"><span class="ms-l">💰 '+shortT(gotK)+' / '+shortT(dealK)+' ₸'+(usd?' <span class="ms-cur">$</span>':'')+'</span>'
     + (debtK ? '<span class="ms-d">−'+shortT(debtK)+'</span>' : '<span class="ms-ok">оплачено ✓</span>') + '</div>';
 }
+function receivedProjectPayments(id){
+  return (MONEY[id]?.pays||[]).filter(pay=>Number.isFinite(Number(pay?.sum)) && Number(pay.sum)>0).length;
+}
 function renderProjectPaymentStage(card,id){
-  const received=(MONEY[id]?.pays||[]).filter(pay=>Number.isFinite(Number(pay?.sum)) && Number(pay.sum)>0).length;
+  const received=receivedProjectPayments(id);
   let badge=card.querySelector('.project-payment-stage');
   if(!received){
     badge?.remove();
@@ -8592,6 +8616,7 @@ function toggleProjectComplete(id){
   MONEY[id]=MONEY[id]||{deal:0,pays:[],cur:'KZT'};
   MONEY[id].completedAt=Number(MONEY[id].completedAt)>0?0:Date.now();
   renderProjectComplete(id);
+  refreshReleaseClients();
   saveMoney();
   schedulePaymentPlanTaskSync(id);
   renderFinanceCharts();
@@ -8613,6 +8638,7 @@ function allPaysSorted(){
 }
 function renderMoneySummary(){
   if (!canSeeProjectMoney()) return;
+  refreshReleaseClients();
   const el = document.getElementById('moneySum'); if (!el) return;
   const moneyVisible=financeChartsAreOpen();
   el.classList.toggle('finance-folded',!moneyVisible);
@@ -9392,7 +9418,8 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
   dialog.className='fc-fullscreen';
   dialog.setAttribute('aria-label',source.querySelector('.fc-card-title')?.textContent||'График');
   const card=source.cloneNode(true);
-  card.querySelectorAll('.fc-card-actions,.fc-notes').forEach(node=>node.remove());
+  card.classList.remove('fc-releases');
+  card.querySelectorAll('.fc-card-actions,.fc-notes,.release-clients').forEach(node=>node.remove());
   const close=document.createElement('button');
   close.type='button';close.className='fc-access fc-close';close.textContent='Свернуть ✕';
   close.setAttribute('aria-label','Закрыть полноэкранный график');
@@ -9490,9 +9517,9 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
     mobileNav.addEventListener('click',updateMini);updateMini();
     card.append(mini,mobileNav,workspace);
   }
-  const grid=source.closest('.fc-grid');
-  const containerId=source.closest('.finance-charts')?.id;
-  const siblings=[...(grid?.querySelectorAll(':scope > .fc-card')||[])];
+  const panel=source.closest('.finance-charts');
+  const chartSelector=':scope > .fc-grid > .fc-card, :scope > .fc-releases';
+  const siblings=[...(panel?.querySelectorAll(chartSelector)||[])];
   const index=siblings.indexOf(source);
   if(siblings.length>1){
     const navigation=document.createElement('nav');
@@ -9504,8 +9531,8 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
       option.selected=i===index;picker.appendChild(option);
     });
     const switchTo=i=>{
-      const liveGrid=containerId?document.getElementById(containerId)?.querySelector('.fc-grid'):grid;
-      const target=liveGrid?.querySelectorAll(':scope > .fc-card')[i];
+      const livePanel=panel?.id?document.getElementById(panel.id):panel;
+      const target=livePanel?.querySelectorAll(chartSelector)[i];
       const trigger=target?.querySelector('.fc-card-actions button');
       if(!trigger)return;
       const view=card.querySelector('.fc-fullscreen-workspace')?.dataset.mobileView||'current';
@@ -9560,7 +9587,7 @@ function namespaceFullscreenTaskIds(root){
 function chartFullscreenButton(){
   return '<button type="button" class="fc-access fc-expand" aria-label="Развернуть график на весь экран" onclick="openChartFullscreen(this)" title="Развернуть график на весь экран">⛶ На весь экран</button>';
 }
-function financeChartCard(kind,series){
+function financeChartCard(kind,series,{releaseClients=false}={}){
   const meta=FINANCE_CHART_META[kind];
   const periodMeta=financeChartPeriodMeta();
   const access=canSeeProjectMoney()?`<button class="fc-access" title="Настройки графика" aria-label="Настройки графика" onclick="${kind==='social'?'openSocialAccess()':`openFinanceAccess('${kind}')`}">Настройки</button>`:'';
@@ -9570,12 +9597,13 @@ function financeChartCard(kind,series){
   const notes=noted.length
     ? `<div class="fc-notes">${noted.slice(-3).reverse().map(comment=>`<button class="fc-note-chip" onclick="openFinancePointDetails('${kind}',${Number(comment.start)},${Number(comment.end)||0},${Number(comment.value)||0})" title="${mEsc(comment.text)}"><span class="d">● ${mEsc(comment.label)}</span><span class="t">${mEsc(comment.text)}</span></button>`).join('')}</div>`
     : '';
-  return `<article class="fc-card">
+  return `<article class="fc-card${releaseClients?' fc-releases':''}">
     <div class="fc-card-head"><div><div class="fc-card-title">${meta.title}</div><div class="fc-card-sub">${meta.sub} · ${periodMeta.suffix}</div></div><div class="fc-card-actions">${chartFullscreenButton()}${access}</div></div>
     ${kepModel?`<div class="fc-manager-legend fc-kep-legend" data-kep-chart>${kepChartLegend(series,kepModel)}</div>`:financeManagerLegend(kind)}
     <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series,kepModel?.activityLines)}</div>
     <div class="fc-labels">${series.map(s=>`<span>${mEsc(s.label)}</span>`).join('')}</div>
     ${notes}
+    ${releaseClients?`<section class="release-clients" aria-label="Текущие клиенты">${releaseClientsMarkup()}</section>`:''}
     ${kind==='social'?socialDailyBlock():financeWeekTaskBlock(kind,series)}
   </article>`;
 }
@@ -9591,6 +9619,50 @@ function financeCurrentWeekPoint(series){
     || (Array.isArray(series)?series:[]).find(point=>Number(point.start)<=now && Number(point.end)>now)
     || {};
   return {...source,start,end,label:source.label||financeWeekShortDate(end)};
+}
+function releaseClientsMarkup(){
+  if(!canSeeProjectMoney()) return '';
+  const heading='<h3>Текущие клиенты</h3>';
+  if(!MONEY_LOADED) return heading+'<p>Загружаю оплаты проектов…</p>';
+  const weekEnd=financeWeekBoundsAt(Date.now()).end;
+  const columns=[
+    {title:'Старты',rows:[]},
+    {title:'Вторые оплаты',rows:[]},
+    {title:'На завершении',rows:[]}
+  ];
+  const currentReleases=new Map();
+  for(const task of FINANCE_WEEK_TASKS){
+    if(task.kind!=='releases'||task.deleted||task.done||task.movedToStart||!task.sourceProjectId) continue;
+    const due=Number(task.dueAt)||Number(task.start);
+    if(due>0 && due<weekEnd && due<(currentReleases.get(task.sourceProjectId)||Infinity)){
+      currentReleases.set(task.sourceProjectId,due);
+    }
+  }
+  for(const card of document.querySelectorAll('#ws-pllato .tool-card[data-app-id][data-group="Работа с клиентами"]')){
+    const id=card.dataset.appId;
+    if(!cardAllowed(card)||projectIsComplete(id)) continue;
+    const received=receivedProjectPayments(id);
+    if(!received) continue;
+    const plan=MONEY[id]?.paymentPlan||[];
+    const custom=planIsCustom(id);
+    const final=plan.find(stage=>custom?stage.final:stage.id==='final');
+    const plannedAt=Number(final?.dueAt)||0;
+    const dueAt=currentReleases.get(id)||(plannedAt>0&&plannedAt<weekEnd?plannedAt:0);
+    const column=received===1?0:dueAt?2:1;
+    columns[column].rows.push({id,name:projName(id),dueAt:column===2?dueAt:0});
+  }
+  const lanes=columns.map(({title,rows})=>{
+    rows.sort((a,b)=>a.dueAt-b.dueAt||a.name.localeCompare(b.name,'ru'));
+    const items=rows.map(({id,name,dueAt})=>`<li><button type="button" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')">${mEsc(name)}${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
+    return `<section class="release-client-lane"><h4>${title} <span>${rows.length}</span></h4>${items?`<ul>${items}</ul>`:'<p>Нет клиентов</p>'}</section>`;
+  });
+  return `${heading}<div class="release-client-columns">${lanes.join('')}</div>`;
+}
+function refreshReleaseClients(){
+  const board=document.querySelector('#financeCharts .release-clients');
+  if(!board) return;
+  const html=releaseClientsMarkup();
+  if(board.innerHTML!==html) board.innerHTML=html;
 }
 function financeWeekShortDate(timestamp){
   const date=new Date(Number(timestamp)+5*60*60*1000);
@@ -9791,6 +9863,7 @@ function financeWeekTaskBlockForPoint(kind,point,weekView=''){
   return `<section class="fc-week-tasks" id="financeWeekTasks-${kind}${next?'-next':''}" data-week-view="${weekView}" data-task-kind="${kind}" data-start="${Number(point.start)}" data-end="${Number(point.end)}"><div class="fc-week-tasks-head"><strong>${next?'Следующая неделя':weekView==='current'?'Текущая неделя':'Дела недели'}${overdue.length?` · ${overdue.length} с прошлых недель`:''}</strong><span class="period">${mEsc(financeWeekTaskPeriod(point))}</span>${plan}<button type="button" class="fc-task-chronology" aria-pressed="${chronological}" title="${chronological?'По дате и времени, без срока — в конце. Нажмите для ручного порядка':'Ручной порядок. Нажмите, чтобы отсортировать по дате и времени'}" onclick="toggleTaskChronology('${kind}')">${chronological?'По дате ✓':'По дате'}</button>${history}${add}</div><div class="fc-week-tasks-list">${rows}</div>${kind==='demos'&&!next?'<div data-transcript-tasks></div>':''}${next?'':financeWeekTaskHistoryBlock(kind,point)}</section>`;
 }
 function refreshFinanceWeekTaskBlock(kind){
+  if(kind==='releases') refreshReleaseClients();
   transcriptDemoController?.render?.();
   document.querySelectorAll('.fc-week-tasks[data-task-kind]').forEach(current=>{
     if(current.dataset.taskKind!==kind)return;
@@ -10343,10 +10416,12 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
       +'</span><button type="button" onclick="renderFinanceCharts()">Обновить</button></div>'
     : '';
   const position=captureFinanceChartPosition(el);
+  const releaseClients=kinds.includes('releases')&&canSeeProjectMoney();
   el.innerHTML='<div class="sales-quick-link" id="salesQuickLink"></div>'
     +status
     +financeChartsHeader()
-    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
+    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')&&!releaseClients?financeChartCard('releases',data.charts.releases):'')+'</div>'
+    +(releaseClients?financeChartCard('releases',data.charts.releases,{releaseClients}):'');
   const analyticsSlot=document.getElementById('leadAnalyticsSlot');
   if(analyticsSlot){
     analyticsSlot.innerHTML=kinds.includes('inquiries')&&kinds.includes('kep')?leadAnalyticsShell():'';
