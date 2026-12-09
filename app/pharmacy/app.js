@@ -1214,9 +1214,15 @@ let __ibKind='';   // '' | 'direct' | 'comment' — фильтр Instagram: за
 let __ibUnreadOnly=false;   // «Только непрочитанные» — фильтр на сервере (unread=1)
 const ibFilterQs=()=>(__ibQuery?('&q='+encodeURIComponent(__ibQuery)):'')+(__ibKind?('&kind='+__ibKind):'')+(__ibUnreadOnly?'&unread=1':'');
 const IB_PAGE=60; // диалогов на страницу (пагинация «Показать ещё»)
+// Непрочитанные — итоги с сервера по всем диалогам, без учёта страницы и фильтров. Раньше суммировали
+// загруженную страницу (60 диалогов), и цифры «прыгали» при включении «Только непрочитанные».
+let __ibUnreadBy=null, __ibUnreadTotal=null;
+function ibCounts(d){ if(d&&d.unread_by_channel){ __ibUnreadBy=d.unread_by_channel; __ibUnreadTotal=d.unread_total||0; } }
+function ibUnreadTotal(){ return __ibUnreadTotal!=null?__ibUnreadTotal:__ibThreads.reduce((a,t)=>a+(t.unread||0),0); }
+function ibChUnread(id){ return __ibUnreadBy?(__ibUnreadBy[id||'']||0):__ibThreads.filter(t=>t.channel_id===id).reduce((a,t)=>a+(t.unread||0),0); }
 function ibThreadsUrl(off){ return '/api/inbox/threads?limit='+IB_PAGE+'&offset='+(off||0)+ibFilterQs(); }
-async function ibLoadMore(btn){ if(__ibLoadingMore)return; __ibLoadingMore=true; if(btn){btn.disabled=true;btn.textContent='Загрузка…';} const r=await api(ibThreadsUrl(__ibThreads.length)); __ibLoadingMore=false; if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ const have=new Set(__ibThreads.map(x=>x.id)); __ibThreads=__ibThreads.concat(r.data.items.filter(x=>!have.has(x.id))); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; ibRenderRows(); } else if(btn){ btn.disabled=false; btn.textContent='Показать ещё'; } }
-async function ibSearchApply(q){ __ibQuery=(q||'').trim(); const r=await api(ibThreadsUrl(0)); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items)))return; __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; window.__inboxUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0); renderNav(); ibRenderRows(); }
+async function ibLoadMore(btn){ if(__ibLoadingMore)return; __ibLoadingMore=true; if(btn){btn.disabled=true;btn.textContent='Загрузка…';} const r=await api(ibThreadsUrl(__ibThreads.length)); __ibLoadingMore=false; if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ const have=new Set(__ibThreads.map(x=>x.id)); __ibThreads=__ibThreads.concat(r.data.items.filter(x=>!have.has(x.id))); ibCounts(r.data); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; ibRenderRows(); } else if(btn){ btn.disabled=false; btn.textContent='Показать ещё'; } }
+async function ibSearchApply(q){ __ibQuery=(q||'').trim(); const r=await api(ibThreadsUrl(0)); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items)))return; __ibThreads=r.data.items; ibCounts(r.data); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; window.__inboxUnread=ibUnreadTotal(); renderNav(); ibRenderRows(); }
 // --- Живое обновление чата без мигания и без сброса ввода ---
 // Дорисовываем ТОЛЬКО новые сообщения и обновляем изменённые (реакции/правки/удаления) точечно,
 // не перерисовывая весь чат и не трогая поле ввода. Работает даже пока пользователь печатает.
@@ -1290,13 +1296,13 @@ async function liveInbox(c){
     await new Promise(res=>setTimeout(res,1500));
     r=await api(ibThreadsUrl(0));
   }
-  __ibThreads=(r&&r.ok&&r.data&&Array.isArray(r.data.items))?r.data.items:[];
+  __ibThreads=(r&&r.ok&&r.data&&Array.isArray(r.data.items))?r.data.items:[]; if(r&&r.ok) ibCounts(r.data);
   __ibTotal=(r&&r.ok&&r.data&&r.data.total)||__ibThreads.length;
   __ibHasMore=!!(r&&r.ok&&r.data&&r.data.has_more);
   __ibAllowAudio=!!(r&&r.ok&&r.data&&r.data.allow_audio);
   __ibChannels=(r&&r.ok&&r.data&&Array.isArray(r.data.channels))?r.data.channels:[];
   if(__ibChannels.length>1) __ibStores=await fetchStores();
-  window.__inboxUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0); renderNav();
+  window.__inboxUnread=ibUnreadTotal(); renderNav();
   __ibCur=null;  // не открываем диалог автоматически при входе в «Чаты» — иначе случайно обнуляется счётчик непрочитанных
   ibThreadList(); ibChat(); ibContext();
   if(__ibPollTimer) clearInterval(__ibPollTimer);
@@ -1310,9 +1316,9 @@ async function ibPoll(){
   const lim=Math.min(Math.max(__ibThreads.length,IB_PAGE),200);
   const r=await api('/api/inbox/threads?limit='+lim+'&offset=0'+ibFilterQs()); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items))) return;
   const before=ibSig(); const prevOpenTs=(__ibThreads.find(x=>x.id===__ibCur)||{}).last_ts||0;
-  __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more;
+  __ibThreads=r.data.items; ibCounts(r.data); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more;
   if(ibSig()===before) return;
-  window.__inboxUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0); renderNav();
+  window.__inboxUnread=ibUnreadTotal(); renderNav();
   ibRenderRows();  // только строки — поле поиска не пересоздаём, фокус/ввод сохраняются
   const hb=__ibWrap.querySelector('.ib-thead .b'); if(hb) hb.textContent=window.__inboxUnread||'';
   const openT=__ibThreads.find(x=>x.id===__ibCur);
@@ -1321,10 +1327,11 @@ async function ibPoll(){
 }
 function ibChannels(){
   const box=__ibWrap&&__ibWrap.querySelector('.ib-channels'); if(!box)return;
-  const totalUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0);
+  const totalUnread=ibUnreadTotal();
   // каналы (номера) из диалогов — разбивка показывается только если их больше одного
   const chMap=new Map();
   __ibThreads.forEach(t=>{ const k=t.channel_id||'_'; if(!chMap.has(k)) chMap.set(k,{id:t.channel_id||null,name:t.chName||'WhatsApp',unread:0}); chMap.get(k).unread+=(t.unread||0); });
+  if(__ibUnreadBy) chMap.forEach(v=>{ v.unread=__ibUnreadBy[v.id||'']||0; });
   const chans=[...chMap.values()];
   const cur=__ibChannelFilter;
   let html=`<div class="ib-ch-group">WhatsApp · GreenAPI</div>
@@ -1349,10 +1356,10 @@ function ibChanTag(t){ if(!t.channel_id && !t.last_ch_id && !t.chName) return ''
 function ibChanNum(t){ const ch=ibChanOf(t); return ch&&ch.phone?('+'+ch.phone):''; }
 function ibThreadList(){
   const box=__ibWrap&&__ibWrap.querySelector('.ib-threads'); if(!box)return;
-  const unread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0);
+  const unread=ibUnreadTotal();
   // Фильтр «по номеру»: чипы каналов (номеров). Показываем, когда номеров больше одного.
   const chans=(__ibChannels||[]).filter(ch=>ch&&ch.id);
-  const chUnread=(id)=>__ibThreads.filter(t=>t.channel_id===id).reduce((a,t)=>a+(t.unread||0),0);
+  const chUnread=(id)=>ibChUnread(id);
   const chipRow=chans.length>1?`<div class="ib-chfilter" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px 2px">
       <button class="btn sm ${__ibChannelFilter==null?'primary':''}" data-chf="">Все номера${unread?(' · '+unread):''}</button>
       ${chans.map(ch=>{const u=chUnread(ch.id);return `<button class="btn sm ${__ibChannelFilter===ch.id?'primary':''}" data-chf="${esc(ch.id)}" title="${esc(ch.phone?('номер +'+ch.phone):'')}">${esc(ch.name||'WhatsApp')}${u?(' · '+u):''}</button>`;}).join('')}
@@ -1369,13 +1376,13 @@ function ibThreadList(){
   { const ub=box.querySelector('[data-ibunread]'); if(ub) ub.onclick=async()=>{
     __ibUnreadOnly=!__ibUnreadOnly;
     const r=await api(ibThreadsUrl(0));
-    if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; }
+    if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ __ibThreads=r.data.items; ibCounts(r.data); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; }
     ibThreadList();
   }; }
   box.querySelectorAll('[data-ibk]').forEach(b=>b.onclick=async()=>{
     __ibKind=b.dataset.ibk||'';
     const r=await api(ibThreadsUrl(0));
-    if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; }
+    if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ __ibThreads=r.data.items; ibCounts(r.data); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; }
     ibThreadList();
   });
   const s=box.querySelector('#ibSearch'); if(s){ s.oninput=()=>{ clearTimeout(__ibSearchT); __ibSearchT=setTimeout(()=>ibSearchApply(s.value), 350); }; }
@@ -1541,8 +1548,10 @@ function ibContext(){
     <div class="ctx-row"><span>Статус</span><b>${t.client_id?'Клиент':'Новый лид'}</b></div></div>`+dealHtml;
 }
 async function ibOpen(id){
-  __ibCur=id; const t=__ibThreads.find(x=>x.id===id); if(t)t.unread=0;
-  window.__inboxUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0); renderNav();
+  __ibCur=id; const t=__ibThreads.find(x=>x.id===id);
+  if(t&&t.unread){ const n=t.unread; if(__ibUnreadTotal!=null) __ibUnreadTotal=Math.max(0,__ibUnreadTotal-n); if(__ibUnreadBy){ const k=t.channel_id||""; __ibUnreadBy[k]=Math.max(0,(__ibUnreadBy[k]||0)-n); } }
+  if(t)t.unread=0;
+  window.__inboxUnread=ibUnreadTotal(); renderNav();
   ibThreadList(); ibChat(); ibContext();
   api('/api/inbox/threads/'+encodeURIComponent(id)+'/read',{method:'POST'}).catch(()=>{});
   if(t && t.phone && __ibDeal[id]===undefined){
@@ -5181,7 +5190,7 @@ function applyUser(user){
   // реальный счётчик активных задач для бейджа в меню
   if(allowedSections(state.role).includes('tasks')) api('/api/tasks?status=active').then(r=>{ if(r&&r.ok){ window.__taskBadge=(r.data.totals||{}).active||0; renderNav(); } }).catch(()=>{});
   loadStages().then(()=>{ if(['funnels','dash','settings'].includes(state.page)) renderPage(); });  // реестр воронок+этапы из D1, затем перерисовать воронко-зависимые страницы
-  if(allowedSections(state.role).includes('inbox')) api('/api/inbox/threads').then(r=>{ if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ window.__inboxUnread=r.data.items.reduce((a,t)=>a+(t.unread||0),0); renderNav(); } }).catch(()=>{});
+  if(allowedSections(state.role).includes('inbox')) api('/api/inbox/threads').then(r=>{ if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ window.__inboxUnread=(r.data.unread_total!=null?r.data.unread_total:r.data.items.reduce((a,t)=>a+(t.unread||0),0)); renderNav(); } }).catch(()=>{});
   loadNotifications();
   // эффективные права ролей из БД (для меню/превью/матрицы) — для админа
   if(['owner','superadmin'].includes(user.role)) api('/api/admin/roles').then(r=>{ if(r&&r.ok){ ACCESS_MAP={}; r.data.roles.forEach(x=>ACCESS_MAP[x.id]=x.sections); renderNav(); } }).catch(()=>{});
