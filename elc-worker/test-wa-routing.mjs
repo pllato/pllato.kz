@@ -86,7 +86,7 @@ for (const file of ['../app/pllato-crm.html', '../team.html']) {
   const helperStart=source.indexOf('function findWaRecipientChat(');
   const mountStart=source.indexOf('async function mountWhatsappPaneInDeal(');
   const teamPane=file.endsWith('team.html');
-  const mountEnd=source.indexOf(teamPane?'    if (usesPllatoGreen) states.push':'  // Первый рендер',mountStart);
+  const mountEnd=source.indexOf(teamPane?'  if (!pane.isConnected) return;\n  select(states[0] || null);':'  // Первый рендер',mountStart);
   for (const includeRecipient of [true,false]) {
     const pane={insertAdjacentHTML(){}};
     const body={};
@@ -101,7 +101,7 @@ for (const file of ['../app/pllato-crm.html', '../team.html']) {
       }
     });
     vm.runInContext(source.slice(helperStart,source.indexOf('async function openWaChatModal(',helperStart)),context);
-    vm.runInContext(source.slice(mountStart,mountEnd)+(teamPane?'return states[0];\n}\n}':'return pane._waState;\n}'),context);
+    vm.runInContext(source.slice(mountStart,mountEnd)+(teamPane?'return states[0];\n}':'return pane._waState;\n}'),context);
     const state=await context.mountWhatsappPaneInDeal({querySelector:id=>id==='#dc-wa-pane'?pane:id==='#dc-wa-body'?body:null},{bitrixId:null},null,'+77075263383','Бейбут');
     assert.equal(state.rawChatId,'77075263383@c.us',file);
     assert.equal(state.phone,'77075263383',file);
