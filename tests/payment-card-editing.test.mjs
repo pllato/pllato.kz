@@ -31,9 +31,9 @@ const releaseContext=vm.createContext({
   FINANCE_WEEK_TASKS:[{kind:'releases',sourceProjectId:'Выпуск вручную',start:weekEnd-86400000}],
   document:{querySelectorAll:()=>Object.keys(customers).map(appId=>({dataset:{appId}}))},
   cardAllowed:card=>card.dataset.appId!=='Нет доступа',projName:id=>id,
-  financeWeekBoundsAt:()=>({end:weekEnd}),financeWeekShortDate:()=>'09.12',
+  financeWeekBoundsAt:()=>({start:weekEnd-7*86400000,end:weekEnd}),financeWeekShortDate:()=>'09.12',
 });
-for(const name of ['mEsc','mDeal','mRecv','projectIsAutoComplete','projectIsComplete','paymentPlanProjectToken','planIsCustom','receivedProjectPayments','releaseClientsMarkup']){
+for(const name of ['mEsc','mDeal','mRecv','projectIsAutoComplete','projectIsComplete','paymentPlanProjectToken','planIsCustom','receivedProjectPayments','almatyAtFromInput','releaseClientAge','releaseClientsMarkup']){
   const start=app.indexOf('function '+name+'(');
   assert.ok(start>=0,name);
   vm.runInContext(app.slice(start,app.indexOf('\nfunction ',start+1)),releaseContext);
@@ -47,3 +47,13 @@ assert.match(lanes[2],/На завершении.*Выпуск вручную.*�
 assert.doesNotMatch(board,/Оплачен|Завершён вручную|Без оплаты|Нет доступа/);
 customers['Аванс'].pays.push(payment(45));
 assert.match(releaseContext.releaseClientsMarkup().split('<section class="release-client-lane">')[2],/Вторые оплаты.*Аванс/);
+
+const now=Date.parse('2026-12-09T10:00:00+05:00');
+const age=dueAt=>Array.from(Object.values(releaseContext.releaseClientAge('Ядро',2,dueAt,now)));
+customers['Ядро'].pays=[{sum:45,d:'2026-12-01'},{sum:10,at:Date.parse('2026-11-10T23:00:00+05:00')}];
+assert.deepEqual(age(0),['29','8']);
+assert.deepEqual(age(weekEnd-1),['29','6']);
+customers['Ядро'].pays[0].d='2026-12-08';
+assert.deepEqual(age(weekEnd-1),['29','1']);
+delete customers['Ядро'].pays[0].d;
+assert.deepEqual(age(0),['—','—']);

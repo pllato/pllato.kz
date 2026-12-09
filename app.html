@@ -921,6 +921,7 @@ body {
 .release-client-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
 .release-client-lane small,.release-clients p { color:var(--text-2); font-size:10px; }
 .release-client-lane small { display:block; margin-top:2px; }
+.release-client-age { font-variant-numeric:tabular-nums; }
 .lead-analytics-slot { margin:28px 0 8px; }
 .lead-analytics-slot:empty { display:none; }
 .lead-analytics-slot.finance-folded { display:none; }
@@ -9644,11 +9645,29 @@ function financeCurrentWeekPoint(series){
     || {};
   return {...source,start,end,label:source.label||financeWeekShortDate(end)};
 }
+function releaseClientAge(id,paymentCount,dueAt,now){
+  const paymentDates=(MONEY[id]?.pays||[])
+    .filter(pay=>Number.isFinite(Number(pay?.sum))&&Number(pay.sum)>0)
+    .map(pay=>Number(pay.at)||almatyAtFromInput(pay.d?pay.d+'T14:00':''))
+    .filter(timestamp=>Number.isFinite(timestamp)&&timestamp>0)
+    .sort((a,b)=>a-b);
+  if(paymentDates.length!==paymentCount) return {total:'—',stage:'—'};
+  const day=timestamp=>Math.floor((timestamp+5*3600000)/86400000);
+  const elapsed=timestamp=>{
+    const age=day(now)-day(timestamp);
+    return age>=0?String(age):'—';
+  };
+  const start=paymentDates[0];
+  const lastStage=paymentDates[1]||start;
+  const stageStart=dueAt?Math.max(lastStage,financeWeekBoundsAt(dueAt).start):lastStage;
+  return {total:elapsed(start),stage:elapsed(stageStart)};
+}
 function releaseClientsMarkup(){
   if(!canSeeProjectMoney()) return '';
   const heading='<h3>Текущие клиенты</h3>';
   if(!MONEY_LOADED) return heading+'<p>Загружаю оплаты проектов…</p>';
-  const weekEnd=financeWeekBoundsAt(Date.now()).end;
+  const now=Date.now();
+  const weekEnd=financeWeekBoundsAt(now).end;
   const columns=[
     {title:'Старты',rows:[]},
     {title:'Вторые оплаты',rows:[]},
@@ -9673,11 +9692,12 @@ function releaseClientsMarkup(){
     const plannedAt=Number(final?.dueAt)||0;
     const dueAt=currentReleases.get(id)||(plannedAt>0&&plannedAt<weekEnd?plannedAt:0);
     const column=received===1?0:dueAt?2:1;
-    columns[column].rows.push({id,name:projName(id),dueAt:column===2?dueAt:0});
+    const releaseAt=column===2?dueAt:0;
+    columns[column].rows.push({id,name:projName(id),dueAt:releaseAt,age:releaseClientAge(id,received,releaseAt,now)});
   }
   const lanes=columns.map(({title,rows})=>{
     rows.sort((a,b)=>a.dueAt-b.dueAt||a.name.localeCompare(b.name,'ru'));
-    const items=rows.map(({id,name,dueAt})=>`<li><button type="button" title="${mEsc(name)}" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')"><span class="release-client-name">${mEsc(name)}</span>${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
+    const items=rows.map(({id,name,dueAt,age})=>`<li><button type="button" title="${mEsc(name)}" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')"><span class="release-client-name">${mEsc(name)}</span><small class="release-client-age" title="Дни с первой оплаты и дни на текущем этапе">${age.total}${age.total==='—'?'':' д'} · этап ${age.stage}${age.stage==='—'?'':' д'}</small>${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
     return `<section class="release-client-lane"><h4>${title} <span>${rows.length}</span></h4>${items?`<ul>${items}</ul>`:'<p>Нет клиентов</p>'}</section>`;
   });
   return `${heading}<div class="release-client-columns">${lanes.join('')}</div>`;
