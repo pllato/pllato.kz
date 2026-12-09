@@ -1211,8 +1211,10 @@ const _legacyInboxDemo=(c)=>{   // старый демо-инбокс (не ис
 let __ibCur=null, __ibThreads=[], __ibMsgsCache={}, __ibDeal={}, __ibWrap=null, __ibChannelFilter=null, __ibAllowAudio=false, __ibChannels=[], __ibStores=[], __ibPollTimer=null;
 let __ibTotal=0, __ibHasMore=false, __ibQuery='', __ibSearchT=null, __ibLoadingMore=false;
 let __ibKind='';   // '' | 'direct' | 'comment' — фильтр Instagram: заявки vs комментарии под постами
+let __ibUnreadOnly=false;   // «Только непрочитанные» — фильтр на сервере (unread=1)
+const ibFilterQs=()=>(__ibQuery?('&q='+encodeURIComponent(__ibQuery)):'')+(__ibKind?('&kind='+__ibKind):'')+(__ibUnreadOnly?'&unread=1':'');
 const IB_PAGE=60; // диалогов на страницу (пагинация «Показать ещё»)
-function ibThreadsUrl(off){ return '/api/inbox/threads?limit='+IB_PAGE+'&offset='+(off||0)+(__ibQuery?('&q='+encodeURIComponent(__ibQuery)):'')+(__ibKind?('&kind='+__ibKind):''); }
+function ibThreadsUrl(off){ return '/api/inbox/threads?limit='+IB_PAGE+'&offset='+(off||0)+ibFilterQs(); }
 async function ibLoadMore(btn){ if(__ibLoadingMore)return; __ibLoadingMore=true; if(btn){btn.disabled=true;btn.textContent='Загрузка…';} const r=await api(ibThreadsUrl(__ibThreads.length)); __ibLoadingMore=false; if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ const have=new Set(__ibThreads.map(x=>x.id)); __ibThreads=__ibThreads.concat(r.data.items.filter(x=>!have.has(x.id))); __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; ibRenderRows(); } else if(btn){ btn.disabled=false; btn.textContent='Показать ещё'; } }
 async function ibSearchApply(q){ __ibQuery=(q||'').trim(); const r=await api(ibThreadsUrl(0)); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items)))return; __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; window.__inboxUnread=__ibThreads.reduce((a,t)=>a+(t.unread||0),0); renderNav(); ibRenderRows(); }
 // --- Живое обновление чата без мигания и без сброса ввода ---
@@ -1279,7 +1281,7 @@ async function liveInbox(c){
   __ibWrap=el(`<div class="inbox"></div>`);
   __ibWrap.innerHTML='<div class="ib-threads"></div><div class="ib-chat"></div><div class="ib-context"></div>';
   c.appendChild(__ibWrap);
-  __ibMsgsCache={}; __ibDeal={}; __ibQuery=''; __ibChannelFilter=null; __ibKind='';
+  __ibMsgsCache={}; __ibDeal={}; __ibQuery=''; __ibChannelFilter=null; __ibKind=''; __ibUnreadOnly=false;
   let r=await api(ibThreadsUrl(0)), tries=0;
   // при ошибке загрузки — НЕ показываем «нет диалогов», а авто-повторяем (транзиентный сбой)
   while(!(r&&r.ok&&r.data&&Array.isArray(r.data.items)) && tries<3 && ibAlive()){
@@ -1306,7 +1308,7 @@ async function ibPoll(){
   if(!ibAlive()){ if(__ibPollTimer){clearInterval(__ibPollTimer);__ibPollTimer=null;} return; }
   // обновляем ВЕСЬ загруженный диапазон (не только первую страницу), сохраняя текущий поиск
   const lim=Math.min(Math.max(__ibThreads.length,IB_PAGE),200);
-  const r=await api('/api/inbox/threads?limit='+lim+'&offset=0'+(__ibQuery?('&q='+encodeURIComponent(__ibQuery)):'')+(__ibKind?('&kind='+__ibKind):'')); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items))) return;
+  const r=await api('/api/inbox/threads?limit='+lim+'&offset=0'+ibFilterQs()); if(!(r&&r.ok&&r.data&&Array.isArray(r.data.items))) return;
   const before=ibSig(); const prevOpenTs=(__ibThreads.find(x=>x.id===__ibCur)||{}).last_ts||0;
   __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more;
   if(ibSig()===before) return;
@@ -1359,10 +1361,17 @@ function ibThreadList(){
       <button class="btn sm ${!__ibKind?'primary':''}" data-ibk="">Все</button>
       <button class="btn sm ${__ibKind==='direct'?'primary':''}" data-ibk="direct" title="Переписки с живыми вопросами">Директ</button>
       <button class="btn sm ${__ibKind==='comment'?'primary':''}" data-ibk="comment" title="Только комментарии под постами">Комментарии</button>
+      <button class="btn sm ${__ibUnreadOnly?'primary':''}" data-ibunread="1" style="margin-left:auto" title="Показать только диалоги с непрочитанными сообщениями">Только непрочитанные</button>
     </div>`;
   box.innerHTML=`<div class="ib-thead"><span>Мессенджеры</span>${unread?`<span class="b">${unread}</span>`:''}</div>${chipRow}${kindRow}<div class="ib-search"><div class="fld-in">${ic('i-search','sm')}<input id="ibSearch" placeholder="Поиск: имя, телефон или слово из переписки…" value="${esc(__ibQuery||'')}"></div></div><div class="ib-rows"></div>`;
   box.querySelectorAll('[data-chf]').forEach(b=>b.onclick=()=>{ __ibChannelFilter=b.dataset.chf||null; ibThreadList(); });
   // Переключение «Все / Директ / Комментарии»: фильтрует НА СЕРВЕРЕ, иначе ломалась бы постраничная подгрузка
+  { const ub=box.querySelector('[data-ibunread]'); if(ub) ub.onclick=async()=>{
+    __ibUnreadOnly=!__ibUnreadOnly;
+    const r=await api(ibThreadsUrl(0));
+    if(r&&r.ok&&r.data&&Array.isArray(r.data.items)){ __ibThreads=r.data.items; __ibTotal=r.data.total||__ibThreads.length; __ibHasMore=!!r.data.has_more; }
+    ibThreadList();
+  }; }
   box.querySelectorAll('[data-ibk]').forEach(b=>b.onclick=async()=>{
     __ibKind=b.dataset.ibk||'';
     const r=await api(ibThreadsUrl(0));
