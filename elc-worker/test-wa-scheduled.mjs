@@ -1,3 +1,5 @@
+import * as waScope from './wa-user-scope.js';
+import { PLLATO_TECH_INSTANCE } from './wa-channel-policy.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
@@ -12,7 +14,7 @@ INSERT INTO wa_channels VALUES('a','line-a',1,'up','1'),('b','line-b',1,'up','2'
 INSERT INTO wa_chats VALUES('wa:line-b:70000000001@c.us','line-b','70000000001@c.us','1');`);
 const env={DB:{prepare(sql){const stmt=db.prepare(sql);const make=params=>({first:async()=>stmt.get(...params),all:async()=>({results:stmt.all(...params)}),run:async()=>({meta:stmt.run(...params)})});return {...make([]),bind:(...params)=>make(params)};}}};
 const deliveries=[];const timers=[];
-const context=vm.createContext({URL,crypto:webcrypto,armScheduledWaMessage:async(_,id,at)=>timers.push({id,at}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({uid:'employee'}),json:(data,status)=>({data,status}),auditLog:async()=>{},getWaChannel:async(_,id)=>db.prepare('SELECT * FROM wa_channels WHERE id=?').get(id),getWaChannelByInstance:async(_,id)=>db.prepare('SELECT * FROM wa_channels WHERE id_instance=?').get(id),waChatDocId:(i,c)=>`wa:${i}:${c}`,waChatIdFromPhone:p=>`${p}@c.us`,deliverWaMessage:async(_,message)=>{deliveries.push(message);await new Promise(r=>setTimeout(r,5));return{idMessage:'sent-'+deliveries.length};}});
+const context=vm.createContext({ ...waScope, PLLATO_TECH_INSTANCE, isMetaTestChat:()=>false,URL,crypto:webcrypto,armScheduledWaMessage:async(_,id,at)=>timers.push({id,at}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({uid:'employee'}),json:(data,status)=>({data,status}),auditLog:async()=>{},getWaChannel:async(_,id)=>db.prepare('SELECT * FROM wa_channels WHERE id=?').get(id),getWaChannelByInstance:async(_,id)=>db.prepare('SELECT * FROM wa_channels WHERE id_instance=?').get(id),waChatDocId:(i,c)=>`wa:${i}:${c}`,waChatIdFromPhone:p=>`${p}@c.us`,deliverWaMessage:async(_,message)=>{deliveries.push(message);await new Promise(r=>setTimeout(r,5));return{idMessage:'sent-'+deliveries.length};}});
 const a=source.indexOf('function genScheduleId()'),b=source.indexOf('// Ленивая миграция: колонка archived',a);vm.runInContext(source.slice(a,b),context);
 const request=(path,body,method='POST')=>new Request('https://test'+path,{method,body:body?JSON.stringify(body):undefined});
 const create=body=>context.handleWaScheduleCreate(request('/api/wa/schedule',body),env);
