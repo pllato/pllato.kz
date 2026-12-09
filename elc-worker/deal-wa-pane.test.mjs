@@ -52,21 +52,22 @@ test('запоздавшие сообщения личного чата не п�
 });
 
 
-test('Pllato chooses its Green channel and leaves WABA history read-only', async () => {
+test('Pllato sends personal messages via WABA and leaves prior Green chat read-only', async () => {
   const f = fixture({pipelineId:'pipeline_r22lrm',instance:'770022696546'});
   await f.mount();
-  assert.equal(f.pane._waState.instanceId, '770022696546');
-  assert.equal(f.e['#dc-wa-attach'].hidden, false);
+  assert.equal(f.pane._waState.waba, true);
+  assert.equal(f.e['#dc-wa-attach'].hidden, true);
   const input = f.e['#dc-wa-input'];
   input.value = 'Личное';
   await f.e['#dc-wa-send'].onclick();
-  assert.equal(f.requests.find(r => r.url.endsWith('/api/wa/send')).body.instanceId,'770022696546');
-  f.e['#dc-wa-tabs'].children.find(button => button.textContent === 'История WhatsApp · 0317').onclick();
+  assert.deepEqual(f.requests.find(r => r.url.endsWith('/meta-deal/deal_1/send')).body,
+    {phone:'77010000001',text:'Личное'});
+  f.e['#dc-wa-tabs'].children.find(button => button.textContent === 'История Green API').onclick();
   input.value = 'Архив';
   await f.e['#dc-wa-send'].onclick();
   assert.equal(f.requests.filter(r => r.url.endsWith('/send')).length, 1);
   f.e['#dc-wa-tabs'].children.find(button => button.textContent.includes('Проект')).onclick();
   input.value = 'В группу';
   await f.e['#dc-wa-send'].onclick();
-  assert.equal(f.requests.filter(r => r.url.endsWith('/api/wa/send')).at(-1).body.chatId, 'wa:22:123@g.us');
+  assert.equal(f.requests.find(r => r.url.endsWith('/api/wa/send')).body.chatId, 'wa:22:123@g.us');
 });

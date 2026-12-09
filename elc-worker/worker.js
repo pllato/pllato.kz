@@ -5760,13 +5760,15 @@ async function canEditWaChat(env,me,chat){
 async function handleDealMetaConversation(request, env, dealId, route) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
-  if (route === 'send') return json({error:'Для отправки сейчас используется Green API. Обновите карточку сделки.'},409,request);
   const me = await resolveCanonicalUser(env, auth.claims);
   const access = dealAccessSql(me);
   const deal = await env.DB.prepare(
     `SELECT contact_id FROM deals WHERE id = ? AND pipeline_id = ?${access.where}`
   ).bind(dealId, 'pipeline_r22lrm', ...access.params).first();
   if (!deal) return json({ error: 'Сделка не найдена.' }, 404, request);
+  if (route === 'send' && !await canEditRecord(env, me, 'deals', dealId)) {
+    return json({ error: 'У вас нет доступа к отправке сообщений по этой сделке.' }, 403, request);
+  }
   const contact = deal.contact_id
     ? await env.DB.prepare('SELECT phones FROM contacts WHERE id = ?').bind(deal.contact_id).first()
     : null;
