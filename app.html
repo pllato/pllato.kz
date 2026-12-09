@@ -368,21 +368,46 @@ body {
 }
 
 /* группы-вкладки проектов + избранное */
-.project-search-row {
-  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
-  margin:20px 0 4px;
+.project-search-bar {
+  position:sticky; top:0; z-index:24; padding:8px 0; margin:0 0 18px;
+  background:var(--bg);
 }
-.project-search-wrap { position:relative; flex:1; min-width:260px; max-width:520px; }
-.project-search-wrap svg {
-  position:absolute; left:13px; top:50%; transform:translateY(-50%);
-  pointer-events:none; opacity:.5;
+.project-search-wrap { position:relative; width:min(100%,580px); }
+.project-search-field {
+  display:flex; align-items:center; gap:9px; min-height:44px; padding:0 6px 0 12px;
+  background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow-sm);
 }
-.project-search-wrap input {
-  width:100%; padding:10px 14px 10px 38px; background:var(--surface);
-  border:1px solid var(--line-2); border-radius:10px; font:inherit;
-  font-size:14px; color:var(--text); outline:none; transition:.15s;
+.project-search-field:focus-within { border-color:var(--bronze); outline:2px solid var(--bronze-tint-2); }
+.project-search-field > svg { flex:none; color:var(--text-2); }
+.project-search-field input {
+  flex:1; min-width:0; padding:9px 0; border:0; outline:0; background:transparent;
+  font:inherit; font-size:14px; color:var(--text);
 }
-.project-search-wrap input:focus { border-color:var(--accent); }
+.project-search-field input::-webkit-search-cancel-button { appearance:none; }
+.project-search-field input::placeholder { color:var(--text-2); }
+.project-search-field kbd { flex:none; color:var(--text-2); font:inherit; font-size:11px; padding:2px 6px; border:1px solid var(--line); border-radius:5px; }
+.project-search-count { flex:none; color:var(--text-2); font-size:11px; font-variant-numeric:tabular-nums; }
+.project-search-clear {
+  flex:none; width:36px; height:36px; border:0; border-radius:7px;
+  color:var(--text-2); background:transparent; font:inherit; font-size:20px; cursor:pointer;
+}
+.project-search-clear:hover { background:var(--surface-2); }
+.project-search-results {
+  position:absolute; inset:calc(100% + 6px) 0 auto; max-height:min(56dvh,420px); overflow:auto;
+  background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-lg);
+  padding:5px;
+}
+.project-search-results button {
+  display:block; width:100%; min-height:42px; padding:6px 10px; text-align:left; cursor:pointer;
+  border:0; border-radius:7px; background:transparent; color:var(--text); font:inherit; font-size:13px;
+}
+.project-search-results button:hover,.project-search-results button:focus-visible { background:var(--surface-2); }
+.project-search-results button span,.project-search-results p { display:block; color:var(--text-2); font-size:11px; }
+.project-search-results p { margin:8px 10px; font-size:13px; }
+.project-search-results .project-search-all { font-weight:700; color:var(--bronze-deep); }
+.project-search-results .project-search-all:not(:first-child) { border-top:1px solid var(--line-2); border-radius:0; }
+.project-date-row { margin:20px 0 4px; }
+@media(pointer:coarse) { .project-search-field input { font-size:16px; } .project-search-field kbd { display:none; } }
 .date-filter-toggle {
   min-height:42px; padding:9px 13px; border:1px solid var(--line-2);
   border-radius:10px; background:var(--surface); color:var(--text-2);
@@ -539,7 +564,6 @@ body {
   .project-date-filters { grid-template-columns:1fr 1fr; }
 }
 @media (max-width: 620px) {
-  .project-search-wrap { min-width:100%; max-width:none; }
   .date-filter-toggle { width:100%; }
   .project-date-filters { grid-template-columns:1fr; }
 }
@@ -863,10 +887,6 @@ body {
 .fc-modal-list input[type="checkbox"] { display:inline-block; width:auto; margin:0 6px 0 0; vertical-align:middle; }
 .fc-modal-list fieldset > label { margin:8px 0; }
 
-.search-hidden { display:none !important; }
-/* Keep the disclosure control available while searching for a payment card. */
-.finance-charts.search-active > :not(.fc-head),
-.finance-charts.search-active .fc-period-switch { display:none !important; }
 .fc-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
 .fc-head h2 { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
 .fc-head p { color: var(--text-3); font-size: 11.5px; }
@@ -1575,6 +1595,18 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 
     <div id="ws-pllato">
 
+    <div class="project-search-bar" role="search" aria-label="Поиск в Pllato">
+      <div class="project-search-wrap" id="projectSearchBox">
+        <div class="project-search-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m17 17 4 4"/></svg>
+          <input id="projectSearch" type="search" placeholder="Найти проект или материал" aria-label="Найти проект или материал" aria-controls="projectSearchResults" aria-keyshortcuts="Control+k Meta+k /" autocomplete="off">
+          <kbd id="projectSearchShortcut" aria-hidden="true">/</kbd>
+          <span class="project-search-count" id="projectSearchCount" role="status" aria-atomic="true" hidden></span>
+          <button class="project-search-clear" id="projectSearchClear" type="button" aria-label="Очистить поиск" title="Очистить поиск (Esc)" hidden>×</button>
+        </div>
+        <div class="project-search-results" id="projectSearchResults" hidden></div>
+      </div>
+    </div>
     <div class="welcome">
       <h1 id="welcome-text">С возвращением!</h1>
       <p>Все инструменты для работы команды Pllato в одном месте.</p>
@@ -1586,11 +1618,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
       <div class="cal-widget" id="calTomorrowWidget"></div>
     </div>
 
-    <div class="project-search-row">
-      <div class="project-search-wrap">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="projectSearch" placeholder="Поиск по проектам..." oninput="filterProjects(this.value)">
-      </div>
+    <div class="project-date-row">
       <button class="date-filter-toggle" id="dateFilterToggle" type="button" onclick="toggleDateFilters()">Календарь · даты <span class="count" id="dateFilterCount">0</span></button>
     </div>
 
@@ -7693,6 +7721,8 @@ const PORTAL_VIEW_KEY = 'pllato_portal_view_v1';
 let PORTAL_VIEW = (()=>{ try { return JSON.parse(localStorage.getItem(PORTAL_VIEW_KEY)||'{}')||{}; } catch(e){ return {}; } })();
 let ACTIVE_TAB = PORTAL_VIEW.tab || 'fav';
 let SEARCH_TERM = '';
+let PROJECT_SEARCH_TAB = 'all';
+let PROJECT_SEARCH_RESULTS = [];
 let PROJECT_DATE_FILTERS = {
   createdFrom: String(PORTAL_VIEW.dateFilters?.createdFrom || ''),
   createdTo: String(PORTAL_VIEW.dateFilters?.createdTo || ''),
@@ -8009,14 +8039,20 @@ function buildProjectTabs(){
     .filter(group => group !== 'Работа с клиентами');
   const validTabs=new Set(['all','fav','development',...groups.map(g=>'g:'+g)]);
   if(!validTabs.has(ACTIVE_TAB)) ACTIVE_TAB='fav';
-  const tab = (id, label, cls) => `<button class="ptab${cls||''}${id===ACTIVE_TAB?' on':''}" data-tab="${id}">${label}<span class="pt-c" data-c="${id}"></span></button>`;
+  if(!validTabs.has(PROJECT_SEARCH_TAB)) PROJECT_SEARCH_TAB='all';
+  const selectedTab=SEARCH_TERM?PROJECT_SEARCH_TAB:ACTIVE_TAB;
+  const tab = (id, label, cls) => `<button type="button" class="ptab${cls||''}${id===selectedTab?' on':''}" data-tab="${id}" aria-pressed="${id===selectedTab}">${label}<span class="pt-c" data-c="${id}"></span></button>`;
   bar.innerHTML = tab('all','Все') + tab('development','★ Разработка') + tab('fav','Избранное',' fav') + groups.map(g => tab('g:'+g, g)).join('');
   bar.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => {
+    if(SEARCH_TERM){
+      PROJECT_SEARCH_TAB=b.dataset.tab;
+      applyProjectFilters({sort:false});
+      return;
+    }
     PORTAL_VIEW.scroll=PORTAL_VIEW.scroll||{};
     PORTAL_VIEW.scroll[ACTIVE_TAB]=Math.max(0,Math.round(window.scrollY));
     ACTIVE_TAB = b.dataset.tab;
     savePortalView();
-    bar.querySelectorAll('.ptab').forEach(x => x.classList.toggle('on', x === b));
     applyProjectFilters();
     applyFinanceChartsFold();
     // Повторно запрашиваем статистику при смене вкладки: если сеть кратко
@@ -9141,11 +9177,14 @@ function openTaskProjectCard(token){
   if(!card||!cardAllowed(card)){alert('Карточка проекта недоступна.');return;}
   document.querySelector('.fc-fullscreen')?.close();
   if(card.getClientRects().length===0){
-    SEARCH_TERM='';const search=document.getElementById('projectSearch');if(search)search.value='';
+    SEARCH_TERM='';PROJECT_SEARCH_TAB='all';
+    const search=document.getElementById('projectSearch');if(search)search.value='';
     ACTIVE_TAB='all';
-    document.querySelectorAll('#projectTabs .ptab').forEach(b=>b.classList.toggle('on',b.dataset.tab==='all'));
     resetProjectDateFilters();
   }
+  focusProjectCard(card);
+}
+function focusProjectCard(card){
   requestAnimationFrame(()=>{
     card.classList.remove('task-card-highlight');void card.offsetWidth;
     card.classList.add('task-card-highlight');card.setAttribute('tabindex','-1');card.focus({preventScroll:true});
@@ -11580,60 +11619,159 @@ function copyPixelHrLink(button,url){
 // модуль → выносим обработчики inline onclick в global-скоуп
 Object.assign(window, { toggleTaskChronology, openTaskAssignee, openTaskProjectCard, linkFinanceTaskProject, startFinanceTaskDrag, financeTaskGripKey, reorderFinanceWeekTask, openSocialDay, saveSocialDay, openSocialAccess, saveSocialAccess, setMoneyTitle, setReceivedPay, setPlanField, setPlanMode, addPlanStage, delPlanStage, openChartFullscreen, renderTodayCalendar, loadTodayCalendar, scheduleTodayCalendar, switchWorkspace, switchPixelTab, setPixelChartPeriod, openPixelChartSettings, savePixelChartSettings, openPixelCrm, copyPixelHrLink, openMoneyModal, closeMoney, openMoneySummaryDetails, closeMoneySummaryDetails, setMoneyCur, setMoneyDeal, addMoneyPay, delMoneyPay, setPaymentPlanDate, resetPaymentPlanDates, openPaymentPlanSource, editRate, openFinancePointDetails, openFinanceCommentEditor, saveFinanceComment, deleteFinanceComment, openFinanceWeekTaskEditor, saveFinanceWeekTask, toggleFinanceWeekTaskStar, toggleFinanceWeekTask, moveFinanceWeekTaskForward, carryFinanceWeekTaskToCurrent, toggleFinanceWeekTaskHistory, selectFinanceWeekTaskHistory, deleteFinanceWeekTask, openFinanceAccess, saveFinanceAccess, toggleFinanceCharts, setFinanceChartPeriod, renderFinanceCharts, setLeadAnalyticsPeriod, applyLeadAnalyticsCustomPeriod, renderLeadAnalytics, openLeadAnalyticsExternalAccess, copyLeadAnalyticsExternalLink, addLeadAnalyticsExternalViewer, removeLeadAnalyticsExternalViewer, configureSalesQuickLink, saveSalesQuickLink, renderSalesQuickLink, copySalesQuickLink, toggleProjectComplete, filterProjects, toggleDateFilters, setProjectDateFilters, resetProjectDateFilters });
 
-function applyProjectFilters(){
-  sortProjectCards();
-  const searchTokens=normalizeProjectSearch(SEARCH_TERM).split(' ').filter(Boolean);
-  let visibleCount=0;
-  let availableCount=0;
-  document.querySelectorAll('.tool-card[data-app-id]').forEach(card => {
-    let show = cardAllowed(card);
-    if(show) availableCount++;
-    if(show) show=cardMatchesProjectDates(card);
-    if (show && !searchTokens.length && ACTIVE_TAB === 'fav') show = FAVS.has(card.dataset.appId);
-    else if(show && !searchTokens.length && ACTIVE_TAB==='development')show=DEVELOPMENT.has(card.dataset.appId);
-    else if (show && !searchTokens.length && ACTIVE_TAB.startsWith('g:')) show = card.dataset.group === ACTIVE_TAB.slice(2);
-    if (show && searchTokens.length) {
-      const index=card.dataset.searchIndex||normalizeProjectSearch(card.textContent);
-      show=searchTokens.every(token=>index.includes(token));
-    }
-    card.style.display = show ? '' : 'none';
-    if(show) visibleCount++;
+function projectInTab(card,tab){
+  if(tab==='fav')return FAVS.has(card.dataset.appId);
+  if(tab==='development')return DEVELOPMENT.has(card.dataset.appId);
+  return tab==='all'||'g:'+card.dataset.group===tab;
+}
+function applyProjectFilters({sort=true}={}){
+  if(sort)sortProjectCards();
+  const searchTokens=SEARCH_TERM.split(' ').filter(Boolean);
+  const tab=searchTokens.length?PROJECT_SEARCH_TAB:ACTIVE_TAB;
+  const cards=[...document.querySelectorAll('#ws-pllato .tool-card[data-app-id]')];
+  const allowed=cards.filter(cardAllowed);
+  const matches=allowed.filter(card=>{
+    if(!cardMatchesProjectDates(card))return false;
+    if(!searchTokens.length)return true;
+    const base=card.dataset.searchIndex||normalizeProjectSearch(card.textContent);
+    const linked=normalizeProjectSearch([card.dataset.contactName,card.dataset.crmDealTitle,card.querySelector('.pc-contact')?.textContent].filter(Boolean).join(' '));
+    return searchTokens.every(token=>(base+' '+linked).includes(token));
   });
+  const visible=matches.filter(card=>projectInTab(card,tab));
+  const visibleSet=new Set(visible);
+  cards.forEach(card=>{card.style.display=visibleSet.has(card)?'':'none';});
   const summary=document.getElementById('dateFilterSummary');
-  if(summary) summary.textContent=projectDateFilterIsActive()?`По выбранным датам: ${visibleCount} из ${availableCount}`:'';
+  if(summary) summary.textContent=projectDateFilterIsActive()?`По выбранным датам: ${visible.length} из ${allowed.length}`:'';
   syncProjectDateFilterControls();
-  document.getElementById('moneySum')?.classList.toggle('search-hidden',searchTokens.length>0);
-  document.getElementById('financeCharts')?.classList.toggle('search-active',searchTokens.length>0);
-  document.getElementById('leadAnalyticsSlot')?.classList.toggle('search-hidden',searchTokens.length>0);
   updateSectionVisibility();
-  updateTabCounts();
+  updateTabCounts(matches,tab);
+  PROJECT_SEARCH_RESULTS=searchTokens.length?visible:[];
+  renderProjectSearchResults();
 }
 
-function updateTabCounts(){
+function updateTabCounts(cards,tab){
   const bar = document.getElementById('projectTabs');
   if (!bar) return;
-  const cards = [...document.querySelectorAll('.tool-card[data-app-id]')].filter(card=>cardAllowed(card)&&cardMatchesProjectDates(card));
-  bar.querySelectorAll('.pt-c').forEach(sp => {
-    const t = sp.dataset.c;
-    let n = t === 'all' ? cards.length
-      : t === 'fav' ? cards.filter(c => FAVS.has(c.dataset.appId)).length
-      : t === 'development' ? cards.filter(c=>DEVELOPMENT.has(c.dataset.appId)).length
-      : cards.filter(c => ('g:' + c.dataset.group) === t).length;
-    sp.textContent = n ? n : '';
+  bar.querySelectorAll('.ptab').forEach(button=>{
+    const selected=button.dataset.tab===tab;
+    button.classList.toggle('on',selected);
+    button.setAttribute('aria-pressed',String(selected));
+    const count=cards.filter(card=>projectInTab(card,button.dataset.tab)).length;
+    button.querySelector('.pt-c').textContent=count||(SEARCH_TERM?'0':'');
   });
 }
 
 function filterProjects(q){
+  if(!SEARCH_TERM)PROJECT_SEARCH_TAB='all';
   SEARCH_TERM = normalizeProjectSearch(q);
-  applyProjectFilters();
+  applyProjectFilters({sort:false});
 }
 
+function renderProjectSearchResults(){
+  const box=document.getElementById('projectSearchBox');
+  if(!box)return;
+  const input=box.querySelector('#projectSearch');
+  const panel=box.querySelector('#projectSearchResults');
+  const count=box.querySelector('#projectSearchCount');
+  box.querySelector('#projectSearchClear').hidden=!input.value;
+  box.querySelector('#projectSearchShortcut').hidden=!!input.value;
+  count.hidden=!SEARCH_TERM;
+  const label=SEARCH_TERM?`Найдено: ${PROJECT_SEARCH_RESULTS.length}`:'';
+  if(count.textContent!==label)count.textContent=label;
+  panel.hidden=!SEARCH_TERM||!box.contains(document.activeElement);
+  if(panel.hidden)return;
+  panel.replaceChildren();
+  if(!PROJECT_SEARCH_RESULTS.length){
+    const empty=document.createElement('p');
+    empty.textContent='Ничего не найдено';
+    panel.append(empty);
+    if(PROJECT_SEARCH_TAB!=='all'){
+      const all=document.createElement('button');
+      all.type='button';
+      all.textContent='Искать во всех разделах';
+      all.onclick=()=>{PROJECT_SEARCH_TAB='all';input.focus();applyProjectFilters({sort:false});};
+      panel.append(all);
+    }
+    if(projectDateFilterIsActive()){
+      const dates=document.createElement('button');
+      dates.type='button';
+      dates.textContent='Сбросить фильтры по датам';
+      dates.onclick=()=>{input.focus();resetProjectDateFilters();};
+      panel.append(dates);
+    }
+    return;
+  }
+  for(const card of PROJECT_SEARCH_RESULTS.slice(0,5)){
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=card.querySelector('h3')?.textContent.trim()||card.dataset.appId;
+    if(card.dataset.group){
+      const group=document.createElement('span');
+      group.textContent=card.dataset.group;
+      button.append(group);
+    }
+    button.onclick=()=>{panel.hidden=true;focusProjectCard(card);};
+    panel.append(button);
+  }
+  if(PROJECT_SEARCH_RESULTS.length>5){
+    const all=document.createElement('button');
+    all.type='button';
+    all.className='project-search-all';
+    all.textContent='К списку результатов';
+    all.onclick=()=>{panel.hidden=true;focusProjectCard(PROJECT_SEARCH_RESULTS[0]);};
+    panel.append(all);
+  }
+}
+
+function initProjectSearch(){
+  const box=document.getElementById('projectSearchBox');
+  const input=box.querySelector('#projectSearch');
+  const panel=box.querySelector('#projectSearchResults');
+  const clear=()=>{
+    input.value='';
+    input.focus({preventScroll:true});
+    filterProjects('');
+  };
+  box.querySelector('#projectSearchShortcut').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K  ·  /':'Ctrl K  ·  /';
+  box.querySelector('#projectSearchClear').onclick=clear;
+  input.addEventListener('input',()=>filterProjects(input.value));
+  input.addEventListener('focus',renderProjectSearchResults);
+  box.addEventListener('focusout',event=>{
+    if(!box.contains(event.relatedTarget))panel.hidden=true;
+  });
+  box.addEventListener('keydown',event=>{
+    if(event.isComposing)return;
+    if(event.key==='Escape'&&input.value){event.preventDefault();clear();}
+    if(event.target!==input||!SEARCH_TERM)return;
+    if(event.key==='ArrowDown'){
+      const first=panel.querySelector('button');
+      if(first){event.preventDefault();first.focus();}
+    }
+    if(event.key==='Enter'&&PROJECT_SEARCH_RESULTS.length){
+      event.preventDefault();
+      panel.hidden=true;
+      focusProjectCard(PROJECT_SEARCH_RESULTS[0]);
+    }
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.repeat||event.isComposing||event.altKey||event.shiftKey)return;
+    const open=(event.metaKey||event.ctrlKey)?event.code==='KeyK':event.key==='/';
+    if(!open||!input.getClientRects().length||document.querySelector('dialog[open],.money-ovl.show,#admin-overlay.open'))return;
+    if(event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')&&event.target!==input)return;
+    if(event.target===input&&event.key==='/'&&!event.metaKey&&!event.ctrlKey)return;
+    event.preventDefault();
+    input.focus();
+    input.select();
+  });
+}
+initProjectSearch();
+
 function normalizeProjectSearch(value){
-  return String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/gi,' ').trim();
+  return String(value||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
 
 function updateSectionVisibility(){
-  document.querySelectorAll('.tools-grid').forEach(grid => {
+  document.querySelectorAll('#ws-pllato .tools-grid').forEach(grid => {
     const anyVisible = Array.from(grid.querySelectorAll('.tool-card')).some(c => c.style.display !== 'none');
     grid.style.display = anyVisible ? '' : 'none';
     const prev = grid.previousElementSibling;
