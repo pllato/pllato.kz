@@ -9061,6 +9061,7 @@ let taskLinkOpened=false;
 async function openTaskReminderLink(){const id=new URLSearchParams(location.search).get('task');if(!id||taskLinkOpened)return;taskLinkOpened=true;try{const {task}=await apiFetch('/project-finance/tasks/'+encodeURIComponent(id));if(!FINANCE_WEEK_TASKS.some(t=>t.id===id))FINANCE_WEEK_TASKS.push(task);openFinanceWeekTaskEditor(task.kind,task.start,task.end,id);}catch{taskLinkOpened=false;alert('Дело не найдено или доступ к нему изменился.');}}
 
 const FINANCE_WEEK_TASK_HISTORY_OPEN = new Set();
+const RELEASE_TASK_SAVING = new Set();
 const FINANCE_WEEK_TASK_HISTORY_START = {};
 let FINANCE_CHART_RETRY_TIMER = null;
 let LEAD_ANALYTICS_REQUEST = 0;
@@ -9712,6 +9713,7 @@ function financeWeekHistoryTasks(kind,start){
 function financeWeekHistoryWeeks(kind,currentStart){
   const week=7*86400000;
   const starts=new Set([Number(currentStart)-week]);
+  if(kind==='releases') starts.add(Number(currentStart));
   FINANCE_WEEK_TASKS.forEach(item=>{
     if(item.deleted || item.kind!==kind) return;
     const start=Number(item.start);
@@ -9727,9 +9729,10 @@ function financeWeekTaskHistoryBlock(kind,currentPoint){
   let selected=Number(FINANCE_WEEK_TASK_HISTORY_START[kind]);
   if(!weeks.includes(selected)) selected=weeks[0];
   FINANCE_WEEK_TASK_HISTORY_START[kind]=selected;
-  const tasks=financeWeekHistoryTasks(kind,selected);
+  const currentReleases=kind==='releases'&&selected===Number(currentPoint.start);
+  const tasks=financeWeekHistoryTasks(kind,selected).filter(task=>!currentReleases||task.done);
   const showAmounts=kind==='cash';
-  const options=weeks.map(start=>`<option value="${start}"${start===selected?' selected':''}>${mEsc(financeWeekTaskPeriod({start,end:start+7*86400000}))}</option>`).join('');
+  const options=weeks.map(start=>`<option value="${start}"${start===selected?' selected':''}>${mEsc(financeWeekTaskPeriod({start,end:start+7*86400000}))}${start===Number(currentPoint.start)?' · текущая':''}</option>`).join('');
   const rows=tasks.length ? tasks.map(task=>{
     const moved=Number(task.movedToStart)>0;
     const automatic=financeWeekTaskIsAutomatic(task);
@@ -9742,9 +9745,9 @@ function financeWeekTaskHistoryBlock(kind,currentPoint){
         : '');
     const remove=canEditFinanceTask(task) && !task._virtual && !automatic ? `<button class="del" type="button" onclick="deleteFinanceWeekTask('${mEsc(task.id)}')" aria-label="Удалить дело" title="Удалить">✕</button>` : '';
     const openAction=task._virtual?'':` onclick="${financeWeekTaskOpenAction(task,kind,task.start,task.end)}"`;
-    return `<div class="fc-week-task${showAmounts?' with-amount':''}${task.done?' done':''}${moved?' moved':''}${automatic?' automatic':''}"><input type="checkbox"${task.done?' checked':''}${task._virtual||moved||!canEditFinanceTask(task)?' disabled':''} onchange="toggleFinanceWeekTask('${mEsc(task.id)}',this.checked)" aria-label="Отметить дело выполненным"><span class="text"${openAction} title="${mEsc(financeDemoTaskText(task))}"><span class="fc-week-task-title">${mEsc(financeDemoTaskText(task))}</span>${financeTaskManagerLabel(task)}${taskDueLabel(task)}</span>${showAmounts?`<span class="amount"${openAction}>${mEsc(financeWeekTaskAmount(task.amount))}</span>`:''}<span class="fc-week-task-actions">${financeDemoTaskLink(task)}${status}${remove}</span></div>`;
+    return `<div class="fc-week-task${showAmounts?' with-amount':''}${task.done?' done':''}${moved?' moved':''}${automatic?' automatic':''}"><input type="checkbox"${task.done?' checked':''}${task._virtual||moved||(kind==='releases'&&RELEASE_TASK_SAVING.has(task.id))||!canEditFinanceTask(task)?' disabled':''} onchange="toggleFinanceWeekTask('${mEsc(task.id)}',this.checked)" aria-label="Отметить дело выполненным"><span class="text"${openAction} title="${mEsc(financeDemoTaskText(task))}"><span class="fc-week-task-title">${mEsc(financeDemoTaskText(task))}</span>${financeTaskManagerLabel(task)}${taskDueLabel(task)}</span>${showAmounts?`<span class="amount"${openAction}>${mEsc(financeWeekTaskAmount(task.amount))}</span>`:''}<span class="fc-week-task-actions">${financeDemoTaskLink(task)}${status}${remove}</span></div>`;
   }).join('') : '<div class="fc-week-history-empty">В эту неделю дел не было.</div>';
-  return `<div class="fc-week-history"><div class="fc-week-history-toolbar"><label for="financeWeekHistory-${kind}">Прошлая неделя</label><select id="financeWeekHistory-${kind}" onchange="selectFinanceWeekTaskHistory('${kind}',this.value)">${options}</select></div><div class="fc-week-history-list">${rows}</div><div class="fc-week-history-note">История открывается только по запросу. Перенос создаёт дело в текущей неделе и сохраняет исходную запись здесь.</div></div>`;
+  return `<div class="fc-week-history"><div class="fc-week-history-toolbar"><label for="financeWeekHistory-${kind}">${kind==='releases'?'Неделя':'Прошлая неделя'}</label><select id="financeWeekHistory-${kind}" onchange="selectFinanceWeekTaskHistory('${kind}',this.value)">${options}</select></div><div class="fc-week-history-list">${rows}</div><div class="fc-week-history-note">История открывается только по запросу. Перенос создаёт дело в текущей неделе и сохраняет исходную запись здесь.</div></div>`;
 }
 function toggleFinanceWeekTaskHistory(kind){
   if(FINANCE_WEEK_TASK_HISTORY_OPEN.has(kind)) FINANCE_WEEK_TASK_HISTORY_OPEN.delete(kind);
@@ -9851,8 +9854,8 @@ function financeTaskGripKey(event,handle,id){
 }
 function financeWeekTaskBlockForPoint(kind,point,weekView=''){
   const next=weekView==='next';
-  const currentTasks=financeWeekTasks(kind,point.start);
-  const overdue=next?[]:FINANCE_WEEK_TASKS.filter(task=>!task.deleted && !task.done && !Number(task.movedToStart) && task.kind===kind && Number(task.start)>0 && Number(task.start)<Number(point.start) && String(task.text||'').trim()).sort((a,b)=>Number(a.start)-Number(b.start));
+  const currentTasks=financeWeekTasks(kind,point.start).filter(task=>kind!=='releases'||(!task.done&&!RELEASE_TASK_SAVING.has(task.id)));
+  const overdue=next?[]:FINANCE_WEEK_TASKS.filter(task=>!task.deleted && !task.done && !Number(task.movedToStart) && task.kind===kind && (kind!=='releases'||!RELEASE_TASK_SAVING.has(task.id)) && Number(task.start)>0 && Number(task.start)<Number(point.start) && String(task.text||'').trim()).sort((a,b)=>Number(a.start)-Number(b.start));
   const chronological=taskChronologyEnabled(kind);
   const tasks=orderFinanceWeekTasks([...overdue,...currentTasks],chronological);
   const starredCount=tasks.filter(task=>task.starred&&!task.done).length;
@@ -10084,12 +10087,24 @@ async function toggleFinanceWeekTaskStar(taskId){
 async function toggleFinanceWeekTask(taskId,done){
   const task=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
   if(!task || !canManageFinanceTasks(task.kind) || !canEditFinanceTask(task)) return;
+  const releases=task.kind==='releases';
+  if(releases&&RELEASE_TASK_SAVING.has(taskId)) return;
   const item={...task,starred:done?false:Boolean(task.starred),done:Boolean(done),completedAt:done?Date.now():0,updatedAt:Date.now(),updatedBy:CURRENT?.email||''};
+  if(releases){
+    RELEASE_TASK_SAVING.add(taskId);
+    refreshFinanceWeekTaskBlock(task.kind);
+  }
+  let failure;
   try{
     await apiFetch('/store/push',{method:'POST',body:{ops:[{type:'upsert',collection:'chart_week_tasks',item}]}});
-    FINANCE_WEEK_TASKS[FINANCE_WEEK_TASKS.indexOf(task)]=item;
-    refreshFinanceWeekTaskBlock(item.kind);
-  }catch(error){ refreshFinanceWeekTaskBlock(task.kind); alert('Не удалось обновить дело: '+error.message); }
+    const index=FINANCE_WEEK_TASKS.findIndex(row=>row.id===taskId);
+    if(index>=0) FINANCE_WEEK_TASKS[index]=item;
+  }catch(error){ failure=error; }
+  finally{
+    if(releases) RELEASE_TASK_SAVING.delete(taskId);
+    refreshFinanceWeekTaskBlock(task.kind);
+  }
+  if(failure) alert('Не удалось обновить дело: '+failure.message);
 }
 function financeWeeksInYear(year){
   const week=7*86400000,offset=5*3600000;
