@@ -12507,7 +12507,7 @@ function renderWaMessageHtml(m, isGroup) {
 // Личный и групповой чаты сделки используют отдельные получатели и черновики.
 async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, contactName) {
   const admissions=deal.pipelineId===ASTANA;
-  const usesPllatoGreen=deal.pipelineId===PLLATO_START_PIPELINE;
+  const usesWaba=deal.pipelineId===PLLATO_START_PIPELINE;
   const pane = modal.querySelector('#dc-wa-pane');
   const body = modal.querySelector('#dc-wa-body');
   const input = modal.querySelector('#dc-wa-input');
@@ -12584,7 +12584,7 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       const button = document.createElement('button');
       button.className = 'tbtn tbtn-sm';
       button.textContent = state.isGroup ? '👥 ' + state.contactName
-        : state.waba ? 'История ' + PLLATO_WABA_LABEL : state.instanceId===PLLATO_WA_LEGACY_INSTANCE ? '💬 WhatsApp · Green API' : '💬 Личная переписка';
+        : state.readOnly ? 'История Green API' : state.waba ? PLLATO_WABA_LABEL : '💬 Личная переписка';
       button.setAttribute('aria-pressed', String(pane._waState === state));
       button.style.fontWeight = pane._waState === state ? '700' : '400';
       button.style.borderColor = pane._waState === state ? '#25D366' : '';
@@ -12633,13 +12633,21 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       const chats = instanceId ? (list.items||[]).filter(c=>String(c.instanceId)===instanceId) : list.items;
       return findWaRecipientChat(chats, rawChatId);
     };
-    const state = {rawChatId, canonicalChatId:null, phone:digits, instanceId:admissions?'720122810934':usesPllatoGreen?PLLATO_WA_LEGACY_INSTANCE:null, contactName, isGroup:false};
-    try {
-      const match = await findHistory(state.instanceId);
-      if (match) { state.canonicalChatId = match.id; state.instanceId = match.instanceId; }
-    } catch (e) { statusEl.textContent = e.message; }
-    states.push(state);
-    if (usesPllatoGreen) states.push({...state, canonicalChatId:null, instanceId:null, waba:true, readOnly:true, dealId});
+    const state = {rawChatId, canonicalChatId:null, phone:digits, instanceId:admissions?'720122810934':null, contactName, isGroup:false};
+    if (usesWaba) {
+      states.push({...state, waba:true, dealId});
+      findHistory(PLLATO_WA_LEGACY_INSTANCE).then(match => {
+        if (!match || !pane.isConnected) return;
+        states.push({...state, canonicalChatId:match.id, instanceId:match.instanceId, readOnly:true});
+        drawTabs();
+      }).catch(() => {});
+    } else {
+      try {
+        const match = await findHistory(state.instanceId);
+        if (match) { state.canonicalChatId = match.id; state.instanceId = match.instanceId; }
+        states.push(state);
+      } catch (e) { statusEl.textContent = e.message; }
+    }
   }
   if (!pane.isConnected) return;
   select(states[0] || null);
@@ -12670,16 +12678,16 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       const text = draft.trim();
       const file=state?.file;
       if (!state || state.readOnly || state.sending || (!text && !mediaUrl && !file)) return;
+      if (state.waba && (!text || file || mediaUrl)) return;
       state.sending = true;
       sendBtn.disabled = true;
       laterBtn.disabled = true;
       try {
-        if(file){
-          if(state.upload?.file!==file)state.upload={file,result:await uploadWaMediaFile(file,file.name)};
-          ({publicUrl:mediaUrl,fileName}=state.upload.result);
-        }
+        if(file){const upload=await uploadWaMediaFile(file,file.name);mediaUrl=upload.publicUrl;fileName=upload.fileName;}
         const idToken = await fbAuth.currentUser.getIdToken();
-        const data = await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
+        const data = state.waba
+          ? await requestDealWaba(WORKER_BASE_URL, idToken, state.dealId, {phone:state.phone, text})
+          : await fetch(`${WORKER_BASE_URL}/api/wa/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
           body: JSON.stringify({
