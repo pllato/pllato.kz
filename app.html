@@ -906,28 +906,21 @@ body {
 .sales-quick-link button, .sales-quick-link .sql-open { border:1px solid var(--line-2); background:transparent; color:var(--text-2); border-radius:8px; padding:6px 9px; font:700 11px/1.2 inherit; cursor:pointer; white-space:nowrap; text-decoration:none; }
 .sales-quick-link button:hover, .sales-quick-link .sql-open:hover { border-color:var(--bronze-deep); color:var(--bronze-deep); text-decoration:none; }
 .finance-charts.folded { margin-bottom: 18px; }
-.finance-charts.folded .fc-grid, .finance-charts.folded > .fc-releases, .finance-charts.folded > .fc-empty, .finance-charts.folded > .fc-status { display: none; }
-.fc-card.fc-releases { height:auto; margin-top:14px; display:grid; grid-template-columns:minmax(240px,1fr) minmax(0,2.5fr); column-gap:22px; align-items:start; }
-.fc-releases > :is(.fc-card-head,.fc-week-tasks) { grid-column:1 / -1; }
-.fc-releases > :is(.fc-manager-legend,.fc-plot,.fc-labels,.fc-notes) { grid-column:1; }
-.fc-releases > .fc-plot { height:auto; aspect-ratio:16 / 13; }
-.fc-releases > .fc-plot svg { position:absolute; inset:0; }
-.release-clients { grid-column:2; grid-row:2 / span 4; min-width:0; padding:10px 0 0; }
-.release-clients h3 { margin:0 0 10px; font-size:14px; }
-.release-client-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:start; }
-.release-client-lane { min-width:0; padding:10px; border:1px solid var(--line-2); border-radius:10px; background:var(--bg); }
-.release-client-lane h4 { display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin:0; color:var(--text); font-size:12px; }
+.finance-charts.folded .fc-grid, .finance-charts.folded > .fc-empty, .finance-charts.folded > .fc-status { display: none; }
+.release-content { min-width:0; }
+.release-clients { min-width:0; margin-top:12px; padding-top:10px; border-top:1px solid var(--line-2); }
+.release-clients h3 { margin:0 0 8px; font-size:13px; }
+.release-client-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; align-items:start; }
+.release-client-lane { min-width:0; border-top:2px solid var(--line-2); padding-top:5px; }
+.release-client-lane h4 { display:flex; align-items:baseline; justify-content:space-between; gap:3px; margin:0; color:var(--text); font-size:11px; line-height:1.2; }
 .release-client-lane h4 span { color:var(--text-2); font-variant-numeric:tabular-nums; }
-.release-client-lane ul { display:grid; gap:6px; list-style:none; padding:0; margin:8px 0 0; }
-.release-client-lane button { width:100%; min-height:36px; padding:7px 8px; text-align:left; overflow-wrap:anywhere; border:1px solid var(--line-2); border-radius:7px; background:var(--surface); color:var(--text); font:inherit; font-size:12px; font-weight:600; line-height:1.35; cursor:pointer; }
-.release-client-lane button:hover,.release-client-lane button:focus-visible { border-color:var(--bronze); color:var(--bronze-deep); }
-.release-client-lane small,.release-clients p { color:var(--text-2); font-size:11px; }
-.release-client-lane small { display:block; margin-top:3px; }
-@media(max-width:1000px) {
-  .fc-card.fc-releases { display:block; }
-  .fc-releases > :is(.fc-plot,.fc-labels) { width:min(100%,440px); }
-}
-@media(max-width:580px) { .release-client-columns { grid-template-columns:1fr; } }
+.release-client-lane ul { list-style:none; padding:0; margin:5px 0 0; }
+.release-client-lane li + li { border-top:1px solid var(--line-2); }
+.release-client-lane button { width:100%; min-height:34px; padding:5px 2px; text-align:left; border:0; border-radius:4px; background:transparent; color:var(--text); font:inherit; font-size:11px; line-height:1.25; cursor:pointer; }
+.release-client-lane button:hover,.release-client-lane button:focus-visible { background:var(--surface-2); color:var(--bronze-deep); }
+.release-client-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.release-client-lane small,.release-clients p { color:var(--text-2); font-size:10px; }
+.release-client-lane small { display:block; margin-top:2px; }
 .lead-analytics-slot { margin:28px 0 8px; }
 .lead-analytics-slot:empty { display:none; }
 .lead-analytics-slot.finance-folded { display:none; }
@@ -951,6 +944,7 @@ body {
 .task-chat{border-top:1px solid var(--line-2);padding:16px 24px}.task-chat header{display:flex;align-items:center;justify-content:space-between;gap:12px}.task-chat h4{margin:0;font-size:14px}.task-chat header button,.task-chat [data-older]{border:0;background:none;color:var(--bronze-deep);font:inherit;cursor:pointer;font-size:12px}.task-chat-list{max-height:230px;overflow:auto;margin:12px 0;overscroll-behavior:contain}.task-chat article{padding:10px 0;border-bottom:1px solid var(--line-2)}.task-chat article small{color:var(--text-3);font-size:11px}.task-chat article p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}.task-chat-empty,.task-chat [data-status]{font-size:12px;color:var(--text-3)}.task-chat form{display:flex;align-items:flex-end;gap:8px}.task-chat textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line-2);border-radius:8px;padding:10px;font:inherit;font-size:13px}.task-chat form button{border:0;border-radius:8px;background:var(--navy);color:white;padding:10px 14px;cursor:pointer}.task-chat button:disabled{opacity:.5}#financeWeekTaskOvl .money-modal{max-height:90vh;overflow:auto}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .fc-week-tasks { min-width:0; max-width:100%; box-sizing:border-box; }
 .fc-aligned-grid > .fc-card > .fc-week-tasks,
+.fc-aligned-grid > .fc-card > .release-content,
 .fc-aligned-grid > .fc-card > .social-daily { grid-row:6; align-self:start; }
 .fc-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding-bottom:6px; }
 .fc-card-head > div:first-child { min-width:0; flex:1; }
@@ -9418,8 +9412,9 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
   dialog.className='fc-fullscreen';
   dialog.setAttribute('aria-label',source.querySelector('.fc-card-title')?.textContent||'График');
   const card=source.cloneNode(true);
-  card.classList.remove('fc-releases');
-  card.querySelectorAll('.fc-card-actions,.fc-notes,.release-clients').forEach(node=>node.remove());
+  card.querySelectorAll('.fc-card-actions,.fc-notes').forEach(node=>node.remove());
+  const releaseContent=card.querySelector('.release-content');
+  if(releaseContent) releaseContent.replaceWith(releaseContent.querySelector('.fc-week-tasks'));
   const close=document.createElement('button');
   close.type='button';close.className='fc-access fc-close';close.textContent='Свернуть ✕';
   close.setAttribute('aria-label','Закрыть полноэкранный график');
@@ -9517,9 +9512,9 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
     mobileNav.addEventListener('click',updateMini);updateMini();
     card.append(mini,mobileNav,workspace);
   }
-  const panel=source.closest('.finance-charts');
-  const chartSelector=':scope > .fc-grid > .fc-card, :scope > .fc-releases';
-  const siblings=[...(panel?.querySelectorAll(chartSelector)||[])];
+  const grid=source.closest('.fc-grid');
+  const containerId=source.closest('.finance-charts')?.id;
+  const siblings=[...(grid?.querySelectorAll(':scope > .fc-card')||[])];
   const index=siblings.indexOf(source);
   if(siblings.length>1){
     const navigation=document.createElement('nav');
@@ -9531,8 +9526,8 @@ function openChartFullscreen(button,{mobileView='current',miniPosition=null}={})
       option.selected=i===index;picker.appendChild(option);
     });
     const switchTo=i=>{
-      const livePanel=panel?.id?document.getElementById(panel.id):panel;
-      const target=livePanel?.querySelectorAll(chartSelector)[i];
+      const liveGrid=containerId?document.getElementById(containerId)?.querySelector('.fc-grid'):grid;
+      const target=liveGrid?.querySelectorAll(':scope > .fc-card')[i];
       const trigger=target?.querySelector('.fc-card-actions button');
       if(!trigger)return;
       const view=card.querySelector('.fc-fullscreen-workspace')?.dataset.mobileView||'current';
@@ -9587,7 +9582,7 @@ function namespaceFullscreenTaskIds(root){
 function chartFullscreenButton(){
   return '<button type="button" class="fc-access fc-expand" aria-label="Развернуть график на весь экран" onclick="openChartFullscreen(this)" title="Развернуть график на весь экран">⛶ На весь экран</button>';
 }
-function financeChartCard(kind,series,{releaseClients=false}={}){
+function financeChartCard(kind,series){
   const meta=FINANCE_CHART_META[kind];
   const periodMeta=financeChartPeriodMeta();
   const access=canSeeProjectMoney()?`<button class="fc-access" title="Настройки графика" aria-label="Настройки графика" onclick="${kind==='social'?'openSocialAccess()':`openFinanceAccess('${kind}')`}">Настройки</button>`:'';
@@ -9597,14 +9592,15 @@ function financeChartCard(kind,series,{releaseClients=false}={}){
   const notes=noted.length
     ? `<div class="fc-notes">${noted.slice(-3).reverse().map(comment=>`<button class="fc-note-chip" onclick="openFinancePointDetails('${kind}',${Number(comment.start)},${Number(comment.end)||0},${Number(comment.value)||0})" title="${mEsc(comment.text)}"><span class="d">● ${mEsc(comment.label)}</span><span class="t">${mEsc(comment.text)}</span></button>`).join('')}</div>`
     : '';
-  return `<article class="fc-card${releaseClients?' fc-releases':''}">
+  const tasks=kind==='social'?socialDailyBlock():financeWeekTaskBlock(kind,series);
+  const showClients=kind==='releases'&&canSeeProjectMoney();
+  return `<article class="fc-card">
     <div class="fc-card-head"><div><div class="fc-card-title">${meta.title}</div><div class="fc-card-sub">${meta.sub} · ${periodMeta.suffix}</div></div><div class="fc-card-actions">${chartFullscreenButton()}${access}</div></div>
     ${kepModel?`<div class="fc-manager-legend fc-kep-legend" data-kep-chart>${kepChartLegend(series,kepModel)}</div>`:financeManagerLegend(kind)}
     <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series,kepModel?.activityLines)}</div>
     <div class="fc-labels">${series.map(s=>`<span>${mEsc(s.label)}</span>`).join('')}</div>
     ${notes}
-    ${releaseClients?`<section class="release-clients" aria-label="Текущие клиенты">${releaseClientsMarkup()}</section>`:''}
-    ${kind==='social'?socialDailyBlock():financeWeekTaskBlock(kind,series)}
+    ${showClients?`<div class="release-content">${tasks}<section class="release-clients" aria-label="Текущие клиенты">${releaseClientsMarkup()}</section></div>`:tasks}
   </article>`;
 }
 
@@ -9653,7 +9649,7 @@ function releaseClientsMarkup(){
   }
   const lanes=columns.map(({title,rows})=>{
     rows.sort((a,b)=>a.dueAt-b.dueAt||a.name.localeCompare(b.name,'ru'));
-    const items=rows.map(({id,name,dueAt})=>`<li><button type="button" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')">${mEsc(name)}${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
+    const items=rows.map(({id,name,dueAt})=>`<li><button type="button" title="${mEsc(name)}" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')"><span class="release-client-name">${mEsc(name)}</span>${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
     return `<section class="release-client-lane"><h4>${title} <span>${rows.length}</span></h4>${items?`<ul>${items}</ul>`:'<p>Нет клиентов</p>'}</section>`;
   });
   return `${heading}<div class="release-client-columns">${lanes.join('')}</div>`;
@@ -10416,12 +10412,10 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
       +'</span><button type="button" onclick="renderFinanceCharts()">Обновить</button></div>'
     : '';
   const position=captureFinanceChartPosition(el);
-  const releaseClients=kinds.includes('releases')&&canSeeProjectMoney();
   el.innerHTML='<div class="sales-quick-link" id="salesQuickLink"></div>'
     +status
     +financeChartsHeader()
-    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')&&!releaseClients?financeChartCard('releases',data.charts.releases):'')+'</div>'
-    +(releaseClients?financeChartCard('releases',data.charts.releases,{releaseClients}):'');
+    +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
   const analyticsSlot=document.getElementById('leadAnalyticsSlot');
   if(analyticsSlot){
     analyticsSlot.innerHTML=kinds.includes('inquiries')&&kinds.includes('kep')?leadAnalyticsShell():'';
