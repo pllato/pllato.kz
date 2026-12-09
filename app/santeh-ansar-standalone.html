@@ -1,0 +1,717 @@
+<!doctype html>
+<!--
+  Автономная версия демо «Аквалиния · заявки с объектов, склад сантехники по ячейкам, инструмент под отчёт, 1С · демо».
+  Один файл: разметка, стили, логика и картинки внутри. Интернет не нужен —
+  шрифты подгружаются при наличии сети, иначе берутся системные.
+  Собирается скриптом tools/sales-kit/scripts/standalone.py из app/santeh-ansar.html.
+-->
+<html lang="ru"><head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>Аквалиния · заявки с объектов, склад сантехники по ячейкам, инструмент под отчёт, 1С · демо (автономный файл)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230e3a48'/><path d='M50 14C38 32 28 44 28 58a22 22 0 0 0 44 0C72 44 62 32 50 14z' fill='none' stroke='%23c9822f' stroke-width='8'/><path d='M14 80h72' stroke='%23c9822f' stroke-width='8'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --pet:#0e3a48;--pet2:#14505f;--pet3:#2b6b7a;--petl:#e1edf0;
+ --br:#c9822f;--brd:#9b5f1c;--brl:#f6e8d6;
+ --paper:#f4f5f3;--card:#fff;--text:#17242a;--muted:#5a6a70;--muted2:#93a1a6;--line:#d9e0e1;--line2:#bfcacc;
+ --ok:#2d7a4e;--okl:#dcefe3;--bad:#b23b2e;--badl:#f6dfdb;--warn:#8a5c0c;--warnl:#f6ebcf;--vio:#5b4c9a;--viol:#e7e3f5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:'Golos Text',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.mono,.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;font-size:.92em}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit}
+/* ===== вход: «паспорт объекта» ===== */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.25fr) 430px}
+.gate-l{background:var(--pet);color:#e9f1f3;padding:46px 58px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.gate-l:after{content:"";position:absolute;right:-60px;bottom:-60px;width:360px;height:360px;border:2px solid rgba(201,130,47,.25);border-radius:50%}
+.glogo{display:flex;gap:14px;align-items:center;margin-bottom:26px}
+.glogo b{display:block;font-size:20px;letter-spacing:.1em}.glogo small{display:block;font-size:12px;color:var(--br);font-family:'JetBrains Mono',monospace}
+.gtag{align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:12px;color:#a9c3ca;border:1px solid var(--pet3);padding:3px 8px;margin-bottom:16px}
+.gate-l h1{font-size:34px;line-height:1.15;max-width:700px;margin-bottom:16px;font-weight:800}
+.gate-l h1 em{font-style:normal;color:var(--br)}
+.gate-l p{max-width:640px;color:#c4d5da;font-size:15px}
+.gflow{display:flex;flex-wrap:wrap;gap:0;margin-top:26px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.gflow span{padding:6px 10px;border:1px solid var(--pet3);margin:0 -1px -1px 0;color:#e9f1f3}
+.gflow span.b{background:var(--br);border-color:var(--br);color:#fff}
+.gstat{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;margin-top:24px}
+.gstat div{padding:0 28px 0 0}.gstat small{display:block;color:#8fb0b8;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.gstat b{font-size:24px;font-family:'JetBrains Mono',monospace}
+.gate-r{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:34px 24px}
+.lform{width:100%;max-width:370px}.lform h2{font-size:22px;margin-bottom:4px}.lform>p{color:var(--muted);margin-bottom:14px;font-size:13px}
+.role{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:var(--card);margin-bottom:7px;cursor:pointer;border-left:4px solid var(--line)}
+.role:hover{border-left-color:var(--br)}
+.rav{width:36px;height:36px;display:grid;place-items:center;background:var(--petl);color:var(--pet);font-weight:700;font-size:12px;flex:none;font-family:'JetBrains Mono',monospace;border-radius:50%}
+.role b{display:block;font-size:14px}.role span{font-size:12px;color:var(--muted)}
+.lnote{margin-top:12px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:10px}.lnote b{display:block;color:var(--text)}
+/* ===== каркас: светлое дерево слева ===== */
+.app{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100vh}
+.app>div{min-width:0}
+.main select{max-width:100%}.g2>*,.g3>*,.g12>*,.g21>*,.phwrap>*{min-width:0}.path div{word-break:break-word}
+.tree{background:var(--card);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column}
+.tbrand{display:flex;gap:10px;align-items:center;padding:16px 16px 14px;border-bottom:1px solid var(--line)}
+.tbrand b{display:block;font-size:14px;letter-spacing:.08em;color:var(--pet)}.tbrand small{display:block;font-size:10.5px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+#tree{padding:8px 0 16px;flex:1}
+.tsec{padding:10px 16px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;gap:8px}
+.tsec i{font-style:normal;font-family:'JetBrains Mono',monospace;color:var(--br)}
+.tit{display:block;padding:6px 16px 6px 34px;font-size:13.5px;color:var(--text);cursor:pointer;position:relative}
+.tit:before{content:"";position:absolute;left:21px;top:0;bottom:0;border-left:1px solid var(--line2)}
+.tit:hover{background:var(--petl)}
+.tit.on{background:var(--petl);color:var(--pet);font-weight:700}
+.tit.on:after{content:"";position:absolute;left:18px;top:50%;width:7px;height:7px;margin-top:-3px;background:var(--br);border-radius:50%}
+.tfoot{border-top:1px solid var(--line);padding:12px 16px;font-size:11.5px;color:var(--muted)}
+.top{display:flex;align-items:center;gap:12px;padding:10px 24px;background:var(--pet);color:#e8f0f2;position:sticky;top:0;z-index:30}
+.crumb{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crumb b{color:#fff}
+.mtog{display:none;background:transparent;border:1px solid var(--pet3);color:#fff;padding:5px 9px}
+.ib{background:var(--br);border:0;color:#fff;padding:7px 12px;font-size:12px;font-weight:700}
+.rsel{border:1px solid var(--pet3);background:var(--pet2);color:#fff;padding:6px;font-size:12px;max-width:200px}
+.me{width:32px;height:32px;display:grid;place-items:center;background:var(--br);color:#fff;font-weight:700;font-size:12px;font-family:'JetBrains Mono',monospace;border-radius:50%;flex:none}
+.main{padding:22px 26px 60px;max-width:1340px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ph1{font-size:23px;font-weight:800;margin-bottom:2px}.psub{color:var(--muted);margin-bottom:16px;max-width:900px}
+/* ===== элементы ===== */
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--line);background:var(--card);margin-bottom:16px}
+.strip>div{padding:11px 14px;border-right:1px solid var(--line)}.strip>div:last-child{border-right:0}
+.strip small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.strip b{display:block;font-size:22px;font-family:'JetBrains Mono',monospace;font-weight:700}.strip i{font-style:normal;font-size:12px;color:var(--muted)}
+.strip .bd b{color:var(--bad)}.strip .gd b{color:var(--ok)}.strip .wr b{color:var(--warn)}
+.box{background:var(--card);border:1px solid var(--line);padding:14px 16px;margin-bottom:16px}
+.box h3{font-size:15px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.box h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g12{display:grid;grid-template-columns:1fr 2fr;gap:16px}.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--pet);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t tr[onclick]{cursor:pointer}.t tr[onclick]:hover td{background:var(--petl)}
+.t .r,.t th.r{text-align:right;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.t tr.sel td{background:var(--brl)}
+.tg{display:inline-block;font-size:11.5px;padding:1px 7px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.tg.ok{border-color:var(--ok);color:var(--ok)}.tg.bad{border-color:var(--bad);color:var(--bad)}.tg.wr{border-color:var(--warn);color:var(--warn)}.tg.pt{border-color:var(--pet);color:var(--pet)}.tg.br{border-color:var(--brd);color:var(--brd)}.tg.vi{border-color:var(--vio);color:var(--vio)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted2);vertical-align:1px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.wr{background:var(--warn)}.dot.pt{background:var(--pet3)}.dot.br{background:var(--br)}
+.bar{height:7px;background:var(--line);position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--pet3)}.bar.br i{background:var(--br)}.bar.bad i{background:var(--bad)}.bar.ok i{background:var(--ok)}
+.bt{border:1px solid var(--line2);background:var(--card);padding:6px 11px;font-size:13px;color:var(--text)}
+.bt:hover{border-color:var(--pet)}
+.bt.p{background:var(--pet);color:#fff;border-color:var(--pet)}.bt.b{background:var(--br);color:#fff;border-color:var(--br)}.bt.d{color:var(--bad);border-color:var(--bad)}.bt.s{padding:3px 8px;font-size:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns.l{justify-content:flex-end}
+.hint{font-size:12.5px;color:var(--muted);border-left:3px solid var(--br);padding:6px 10px;background:var(--card);margin-bottom:14px}.hint b{color:var(--text)}
+.said{background:var(--brl);border-left:4px solid var(--br);padding:9px 12px;margin-bottom:14px;font-size:13px}.said b{display:block;font-size:10.5px;letter-spacing:.08em;color:var(--brd);font-family:'JetBrains Mono',monospace}.said i{display:block}.said .sa{margin-top:4px;color:var(--pet);font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12px}.rt{text-align:right}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13px}.kv span{color:var(--muted)}
+/* канбан */
+.kan{display:grid;grid-template-columns:repeat(7,minmax(136px,1fr));gap:7px;overflow-x:auto;padding-bottom:6px}
+.kcol{background:#eaefef;padding:8px;min-height:240px}
+.kcol h4{font-size:12px;text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between;margin-bottom:8px;color:var(--pet)}
+.kc{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pet3);padding:8px 9px;margin-bottom:8px;cursor:pointer;font-size:12.5px}
+.kc:hover{border-color:var(--pet)}
+.kc.tool{border-left-color:var(--vio)}.kc.late{border-left-color:var(--bad)}.kc.lock b:after{content:" 🔒";font-size:10px}
+.kc b{display:block;font-family:'JetBrains Mono',monospace;font-size:12px}.kc span{display:block;color:var(--muted);font-size:12px}
+/* путь заявки */
+.path{display:flex;flex-wrap:wrap;margin:6px 0 14px}
+.path div{flex:1;min-width:104px;padding:8px 10px;border:1px solid var(--line);background:var(--card);margin-right:-1px;font-size:12px;position:relative}
+.path div b{display:block;font-size:12.5px}
+.path div.dn{background:var(--petl);border-color:var(--pet3)}.path div.nw{background:var(--br);color:#fff;border-color:var(--br)}.path div.er{background:var(--badl);border-color:var(--bad)}
+/* телефон */
+.phwrap{display:grid;grid-template-columns:390px minmax(0,1fr);gap:22px;align-items:start}
+.phone{width:380px;max-width:100%;border:10px solid var(--text);border-radius:30px;background:var(--paper);overflow:hidden}
+.pst{background:var(--pet);color:#fff;font-size:11px;padding:6px 16px;display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace}
+.phd{background:var(--pet);color:#fff;padding:6px 16px 12px}.phd b{display:block;font-size:16px}.phd small{color:#b9d0d6}
+.pbody{padding:12px;min-height:480px}
+.ptabs{display:flex;border-top:1px solid var(--line);background:var(--card)}
+.ptabs a{flex:1;text-align:center;padding:9px 4px;font-size:11.5px;color:var(--muted);cursor:pointer}.ptabs a.on{color:var(--pet);font-weight:700;box-shadow:inset 0 3px 0 var(--br)}
+.pc{background:var(--card);border:1px solid var(--line);padding:10px;margin-bottom:8px;cursor:pointer}
+.pc b{display:block}.pc span{font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{border:1px solid var(--line2);background:var(--card);padding:4px 10px;font-size:12px;border-radius:16px;cursor:pointer}.chip.on{background:var(--pet);color:#fff;border-color:var(--pet)}
+.pin{width:100%;border:1px solid var(--line2);padding:9px 10px;background:var(--card);margin-bottom:8px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.line .q{display:flex;align-items:center;gap:6px;flex:none}.line .q button{width:28px;height:28px;border:1px solid var(--line2);background:var(--card)}
+.line .q b{min-width:30px;text-align:center;font-family:'JetBrains Mono',monospace}
+.bigb{display:block;width:100%;padding:12px;border:0;background:var(--br);color:#fff;font-weight:700;font-size:15px;margin-top:10px}
+.bigb.p{background:var(--pet)}.bigb.g{background:var(--card);color:var(--text);border:1px solid var(--line2)}
+.scanbox{border:2px dashed var(--pet3);padding:14px;text-align:center;background:var(--card);margin:8px 0}
+.scanbox b{display:block;font-family:'JetBrains Mono',monospace;font-size:20px;color:var(--pet)}
+.okmsg{background:var(--okl);border-left:4px solid var(--ok);padding:8px 10px;font-size:13px;margin:8px 0}.errmsg{background:var(--badl);border-left:4px solid var(--bad);padding:8px 10px;font-size:13px;margin:8px 0}.wrmsg{background:var(--warnl);border-left:4px solid var(--warn);padding:8px 10px;font-size:13px;margin:8px 0}
+.photo{display:inline-grid;place-items:center;width:62px;height:62px;border:1px dashed var(--line2);background:#eef2f2;font-size:11px;color:var(--muted);margin-right:6px}
+/* склад */
+.wmap{background:var(--card);border:1px solid var(--line)}
+.zone{cursor:pointer}.zone:hover rect.zr{stroke:var(--br);stroke-width:3}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.cell{border:1px solid var(--line);background:var(--card);padding:6px;font-size:11.5px;cursor:pointer}.cell b{display:block;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--pet)}
+.cell.em{background:#f0f2f2;color:var(--muted2)}.cell.lo{border-color:var(--warn)}.cell.nw{border-color:var(--bad);background:var(--badl)}
+.label{width:330px;max-width:100%;border:2px solid var(--text);background:#fff;padding:10px 12px;font-size:12px}
+.label .ln1{font-weight:700;font-size:13.5px}.label .cd{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;margin-top:4px}
+/* модалка, тост */
+.mbg{position:fixed;inset:0;background:rgba(14,30,36,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbg.show{display:flex}
+.modal{background:var(--card);max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:5px solid var(--br)}
+.modal h3{font-size:18px}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pet);color:#fff;padding:11px 16px;font-size:13px;max-width:620px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60;border-left:4px solid var(--br)}
+.toast.show{opacity:1}
+.pdf{border:1px solid var(--line2);background:#fff;padding:14px 16px;font-size:12px;max-width:620px}
+.pdf h4{font-size:14px;margin-bottom:6px}.pdf table{width:100%;border-collapse:collapse}.pdf td,.pdf th{border:1px solid #c9d0d1;padding:3px 5px;font-size:11.5px}
+@media (max-width:1150px){.phwrap{grid-template-columns:1fr}.phone{margin:0 auto}.g3{grid-template-columns:1fr 1fr}.g12,.g21{grid-template-columns:1fr}}
+@media (max-width:900px){
+ .gate{grid-template-columns:1fr}.gate-l{padding:28px 18px}.gate-l h1{font-size:25px}.gstat{grid-template-columns:repeat(2,auto);gap:8px}
+ .app{grid-template-columns:1fr}
+ .tree{position:fixed;left:0;top:0;width:280px;max-width:86vw;z-index:45;transform:translateX(-100%);transition:.2s;box-shadow:0 0 0 100vmax rgba(0,0,0,0)}
+ .tree.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+ .mtog{display:block}.top{padding:8px 12px;gap:8px}.rsel{max-width:120px}.ib{padding:6px 8px}
+ .main{padding:14px 12px 50px}
+ .g2,.g3{grid-template-columns:1fr}.kv{grid-template-columns:1fr}
+ .phone{border-width:0;border-radius:0;width:100%}
+ .strip{grid-template-columns:1fr 1fr}.strip>div{border-bottom:1px solid var(--line)}
+ .path div{min-width:46%}
+ .kan{grid-template-columns:repeat(7,200px)}
+}
+@media print{.tree,.top{display:none}.app{display:block}}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gate-l">
+  <div class="glogo"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#14505f"/><path d="M50 14C38 32 28 44 28 58a22 22 0 0 0 44 0C72 44 62 32 50 14z" fill="none" stroke="#c9822f" stroke-width="7"/><path d="M14 82h72" stroke="#c9822f" stroke-width="7"/></svg><div><b>АКВАЛИНИЯ</b><small>группа · стройка и автополив + магазины сантехники</small></div></div>
+  <span class="gtag">демо для Ансара · по встрече 09.12.2026</span>
+  <h1>Заявка с объекта — с телефона, <em>проще чем в WhatsApp</em>. Магазин собирает по ячейкам, накладная из 1С видна всем, объект принимает построчно.</h1>
+  <p>16 начальников участков больше не пишут в общий чат: каждый подаёт заявку, видит её статус и может править, пока её не взяли в работу. Менеджер магазина выписывает реализацию в 1С, накладная сразу у склада, водителя и прораба. Инструмент — отдельной заявкой и под отчёт. Склад 5–7 тыс. позиций — по зонам, ячейкам и штрихкодам. Каждый косяк привязан к человеку: премия или штраф.</p>
+  <div class="gflow"><span>Заявка с объекта</span><span>Взята в работу 🔒</span><span>Накладная 1С</span><span>Сборка по ячейкам</span><span>Отгружено</span><span class="b">Приём по накладной</span></div>
+  <div class="gstat"><div><small>экранов</small><b>22</b></div><div><small>ролей</small><b>6</b></div><div><small>объектов</small><b>16</b></div><div><small>позиций</small><b>6 400</b></div></div>
+ </div>
+ <div class="gate-r"><div class="lform"><h2>Вход</h2><p>Выберите роль — у каждой свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Руководству — «Пульт» и «KPI: премии и штрафы». Начальнику участка — телефон: заявка, статус, приёмка по накладной, мой инструмент. Кнопка ▶ Сценарий проведёт по пути: заявка → накладная 1С → сборка → приёмка с расхождением → штраф. Компании, люди и цифры вымышленные.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <aside class="tree" id="treebox">
+  <div class="tbrand"><svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#0e3a48"/><path d="M50 14C38 32 28 44 28 58a22 22 0 0 0 44 0C72 44 62 32 50 14z" fill="none" stroke="#c9822f" stroke-width="8"/><path d="M14 82h72" stroke="#c9822f" stroke-width="8"/></svg><div><b>АКВАЛИНИЯ</b><small>заявки · склад · 1С</small></div></div>
+  <nav id="tree"></nav>
+  <div class="tfoot">Данные вымышленные. Сервер и 1С — ваши, код передаётся вам.</div>
+ </aside>
+ <div>
+  <header class="top"><button class="mtog" onclick="document.getElementById('treebox').classList.toggle('open')" aria-label="Меню">☰</button><div class="crumb" id="crumb"></div><button class="ib" onclick="tour()">▶ Сценарий</button><select class="rsel" id="rsel" aria-label="Роль"></select><div class="me" id="me">АП</div></header>
+  <main class="main"><h1 id="ttl" class="vh">Аквалиния</h1><div id="content"></div></main>
+ </div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt p" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// Аквалиния — демо для группы «стройка + магазины инженерной сантехники» (Ансар, Астана). Компании, люди и цифры вымышленные.
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n));
+const tg=n=>fmt(n)+' ₸';
+const mln=n=>(n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн ₸';
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const bar=(w,c)=>`<div class="bar ${c||''}"><i style="width:${Math.max(2,Math.min(100,w))}%"></i></div>`;
+const said=(q,a)=>`<div class="said"><b>АНСАР, ВСТРЕЧА 09.12</b><i>«${q}»</i>${a?`<div class="sa">${a}</div>`:''}</div>`;
+const tbl=(h,rows)=>`<div class="tw"><table class="t"><thead><tr>${h.map(x=>`<th${x[0]==='>'?' class="r"':''}>${x.replace(/^>/,'')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+const strip=a=>`<div class="strip">${a.map(x=>`<div class="${x[3]||''}"><small>${x[0]}</small><b>${x[1]}</b>${x[2]?`<i>${x[2]}</i>`:''}</div>`).join('')}</div>`;
+const hint=t=>`<div class="hint"><b>Как это работает:</b> ${t}</div>`;
+const tag=(t,c)=>`<span class="tg ${c||''}">${t}</span>`;
+const head=(t,s)=>`<div class="ph1">${t}</div><div class="psub">${s}</div>`;
+
+const SEC=[
+ {k:'own',n:'Руководству',sub:[['dash','Пульт группы'],['kpi','KPI: премии и штрафы'],['ic','Магазин → стройка: продажи по объектам']]},
+ {k:'req',n:'Заявки с объектов',sub:[['kanban','Канбан заявок'],['card','Карточка заявки'],['objs','16 объектов'],['tools','Инструмент под отчёт']]},
+ {k:'mob',n:'Телефон начальника участка',sub:[['mnew','Новая заявка'],['mmy','Мои заявки и приёмка'],['mtool','Мой инструмент']]},
+ {k:'wh',n:'Склад магазинов',sub:[['map','Карта зон и ячеек'],['nom','Номенклатура'],['item','Карточка товара'],['inc','Приход и размещение'],['move','Перемещения между складами'],['inv','Инвентаризация по зонам'],['labels','Этикетки и штрихкоды']]},
+ {k:'tsd',n:'Телефон склада и водителя',sub:[['pick','Сборка по ячейкам'],['drv','Маршрут водителя']]},
+ {k:'sys',n:'1С и запуск',sub:[['c1','Обмен с 1С'],['pos','Касса магазина · опция'],['launch','Стоимость и запуск']]}
+];
+const SECOF={},SUBN={},ALL=[];SEC.forEach(s=>s.sub.forEach(x=>{SECOF[x[0]]=s.k;SUBN[x[0]]=x[1];ALL.push(x[0])}));
+const ROLES={
+ 'Руководство':{av:'АП',n:'Ансар',note:'всё: пульт, KPI, заявки, склад, инструмент, 1С',s:ALL.slice()},
+ 'Начальник участка':{av:'ЕС',n:'Ерлан, ЖК «Есиль Парк»',note:'телефон: заявка, статус, приёмка по накладной, мой инструмент',s:['mnew','mmy','mtool','card']},
+ 'Менеджер магазина':{av:'АЙ',n:'Айдос',note:'канбан заявок, накладные 1С, объекты, инструмент, остатки',s:['kanban','card','objs','tools','nom','item','move','ic','c1','pos']},
+ 'Кладовщик':{av:'БК',n:'Бекзат',note:'телефон: сборка по ячейкам, приход, перемещения, инвентаризация',s:['pick','map','nom','item','inc','move','inv','labels','card']},
+ 'Водитель':{av:'НБ',n:'Нурбол',note:'маршрут по объектам, накладные, отметка «отгружено»',s:['drv','card']},
+ 'Бухгалтер · 1С':{av:'ГМ',n:'Гульнара',note:'обмен с 1С, межфирменные продажи, инструмент, KPI',s:['c1','ic','card','kanban','tools','kpi','objs']}
+};
+let role='Руководство',cur='dash';
+function allowed(k){return ROLES[role].s.indexOf(k)>=0}
+
+/* ---------- склады ---------- */
+const WH=['Центральный склад · Промзона','Магазин на Абая','Магазин · Левый берег'];
+/* ---------- номенклатура: срез из 6 400 позиций ----------
+ [арт, наименование, группа, ед, розница, себест, остатки [центр, Абая, Левый], мин, ячейка, штрихкод] */
+const IT=[
+ ['AQ-10020','Труба PPR PN20 Ø20','Трубы','м',420,300,[1840,260,180],600,'A-01-1','4870012100205'],
+ ['AQ-10025','Труба PPR PN20 Ø25','Трубы','м',610,440,[1260,180,140],500,'A-01-2','4870012100250'],
+ ['AQ-10032','Труба PPR PN20 Ø32','Трубы','м',980,705,[420,60,40],400,'A-01-3','4870012100328'],
+ ['AQ-11032','Труба ПНД ПЭ100 SDR17 Ø32','Трубы','м',540,385,[3600,0,0],1500,'A-02-1','4870012110324'],
+ ['AQ-11063','Труба ПНД ПЭ100 SDR17 Ø63','Трубы','м',1890,1360,[980,0,0],600,'A-02-2','4870012110638'],
+ ['AQ-11110','Труба ПНД ПЭ100 SDR17 Ø110','Трубы','м',4950,3570,[240,0,0],300,'A-02-3','4870012111109'],
+ ['AQ-12110','Труба канализационная ПП Ø110, 2 м','Трубы','шт',3200,2290,[160,24,18],60,'A-03-1','4870012121107'],
+ ['AQ-20020','Муфта PPR Ø20','Фитинги','шт',60,38,[2400,600,420],800,'B-01-1','4870012200202'],
+ ['AQ-20125','Угол 90° PPR Ø25','Фитинги','шт',95,61,[1900,380,300],700,'B-01-2','4870012201254'],
+ ['AQ-20232','Тройник PPR Ø32','Фитинги','шт',210,139,[640,120,90],300,'B-01-3','4870012202329'],
+ ['AQ-21032','Муфта компрессионная ПНД Ø32','Фитинги','шт',690,470,[820,90,60],300,'B-02-1','4870012210324'],
+ ['AQ-21063','Тройник компрессионный ПНД Ø63','Фитинги','шт',3400,2380,[96,8,6],60,'B-02-2','4870012210638'],
+ ['AQ-21110','Муфта электросварная ПЭ Ø110','Фитинги','шт',6800,4830,[22,0,0],30,'B-02-3','4870012211109'],
+ ['AQ-22025','Переходник PPR Ø25 × 3/4" НР','Фитинги','шт',620,420,[510,140,110],200,'B-03-1','4870012220255'],
+ ['AQ-30015','Кран шаровый 1/2" ВВ, латунь','Арматура','шт',2900,2030,[380,90,70],150,'C-01-1','4870012300155'],
+ ['AQ-30025','Кран шаровый 1" ВН, латунь','Арматура','шт',6400,4500,[140,30,22],60,'C-01-2','4870012300254'],
+ ['AQ-31020','Кран PPR Ø20','Арматура','шт',1850,1270,[260,70,50],100,'C-01-3','4870012310208'],
+ ['AQ-32050','Задвижка чугунная Ду50','Арматура','шт',38500,27900,[12,0,0],6,'C-02-1','4870012320504'],
+ ['AQ-33020','Обратный клапан 3/4"','Арматура','шт',3100,2150,[170,40,30],60,'C-02-2','4870012330206'],
+ ['AQ-40016','Капельная трубка 16 мм, шаг 30 см','Автополив','м',85,57,[14500,0,0],6000,'D-01-1','4870012400165'],
+ ['AQ-40500','Капельная лента 16 мм, бухта 500 м','Автополив','шт',24500,17400,[18,2,2],10,'D-01-2','4870012405009'],
+ ['AQ-41004','Дождеватель роторный, радиус 6–10 м','Автополив','шт',5900,4100,[310,20,16],120,'D-02-1','4870012410041'],
+ ['AQ-41012','Форсунка веерная 12A','Автополив','шт',1450,990,[880,60,40],300,'D-02-2','4870012410126'],
+ ['AQ-42006','Клапан электромагнитный 1", 24V','Автополив','шт',18900,13400,[46,4,2],30,'D-03-1','4870012420064'],
+ ['AQ-43006','Контроллер полива на 6 зон','Автополив','шт',62000,44300,[9,1,1],6,'D-03-2','4870012430063'],
+ ['AQ-44016','Стартовый коннектор 16 мм','Автополив','шт',240,155,[4200,0,0],1500,'D-04-1','4870012440161'],
+ ['AQ-50025','Насос циркуляционный 25-60 180','Насосы и отопление','шт',54000,38800,[14,3,2],8,'E-01-1','4870012500254'],
+ ['AQ-51045','Насос дренажный 0,45 кВт','Насосы и отопление','шт',39500,28300,[11,2,1],6,'E-01-2','4870012510451'],
+ ['AQ-52010','Коллектор отопления на 10 выходов','Насосы и отопление','шт',71000,51100,[6,1,0],4,'E-02-1','4870012520108'],
+ ['AQ-53500','Радиатор биметалл 500/100, 10 секций','Насосы и отопление','шт',48000,34600,[40,6,4],20,'E-03-1','4870012535003'],
+ ['AQ-60019','Лента ФУМ 19 мм','Расходники и СИЗ','шт',180,105,[1200,300,260],400,'F-01-1','4870012600190'],
+ ['AQ-60027','Хомут червячный 16–27 мм','Расходники и СИЗ','шт',90,52,[3100,500,400],1000,'F-01-2','4870012600275'],
+ ['AQ-61001','Жилет сигнальный','Расходники и СИЗ','шт',1200,780,[140,10,10],80,'F-02-1','4870012610014'],
+ ['AQ-61010','Перчатки х/б с ПВХ, пара','Расходники и СИЗ','шт',160,96,[2600,200,200],800,'F-02-2','4870012610106'],
+ ['AQ-62005','Лопата штыковая','Расходники и СИЗ','шт',3900,2700,[64,6,4],30,'F-03-1','4870012620051'],
+ ['AQ-63001','Герметик сантехнический 280 мл','Расходники и СИЗ','шт',2100,1440,[180,40,30],80,'F-03-2','4870012630012']
+];
+const ITEMS=IT.map((a,i)=>({i,art:a[0],n:a[1],g:a[2],u:a[3],p:a[4],c:a[5],st:a[6].slice(),mn:a[7],cell:a[8],bc:a[9]}));
+const GROUPS=['Трубы','Фитинги','Арматура','Автополив','Насосы и отопление','Расходники и СИЗ'];
+const icp=it=>Math.round(it.c*1.05); // межфирменная цена: себестоимость + 5 %
+const stockAll=it=>it.st[0]+it.st[1]+it.st[2];
+
+/* ---------- 16 объектов стройки ---------- */
+const OBJ=[
+ ['ЖК «Есиль Парк» · благоустройство двора','Ерлан Сарсенов',62],
+ ['Сквер на ул. Кенесары · автополив','Мурат Тлеубаев',80],
+ ['Школа в мкр. Шугыла · наружные сети','Данияр Кенжебеков',35],
+ ['БЦ «Нура» · ирригация газонов','Асхат Бекмуханов',71],
+ ['Городок «Самал» · сети и полив','Руслан Жумабеков',48],
+ ['Парк «Жасыл аллея» · автополив','Арман Нургалиев',90],
+ ['ЖК «Таумен» · дворовые сети','Нурлан Ердаулетов',22],
+ ['Детсад в р-не Сарыарка · отопление','Тимур Абенов',55],
+ ['ТРЦ «Алтын» · бассейн и сауна','Бауыржан Маликов',40],
+ ['Бульвар · полив зелёной зоны','Ержан Касымов',67],
+ ['ЖК «Шанырак-2» · благоустройство','Ильяс Омаров',30],
+ ['Стадион мкр. Акбулак · полив поля','Кайрат Досанов',84],
+ ['Поликлиника на Сыганак · сети','Максат Рахимов',15],
+ ['Частный дом, пос. Косшы · бассейн','Алмас Утепов',58],
+ ['Набережная, участок 3 · полив','Серик Пак',76],
+ ['Склад-офис в промзоне · канализация','Жандос Тулегенов',44]
+].map((a,i)=>({i,n:a[0],ch:a[1],ready:a[2],code:'ОБ-'+String(i+1).padStart(2,'0')}));
+/* накопленное потребление с начала сезона, ₸ по межфирменной цене — для пульта и объектов */
+const CONS=[14.8,9.6,6.2,11.4,12.9,8.1,3.4,5.7,9.9,7.2,4.1,10.6,1.9,6.6,8.8,3.1].map(x=>x*1e6);
+const DISC=[2,0,1,0,3,0,1,0,2,1,0,0,0,1,1,0];
+
+/* ---------- заявки ----------
+ стадии: 0 новая · 1 в работе (заблокирована) · 2 накладная 1С · 3 сборка · 4 собрано · 5 отгружено · 6 закрыто */
+const STAGES=['Новая','В работе','Накладная 1С','Сборка','Собрано','Отгружено','Закрыто'];
+let REQ=[
+ {id:'З-1291',o:0,t:'mat',st:0,cr:'09.12 15:40',need:'11.12',lines:[[19,600],[25,80],[22,40],[11,6]],hist:[['15:40','Ерлан (объект)','создал заявку: 4 позиции'],['15:52','Ерлан (объект)','добавил «Форсунка веерная 12A» × 40']]},
+ {id:'З-1290',o:3,t:'mat',st:0,cr:'09.12 15:12',need:'10.12',lines:[[21,24],[23,4],[3,300]],hist:[['15:12','Асхат (объект)','создал заявку: 3 позиции']]},
+ {id:'З-1289',o:8,t:'tool',st:0,cr:'09.12 14:58',need:'10.12',tools:['Паяльник PPR 2 кВт','Труборез для ПНД до 110'],lines:[],hist:[['14:58','Бауыржан (объект)','заявка на инструмент под отчёт']]},
+ {id:'З-1288',o:0,t:'mat',st:1,cr:'09.12 11:05',need:'10.12',mgr:'Айдос',lines:[[0,240],[7,120],[8,80],[16,12],[30,20]],hist:[['11:05','Ерлан (объект)','создал заявку: 5 позиций'],['11:20','Ерлан (объект)','изменил: «Муфта PPR Ø20» 100 → 120'],['11:34','Айдос (магазин)','взял в работу — заявка заблокирована']]},
+ {id:'З-1287',o:5,t:'mat',st:2,cr:'09.12 09:40',need:'10.12',mgr:'Айдос',inv:'РН-004812',lines:[[19,1200],[25,150],[22,60],[24,1]],hist:[['09:40','Арман (объект)','создал заявку'],['09:55','Айдос (магазин)','взял в работу'],['10:30','Айдос (магазин)','реализация РН-004812 из 1С прикреплена']]},
+ {id:'З-1286',o:11,t:'mat',st:3,cr:'09.12 08:50',need:'09.12',mgr:'Гульмира',inv:'РН-004809',pk:'Бекзат',lines:[[3,400],[10,30],[21,36],[23,6],[14,10]],hist:[['08:50','Кайрат (объект)','создал заявку'],['09:02','Гульмира (магазин)','взяла в работу'],['09:31','Гульмира (магазин)','реализация РН-004809 прикреплена'],['09:33','Гульмира (магазин)','передала на сборку: Бекзат']]},
+ {id:'З-1285',o:1,t:'mat',st:4,cr:'08.12 17:10',need:'09.12',mgr:'Айдос',inv:'РН-004801',pk:'Санжар',lines:[[19,800],[25,120],[21,18]],hist:[['08.12 17:10','Мурат (объект)','создал заявку'],['08.12 17:25','Айдос (магазин)','взял в работу'],['08.12 17:48','Айдос (магазин)','РН-004801 прикреплена'],['09.12 08:40','Санжар (склад)','собрал, 3 позиции, 0 ошибок скана']]},
+ {id:'З-1284',o:0,t:'mat',st:5,cr:'08.12 14:20',need:'09.12',mgr:'Гульмира',inv:'РН-004796',pk:'Санжар',dr:'Нурбол',lines:[[1,180],[8,60],[13,24],[14,8],[34,6]],hist:[['08.12 14:20','Ерлан (объект)','создал заявку'],['08.12 14:31','Гульмира (магазин)','взяла в работу'],['08.12 15:05','Гульмира (магазин)','РН-004796 прикреплена'],['08.12 16:40','Санжар (склад)','собрал'],['09.12 09:15','Нурбол (водитель)','отгружено, выехал на объект']]},
+ {id:'З-1283',o:9,t:'mat',st:5,cr:'08.12 12:00',need:'09.12',mgr:'Айдос',inv:'РН-004792',pk:'Бекзат',dr:'Марат',lines:[[19,900],[22,50]],hist:[['08.12 12:00','Ержан (объект)','создал заявку'],['09.12 10:20','Марат (водитель)','отгружено']]},
+ {id:'З-1282',o:4,t:'mat',st:6,cr:'08.12 10:10',need:'08.12',mgr:'Айдос',inv:'РН-004785',pk:'Санжар',dr:'Нурбол',lines:[[0,300],[7,200],[9,40],[16,10]],acc:[1,0,1,1],why:['','Недовложение: пришло 160 из 200','',''],hist:[['08.12 10:10','Руслан (объект)','создал заявку'],['08.12 16:50','Руслан (объект)','принял с расхождением: «Муфта PPR Ø20» 160 из 200, фото']]},
+ {id:'З-1281',o:2,t:'mat',st:6,cr:'07.12 16:30',need:'08.12',mgr:'Гульмира',inv:'РН-004771',pk:'Бекзат',dr:'Марат',lines:[[6,30],[12,6],[18,4]],acc:[1,1,1],hist:[['07.12 16:30','Данияр (объект)','создал заявку'],['08.12 12:40','Данияр (объект)','принял полностью по накладной']]},
+ {id:'З-1280',o:7,t:'mat',st:6,cr:'07.12 11:15',need:'08.12',mgr:'Айдос',inv:'РН-004766',pk:'Санжар',dr:'Нурбол',lines:[[26,2],[29,12],[28,1]],acc:[1,0,1],why:['','Не тот размер: привезли 300/100 вместо 500/100',''],hist:[['07.12 11:15','Тимур (объект)','создал заявку'],['08.12 11:02','Тимур (объект)','принял с расхождением: радиаторы не того размера, фото']]},
+ {id:'З-1279',o:13,t:'tool',st:6,cr:'07.12 09:00',need:'07.12',mgr:'Айдос',tools:['Мотопомпа 3"'],lines:[],acc:[],hist:[['07.12 09:00','Алмас (объект)','заявка на инструмент'],['07.12 13:30','Алмас (объект)','получил мотопомпу И-0181 под отчёт']]},
+ {id:'З-1278',o:6,t:'mat',st:3,cr:'09.12 07:55',need:'09.12',mgr:'Гульмира',inv:'РН-004806',pk:'Санжар',late:1,lines:[[12,4],[5,24],[17,2]],hist:[['07:55','Нурлан (объект)','создал заявку'],['08:20','Гульмира (магазин)','взяла в работу'],['08:51','Гульмира (магазин)','РН-004806 прикреплена'],['08:52','Гульмира (магазин)','на сборку: Санжар'],['12:00','система','сборка дольше 3 часов — просрочка по регламенту']]}
+];
+let SELR='З-1288';
+const reqById=id=>REQ.find(r=>r.id===id);
+const reqSum=r=>r.lines.reduce((s,l)=>s+icp(ITEMS[l[0]])*l[1],0);
+
+/* ---------- инструмент под отчёт ---------- */
+let TOOLS=[
+ ['И-0112','Аппарат стыковой сварки ПНД до 160 мм',1450000,0,'02.11','на объекте'],
+ ['И-0131','Паяльник PPR 2 кВт с насадками',38000,0,'14.11','на объекте'],
+ ['И-0145','Шуруповёрт Makita DDF453',62000,0,'14.11','на объекте'],
+ ['И-0146','Шуруповёрт Makita DDF453',62000,4,'03.10','утерян — удержание'],
+ ['И-0158','Перфоратор Bosch GBH 2-26',78000,8,'21.11','на объекте'],
+ ['И-0170','Лазерный нивелир',95000,5,'18.10','просрочен возврат'],
+ ['И-0181','Мотопомпа 3" для грязной воды',145000,13,'07.12','на объекте'],
+ ['И-0190','Генератор 3 кВт',210000,11,'25.11','на объекте'],
+ ['И-0204','Виброплита 90 кг',410000,0,'06.11','на объекте'],
+ ['И-0215','Лопата штыковая (10 шт.)',39000,0,'02.11','на объекте'],
+ ['И-0216','Тачка строительная',28000,10,'12.11','возвращён'],
+ ['И-0222','Труборез для ПНД до 110 мм',46000,3,'28.10','просрочен возврат'],
+ ['И-0230','Опрессовщик ручной 60 бар',52000,1,'30.11','на объекте'],
+ ['И-0241','Удлинитель 50 м на катушке',24000,14,'01.12','на объекте']
+].map(a=>({inv:a[0],n:a[1],cost:a[2],o:a[3],iss:a[4],st:a[5]}));
+
+/* ---------- KPI людей ---------- */
+let STAFF=[
+ {n:'Айдос',r:'Менеджер магазина',jobs:212,ontime:205,mis:0,short:0,late:2},
+ {n:'Гульмира',r:'Менеджер магазина',jobs:188,ontime:171,mis:1,short:0,late:6},
+ {n:'Бекзат',r:'Кладовщик',jobs:241,ontime:236,mis:1,short:0,late:1},
+ {n:'Санжар',r:'Кладовщик',jobs:216,ontime:198,mis:3,short:2,late:4},
+ {n:'Нурбол',r:'Водитель',jobs:96,ontime:93,mis:0,short:0,late:3},
+ {n:'Марат',r:'Водитель',jobs:88,ontime:79,mis:0,short:0,late:9}
+];
+let RULES={bonus:30000,fine:5000,okPct:95,maxErr:1};
+const errs=s=>s.mis+s.short;
+const fineOf=s=>errs(s)*RULES.fine+(pct(s.ontime,s.jobs)<RULES.okPct?RULES.fine:0);
+const bonusOf=s=>(errs(s)<=RULES.maxErr&&pct(s.ontime,s.jobs)>=RULES.okPct)?RULES.bonus:0;
+
+/* ---------- 1С ---------- */
+let C1=[
+ ['15:30','1С → портал','Остатки 3 склада · 6 412 позиций · 18 изменений','ok'],
+ ['15:00','1С → портал','Цены: розница и межфирменная (себестоимость + 5 %)','ok'],
+ ['10:30','портал ↔ 1С','Реализация РН-004812 «Аквалиния Маркет» → «Аквалиния Строй» · З-1287 · PDF в заявке','ok'],
+ ['09:31','портал ↔ 1С','Реализация РН-004809 · З-1286 · PDF в заявке','ok'],
+ ['08:51','портал ↔ 1С','Реализация РН-004806 · З-1278','ok'],
+ ['08:00','1С → портал','Номенклатура: 3 новых позиции (форсунки Rain Bird)','ok'],
+ ['вчера 18:00','портал → 1С','Перемещение ПМ-0221 центр → магазин на Абая','ok'],
+ ['вчера 12:10','1С → портал','Контрагент «Аквалиния Строй»: договор поставки №7 от 15.03','wr']
+];
+
+/* ================= ЭКРАНЫ: руководство и заявки ================= */
+const SC={};
+const stTag=r=>{if(r.st===6){const bad=r.acc&&r.acc.some(x=>!x);return bad?tag('закрыто · расхождение','bad'):tag('закрыто · принято','ok')}
+ return tag(STAGES[r.st],['br','pt','vi','pt','pt','wr'][r.st])};
+const typeTag=r=>r.t==='tool'?tag('инструмент','vi'):tag('материалы','pt');
+
+SC.dash=()=>{
+ const open=REQ.filter(r=>r.st<6),late=REQ.filter(r=>r.late&&r.st<6),closed=REQ.filter(r=>r.st===6),disc=closed.filter(r=>r.acc&&r.acc.some(x=>!x));
+ const low=ITEMS.filter(it=>stockAll(it)<it.mn);
+ const consT=CONS.reduce((a,b)=>a+b,0);
+ const toolsOut=TOOLS.filter(t=>t.st!=='возвращён');
+ const byStage=STAGES.slice(0,6).map((s,k)=>[s,REQ.filter(r=>r.st===k).length]);
+ const mx=Math.max(...byStage.map(x=>x[1]),1);
+ return head('Пульт группы','Одним экраном: что заказывают объекты, где заявка встала, какие косяки и на ком, сколько магазин продал стройке, что заканчивается на складе.')+
+ said('Мне нужно, чтобы мы как руководство видели, что отгружается, какой статус, где косяки.','Каждая заявка — со статусом, временем на каждом шаге и ответственным. Косяк привязан к человеку.')+
+ strip([['Заявок в работе',open.length,'из них инструмент: '+open.filter(r=>r.t==='tool').length],['Просрочено по регламенту',late.length,'сборка дольше 3 ч','bd'],['Среднее «заявка → отгружено»','4 ч 10 мин','норматив 6 ч','gd'],['Принято без расхождений',pct(closed.length-disc.length,closed.length)+'%',disc.length+' с расхождением','wr'],['Магазин → стройка, сезон',mln(consT),'по цене себест. + 5 %'],['Инструмент на объектах',toolsOut.length+' ед.',tg(toolsOut.reduce((s,t)=>s+t.cost,0))]])+
+ `<div class="g21"><div class="box"><h3>Где сейчас заявки <small>нажмите — откроется канбан</small></h3>${byStage.map(x=>`<div style="display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:6px 0;cursor:pointer" onclick="go('kanban')"><span>${x[0]}</span>${bar(x[1]/mx*100,x[0]==='Сборка'?'br':'')}<b class="num rt">${x[1]}</b></div>`).join('')}
+ <div class="hint" style="margin:10px 0 0"><b>Где встаёт:</b> З-1278 (ЖК «Таумен») 4 ч на сборке — ответственный Санжар. Система сама подсветила просрочку и записала её в KPI.</div></div>
+ <div class="box"><h3>Косяки за декабрь <small>на ком</small></h3>${tbl(['Сотрудник','>Пересорт','>Недовл.','>Просроч.'],STAFF.map(s=>`<tr onclick="go('kpi')"><td>${esc(s.n)}<div class="small muted">${esc(s.r)}</div></td><td class="r">${s.mis}</td><td class="r">${s.short}</td><td class="r">${s.late}</td></tr>`))}</div></div>
+ <div class="g2"><div class="box"><h3>Топ объектов по потреблению <small>с начала сезона</small></h3>${OBJ.map(o=>[o,CONS[o.i]]).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([o,v])=>`<div style="display:grid;grid-template-columns:1fr 110px;gap:8px;margin:5px 0;cursor:pointer" onclick="go('objs')"><div>${esc(o.n)}${bar(v/CONS[0]*100,'br')}</div><b class="num rt">${mln(v)}</b></div>`).join('')}</div>
+ <div class="box"><h3>Склад: ниже минимума <small>${low.length} позиций из среза</small></h3>${tbl(['Позиция','>Остаток','>Мин.'],low.map(it=>`<tr onclick="SELI=${it.i};go('item')"><td>${esc(it.n)}<div class="small muted mono">${it.art} · ${it.cell}</div></td><td class="r">${fmt(stockAll(it))} ${it.u}</td><td class="r">${fmt(it.mn)}</td></tr>`))}</div></div>`;
+};
+
+SC.kpi=()=>{
+ const tot=STAFF.reduce((a,s)=>[a[0]+bonusOf(s),a[1]+fineOf(s)],[0,0]);
+ return head('KPI: премии и штрафы','Считается само из заявок: кто собирал, кто вёз, кто оформлял. Начальник участка при приёмке отмечает расхождение — оно падает на того, кто собирал.')+
+ said('Если у них косяков нету — чтоб они бонусы получали, есть косяки — будут штрафовать. Кто накосячил — отвечает, кто хорошо проявил — премировать.','Правила задаёте вы. В конце месяца — готовая ведомость премий и удержаний.')+
+ strip([['Премии за декабрь',tg(tot[0]),'',''],['Удержания',tg(tot[1]),'','bd'],['Заявок по регламенту',pct(STAFF.reduce((a,s)=>a+s.ontime,0),STAFF.reduce((a,s)=>a+s.jobs,0))+'%','цель 99 из 100','gd']])+
+ `<div class="box"><h3>Ведомость за декабрь <small>нажмите строку — разбор по заявкам</small></h3>${tbl(['Сотрудник','Роль','>Заявок','>В срок','>Пересорт','>Недовл.','>Просрочки','>Премия','>Удержание'],STAFF.map((s,k)=>`<tr onclick="kpiOpen(${k})"><td><b>${esc(s.n)}</b></td><td>${esc(s.r)}</td><td class="r">${s.jobs}</td><td class="r">${pct(s.ontime,s.jobs)}%</td><td class="r">${s.mis}</td><td class="r">${s.short}</td><td class="r">${s.late}</td><td class="r" style="color:var(--ok)">${bonusOf(s)?tg(bonusOf(s)):'—'}</td><td class="r" style="color:var(--bad)">${fineOf(s)?tg(fineOf(s)):'—'}</td></tr>`))}</div>
+ <div class="box"><h3>Правила <small>меняет руководство, без программиста</small></h3>
+ <div class="kv"><span>Премия</span><div><b class="num">${tg(RULES.bonus)}</b> — если косяков не больше ${RULES.maxErr} и в срок не меньше ${RULES.okPct}% <button class="bt s" onclick="ruleBonus()">+5 000</button></div>
+ <span>Удержание</span><div><b class="num">${tg(RULES.fine)}</b> — за каждый подтверждённый пересорт или недовложение, и ещё раз — если в срок меньше ${RULES.okPct}% <button class="bt s" onclick="ruleFine()">+1 000</button></div>
+ <span>Кто виноват</span><div>Расхождение при приёмке → кладовщик, собиравший заявку. Просрочка сборки → кладовщик. Просрочка доставки → водитель. Заявка не взята в работу 30 мин → менеджер.</div>
+ <span>Спор</span><div>Сотрудник может оспорить в течение 24 ч, решение — за руководителем; фото с объекта уже в заявке.</div></div></div>`;
+};
+
+SC.ic=()=>{
+ const tot=CONS.reduce((a,b)=>a+b,0);
+ return head('Магазин → стройка: межфирменные продажи','Два юрлица, отношения коммерческие: «Аквалиния Маркет» продаёт «Аквалиния Строй» по себестоимости + 5 %. Каждая заявка = реализация в 1С, сумма по объектам считается сама.')+
+ said('Магазин снабжает строительство, но это два разных юрлица, взаимоотношения строго коммерческие — продаём сами себе с маржой условно 5 %.','Наценка задаётся в настройках. Видно, во что обошёлся каждый объект, и есть готовый акт сверки между юрлицами.')+
+ strip([['Продано стройке за сезон',mln(tot),'16 объектов'],['Маржа магазина 5 %',mln(tot-tot/1.05),'',''],['Реализаций в 1С','1 284','за сезон'],['Не принято объектами',tg(186400),'расхождения, на сверке','wr']])+
+ `<div class="box"><h3>По объектам <small>нажмите — карточка объекта</small></h3>${tbl(['Объект','Начальник участка','>Отгружено, ₸','>Маржа 5 %','>Расхождений','>Готовность'],OBJ.map(o=>`<tr onclick="SELO=${o.i};go('objs')"><td>${esc(o.n)}</td><td>${esc(o.ch)}</td><td class="r">${fmt(CONS[o.i])}</td><td class="r">${fmt(CONS[o.i]-CONS[o.i]/1.05)}</td><td class="r">${DISC[o.i]||'—'}</td><td class="r">${o.ready}%</td></tr>`))}</div>
+ <div class="btns"><button class="bt p" onclick="actSverki()">Акт сверки «Маркет» ↔ «Строй» за ноябрь</button><button class="bt" onclick="toast('Выгрузка в Excel: объект, заявка, реализация 1С, позиция, кол-во, цена, сумма.')">Выгрузить в Excel</button></div>`;
+};
+
+SC.kanban=()=>{
+ const cols=STAGES.map((s,k)=>{const rs=REQ.filter(r=>r.st===k);return `<div class="kcol"><h4>${s}<span class="num">${rs.length}</span></h4>${rs.map(r=>`<div class="kc ${r.t==='tool'?'tool':''} ${r.late?'late':''} ${r.st>=1&&r.st<6?'lock':''}" onclick="SELR='${r.id}';go('card')"><b>${r.id}</b><span>${esc(OBJ[r.o].n)}</span><span>${r.t==='tool'?'инструмент: '+r.tools.length+' ед.':r.lines.length+' поз. · '+tg(reqSum(r))}</span><span>${r.st===6?stTag(r):'к '+r.need+(r.mgr?' · '+r.mgr:'')}</span></div>`).join('')||'<span class="small muted">пусто</span>'}</div>`}).join('');
+ return head('Канбан заявок','Все заявки 16 объектов — в одной доске вместо общего чата. Синяя полоса — материалы, фиолетовая — инструмент, красная — просрочка по регламенту. 🔒 — заявка в работе, объект её уже не меняет.')+
+ said('Заявки присылаются в чат — бардак: 16 начальников участков, что-то забыл — докидывает, кто-то не увидел, не дособрали.','Заявка одна, с позициями списком. Дописать можно только в неё же и только пока её не взяли в работу.')+
+ hint('менеджер открывает новую заявку → «Взять в работу» (объект больше не правит) → выписывает реализацию в 1С, PDF накладной прикрепляется сам → склад собирает по ячейкам → водитель отгружает → начальник участка принимает построчно.')+
+ `<div class="kan">${cols}</div>`;
+};
+
+function cardActions(r){
+ if(r.st===0)return `<button class="bt b" onclick="take('${r.id}')">Взять в работу — заблокировать правки</button>`;
+ if(r.st===1)return r.t==='tool'?`<button class="bt b" onclick="toolIssue('${r.id}')">Выдать инструмент под отчёт</button>`:`<button class="bt b" onclick="inv1c('${r.id}')">Выписать реализацию в 1С</button>`;
+ if(r.st===2)return `<button class="bt b" onclick="toPick('${r.id}')">Передать на сборку: Бекзат</button><button class="bt" onclick="showInv('${r.id}')">Накладная PDF</button>`;
+ if(r.st===3)return `<button class="bt b" onclick="picked('${r.id}')">Отметить «собрано»</button><button class="bt" onclick="showInv('${r.id}')">Накладная PDF</button>`;
+ if(r.st===4)return `<button class="bt b" onclick="ship('${r.id}')">Отгружено — водитель Нурбол</button><button class="bt" onclick="showInv('${r.id}')">Накладная PDF</button>`;
+ if(r.st===5)return `<button class="bt" onclick="showInv('${r.id}')">Накладная PDF</button><span class="small muted">ждём приёмку начальником участка на объекте</span>`;
+ return `<button class="bt" onclick="${r.inv?`showInv('${r.id}')`:"toast('По инструменту накладной нет — выдача под отчёт с подписью.')"}">${r.inv?'Накладная PDF':'Акт выдачи'}</button>`;
+}
+SC.card=()=>{
+ const r=reqById(SELR)||REQ[0];const o=OBJ[r.o];
+ const own=role==='Начальник участка';
+ const path=STAGES.map((s,k)=>`<div class="${k<r.st?'dn':k===r.st?(r.st===6&&r.acc&&r.acc.some(x=>!x)?'er':'nw'):''}"><b>${s}</b>${k===0?r.cr:k===1&&r.mgr?r.mgr:k===2&&r.inv?r.inv:k===3&&r.pk?r.pk:k===5&&r.dr?r.dr:''}</div>`).join('');
+ const lines=r.t==='tool'?tbl(['Инструмент','Статус'],r.tools.map(t=>`<tr><td>${esc(t)}</td><td>${r.st===6?tag('выдан под отчёт','vi'):tag('запрошен')}</td></tr>`)):
+  tbl(['Позиция','Ячейка','>Кол-во','>Цена (себ. + 5 %)','>Сумма','Приёмка'],r.lines.map((l,k)=>{const it=ITEMS[l[0]];const a=r.acc?(r.acc[k]?tag('принято','ok'):tag('расхождение','bad')+`<div class="small" style="color:var(--bad)">${esc((r.why||[])[k]||'')}</div>`):'<span class="muted small">—</span>';return `<tr><td>${esc(it.n)}<div class="small muted mono">${it.art}</div></td><td class="mono">${it.cell}</td><td class="r">${fmt(l[1])} ${it.u}</td><td class="r">${fmt(icp(it))}</td><td class="r">${fmt(icp(it)*l[1])}</td><td>${a}</td></tr>`}))+`<div class="rt" style="margin-top:6px"><b class="num">Итого ${tg(reqSum(r))}</b></div>`;
+ const pick=REQ.filter(x=>x.o===r.o).map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${x.id} · ${STAGES[x.st]}</option>`).join('');
+ return head(`Заявка ${r.id}`,`${esc(o.n)} · начальник участка ${esc(o.ch)} · нужно к ${r.need}`)+
+ `<div class="btns" style="margin:0 0 10px">${typeTag(r)} ${stTag(r)} ${r.st>=1&&r.st<6?tag('🔒 правки объекта закрыты','br'):r.st===0?tag('объект ещё может править','ok'):''} <select class="bt s" onchange="SELR=this.value;build()" aria-label="Другая заявка">${REQ.map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${x.id} · ${esc(OBJ[x.o].n.split(' · ')[0])}</option>`).join('')}</select></div>`+
+ `<div class="path">${path}</div>`+
+ `<div class="g21"><div class="box"><h3>${r.t==='tool'?'Инструмент':'Позиции'} <small>${r.t==='tool'?'выдаётся под отчёт на объект':r.lines.length+' строк'}</small></h3>${lines}${own?'':`<div class="btns">${cardActions(r)}</div>`}</div>
+ <div class="box"><h3>История <small>кто и когда</small></h3>${r.hist.map(h=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span class="mono muted">${esc(h[0])}</span> · <b>${esc(h[1])}</b><div>${esc(h[2])}</div></div>`).join('')}
+ ${r.inv?`<div class="pc" style="margin-top:10px" onclick="showInv('${r.id}')"><b>📄 ${r.inv}.pdf</b><span>реализация из 1С · видят склад, водитель, начальник участка</span></div>`:''}</div></div>`;
+};
+
+let SELO=0;
+SC.objs=()=>{
+ const o=OBJ[SELO];const rs=REQ.filter(r=>r.o===o.i);const ts=TOOLS.filter(t=>t.o===o.i&&t.st!=='возвращён');
+ return head('16 объектов','У каждого объекта — свой начальник участка, свои заявки, своё потребление и свой инструмент. В конце года видно, что объект взял и что вернул.')+
+ `<div class="g12"><div class="box"><h3>Объекты <small>сезон 2026</small></h3>${tbl(['Объект','>₸ за сезон'],OBJ.map(x=>`<tr class="${x.i===SELO?'sel':''}" onclick="SELO=${x.i};build()"><td>${esc(x.n)}<div class="small muted">${esc(x.ch)} · ${x.code}</div></td><td class="r">${mln(CONS[x.i])}</td></tr>`))}</div>
+ <div><div class="box"><h3>${esc(o.n)} <small>${o.code}</small></h3><div class="kv"><span>Начальник участка</span><b>${esc(o.ch)}</b><span>Готовность работ</span><div>${bar(o.ready,'br')}<span class="small">${o.ready}%</span></div><span>Потреблено с начала сезона</span><b class="num">${tg(CONS[o.i])}</b><span>Расхождений при приёмке</span><b class="num">${DISC[o.i]}</b><span>Инструмент на объекте</span><b class="num">${ts.length} ед. · ${tg(ts.reduce((s,t)=>s+t.cost,0))}</b></div></div>
+ <div class="box"><h3>Заявки объекта</h3>${rs.length?tbl(['Заявка','Тип','Статус','>Сумма'],rs.map(r=>`<tr onclick="SELR='${r.id}';go('card')"><td class="mono">${r.id}</td><td>${typeTag(r)}</td><td>${stTag(r)}</td><td class="r">${r.t==='tool'?'—':fmt(reqSum(r))}</td></tr>`)):'<span class="muted small">в демо заявок по этому объекту нет — в системе будет вся история</span>'}</div>
+ <div class="box"><h3>Инструмент под отчётом</h3>${ts.length?tbl(['Инв. №','Инструмент','Выдан','Статус'],ts.map(t=>`<tr onclick="go('tools')"><td class="mono">${t.inv}</td><td>${esc(t.n)}</td><td>${t.iss}</td><td>${toolTag(t)}</td></tr>`)):'<span class="muted small">инструмента под отчётом нет</span>'}</div></div></div>`;
+};
+
+const toolTag=t=>t.st==='на объекте'?tag(t.st,'pt'):t.st==='возвращён'?tag(t.st,'ok'):t.st==='просрочен возврат'?tag(t.st,'wr'):tag(t.st,'bad');
+let TFILT='все';
+SC.tools=()=>{
+ const sts=['все','на объекте','просрочен возврат','утерян — удержание','возвращён'];
+ const list=TOOLS.filter(t=>TFILT==='все'||t.st===TFILT);
+ return head('Инструмент под отчёт','Инструмент — отдельной заявкой, не вместе с трубами. Каждая единица с инвентарным номером числится за объектом и начальником участка, пока её не вернули на склад.')+
+ said('Инструмент у нас выдаётся под отчёт — лопаты, шуруповёрты, станции. В 1С отписали, а обратно он не возвращается, и просто вешают на начальника участка.','Выдача и возврат — по скану инвентарного номера. Не вернул в срок — напоминание; утерян — удержание по правилам.')+
+ strip([['На объектах',TOOLS.filter(t=>t.st==='на объекте').length+' ед.',tg(TOOLS.filter(t=>t.st==='на объекте').reduce((s,t)=>s+t.cost,0))],['Просрочен возврат',TOOLS.filter(t=>t.st==='просрочен возврат').length,'напоминание ушло','wr'],['Утеряно за сезон',TOOLS.filter(t=>t.st.startsWith('утерян')).length,'удержание оформлено','bd'],['Возвращено',TOOLS.filter(t=>t.st==='возвращён').length,'']])+
+ `<div class="chips">${sts.map(s=>`<span class="chip ${s===TFILT?'on':''}" onclick="TFILT='${s}';build()">${s}</span>`).join('')}</div>
+ <div class="box">${tbl(['Инв. №','Инструмент','>Стоимость','Объект · за кем','Выдан','Статус',''],list.map(t=>{const k=TOOLS.indexOf(t);return `<tr><td class="mono">${t.inv}</td><td>${esc(t.n)}</td><td class="r">${fmt(t.cost)}</td><td>${esc(OBJ[t.o].n.split(' · ')[0])}<div class="small muted">${esc(OBJ[t.o].ch)}</div></td><td>${t.iss}</td><td>${toolTag(t)}</td><td>${t.st==='возвращён'||t.st.startsWith('утерян')?'':`<button class="bt s" onclick="toolRet(${k})">Вернуть</button> <button class="bt s d" onclick="toolLost(${k})">Утерян</button>`}</td></tr>`}))}</div>
+ <div class="btns"><button class="bt p" onclick="toolYear()">Годовой отчёт по объектам: взял / вернул / утерял</button></div>`;
+};
+
+/* ================= ЭКРАНЫ: телефон начальника участка ================= */
+const MYO=0; // в демо телефон — у Ерлана, ЖК «Есиль Парк»
+let NEWQ={t:'mat',g:'Автополив',lines:{},need:'11.12',edit:null,tools:{}};
+let MYSEL='З-1284',ACC={};
+const TOOLKINDS=['Паяльник PPR 2 кВт','Шуруповёрт аккумуляторный','Перфоратор','Аппарат стыковой сварки ПНД','Мотопомпа 3"','Генератор 3 кВт','Опрессовщик ручной','Лопата штыковая (10 шт.)','Тачка строительная','Труборез для ПНД до 110'];
+const phone=(title,sub,body,tab)=>`<div class="phone"><div class="pst"><span>14:${String(20+ALL.indexOf(cur)).slice(-2)}</span><span>4G ▮▮▮ 82%</span></div><div class="phd"><small>Аквалиния · ${esc(OBJ[MYO].n.split(' · ')[0])}</small><b>${title}</b><small>${sub}</small></div><div class="pbody">${body}</div><div class="ptabs"><a class="${tab==='mnew'?'on':''}" onclick="go('mnew')">＋ Заявка</a><a class="${tab==='mmy'?'on':''}" onclick="go('mmy')">Мои заявки</a><a class="${tab==='mtool'?'on':''}" onclick="go('mtool')">Инструмент</a></div></div>`;
+const phoneNote=(h,items,q)=>`<div><div class="box"><h3>${h}</h3>${items.map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px">${x}</div>`).join('')}</div>${q===0?'':said('С телефона, на объектах компьютеров нет. Система должна быть максимально простой — может, даже проще, чем WhatsApp.','Три кнопки снизу: заявка, мои заявки, инструмент. Больше ничего.')}</div>`;
+
+SC.mnew=()=>{
+ let body=`<div class="chips"><span class="chip ${NEWQ.t==='mat'?'on':''}" onclick="NEWQ.t='mat';build()">Материалы</span><span class="chip ${NEWQ.t==='tool'?'on':''}" onclick="NEWQ.t='tool';build()">Инструмент под отчёт</span></div>`;
+ if(NEWQ.edit)body+=`<div class="wrmsg">Правите заявку <b>${NEWQ.edit}</b> — её ещё не взяли в работу.</div>`;
+ if(NEWQ.t==='mat'){
+  const sel=Object.keys(NEWQ.lines).map(Number);
+  body+=`<div class="small muted">Группа</div><div class="chips">${GROUPS.map(g=>`<span class="chip ${g===NEWQ.g?'on':''}" onclick="NEWQ.g='${g}';build()">${g}</span>`).join('')}</div>`+
+  ITEMS.filter(it=>it.g===NEWQ.g).map(it=>`<div class="line"><div>${esc(it.n)}<div class="small muted">${it.u} · на складе ${fmt(stockAll(it))}</div></div><div class="q"><button onclick="nq(${it.i},-1)" aria-label="меньше">−</button><b>${NEWQ.lines[it.i]||0}</b><button onclick="nq(${it.i},1)" aria-label="больше">＋</button></div></div>`).join('')+
+  `<div style="margin-top:12px" class="small muted">В заявке: ${sel.length} поз.</div>${sel.map(i=>`<div class="small">· ${esc(ITEMS[i].n)} — <b>${NEWQ.lines[i]} ${ITEMS[i].u}</b></div>`).join('')}`;
+ }else{
+  body+=TOOLKINDS.map((t,k)=>`<div class="line"><div>${esc(t)}<div class="small muted">выдаётся под отчёт, вернуть на склад</div></div><div class="q"><button onclick="ntool(${k})" style="width:auto;padding:0 10px">${NEWQ.tools[k]?'✓ в заявке':'Добавить'}</button></div></div>`).join('');
+ }
+ body+=`<div class="small muted" style="margin-top:10px">Нужно на объекте</div><div class="chips">${['10.12','11.12','12.12'].map(d=>`<span class="chip ${d===NEWQ.need?'on':''}" onclick="NEWQ.need='${d}';build()">${d}</span>`).join('')}</div>
+ <button class="bigb" onclick="sendReq()">${NEWQ.edit?'Сохранить изменения':'Отправить заявку'}</button>`;
+ return head('Новая заявка с объекта','Начальник участка выбирает группу и ставит количество — без переписки. Материалы и инструмент — разные заявки: инструмент потом числится за объектом.')+
+ `<div class="phwrap">${phone(NEWQ.t==='mat'?'Заявка на материалы':'Заявка на инструмент','Ерлан Сарсенов · начальник участка',body,'mnew')}${phoneNote('Что меняется для прораба',['Не нужно писать в общий чат и вспоминать, что уже отправил: вся заявка — одним списком.','Забыл позицию — открывает ту же заявку и дописывает, <b>пока её не взяли в работу</b>.','После «взято в работу» заявка закрыта для правок — магазин собирает ровно то, что видит.','Видит остаток на складе: если трубы нет — знает сразу, а не на объекте.','Инструмент — отдельной заявкой: он выдаётся под отчёт и потом числится за объектом.'])}</div>`;
+};
+
+SC.mmy=()=>{
+ const mine=REQ.filter(r=>r.o===MYO);
+ const r=reqById(MYSEL)||mine[0];
+ let det='';
+ if(r){
+  det=`<div class="small muted" style="margin:10px 0 4px">Заявка <b class="mono">${r.id}</b>${r.inv?' · накладная '+r.inv:''}</div>`;
+  if(r.st===0)det+=`<div class="okmsg">Ещё не взята в работу — можно править.</div><button class="bigb p" onclick="editReq('${r.id}')">Изменить заявку</button>`;
+  else if(r.st<5)det+=`<div class="wrmsg">🔒 Взята в работу${r.mgr?' — '+esc(r.mgr):''}. Изменить нельзя: нужна ещё позиция — новая заявка.</div>`+(r.inv?`<div class="pc" onclick="showInv('${r.id}')"><b>📄 ${r.inv}.pdf</b><span>накладная уже здесь — бумажку искать не нужно</span></div>`:'');
+  else if(r.st===5){
+   det+=`<div class="okmsg">Машина выехала (${esc(r.dr)}). Примите по накладной <b>${r.inv}</b> построчно.</div>`+r.lines.map((l,k)=>{const it=ITEMS[l[0]];const a=ACC[k];return `<div class="pc" style="cursor:default"><b>${esc(it.n)}</b><span>по накладной: ${fmt(l[1])} ${it.u} · ячейка ${it.cell}</span><div class="btns" style="margin-top:6px"><button class="bt s ${a&&a.ok?'p':''}" onclick="accSet(${k},1)">✓ Сходится</button><button class="bt s ${a&&!a.ok?'d':''}" onclick="accSet(${k},0)">✗ Расхождение</button></div>${a&&!a.ok?`<div class="chips">${['Недовложение','Не тот размер','Брак','Лишнее'].map(w=>`<span class="chip ${a.why===w?'on':''}" onclick="accWhy(${k},'${w}')">${w}</span>`).join('')}</div><span class="photo">📷 фото</span><span class="small muted">фото обязательно</span>`:''}</div>`}).join('')+
+   `<button class="bigb" onclick="accDone('${r.id}')">Принять по накладной</button>`;
+  }else det+=r.acc&&r.acc.some(x=>!x)?`<div class="errmsg">Принято с расхождением — разбор у магазина, кладовщику начислен косяк.</div>`:`<div class="okmsg">Принято полностью. Заявка закрыта.</div>`;
+ }
+ const body=mine.map(x=>`<div class="pc" onclick="MYSEL='${x.id}';ACC={};build()" style="${x.id===MYSEL?'border-color:var(--br)':''}"><b><span class="mono">${x.id}</span> · ${STAGES[x.st]}${x.st>=1&&x.st<6?' 🔒':''}</b><span>${x.t==='tool'?'инструмент':x.lines.length+' поз.'} · к ${x.need}</span></div>`).join('')+det;
+ return head('Мои заявки и приёмка','Прораб видит статус каждой своей заявки. Когда машина приехала — принимает по накладной построчно: что не сошлось, отмечает с фото, и это сразу видно магазину.')+
+ said('Принимают не по накладной: выгрузили — а потом выясняется, не тот размер, недоложили, и начинаем разбираться.','Приёмка — по строкам той же накладной из 1С. Расхождение с фото падает на того, кто собирал.')+
+ `<div class="phwrap">${phone('Мои заявки','статусы и приёмка',body,'mmy')}${phoneNote('Статусы, которые видит прораб',['<b>Новая</b> — можно править и дописывать.','<b>В работе 🔒</b> — менеджер взял, правки закрыты.','<b>Накладная 1С</b> — реализация выписана, PDF уже в заявке.','<b>Сборка → Собрано</b> — склад собирает по ячейкам со сканом.','<b>Отгружено</b> — водитель выехал; на объекте нажать «Принять по накладной».'])}</div>`;
+};
+
+SC.mtool=()=>{
+ const mine=TOOLS.filter(t=>t.o===MYO);
+ const body=`<div class="small muted">За вами числится ${mine.filter(t=>t.st==='на объекте').length} ед. на ${tg(mine.filter(t=>t.st==='на объекте').reduce((s,t)=>s+t.cost,0))}</div>`+
+ mine.map(t=>{const k=TOOLS.indexOf(t);return `<div class="pc" style="cursor:default"><b>${esc(t.n)}</b><span class="mono">${t.inv}</span> <span>· выдан ${t.iss}</span><div style="margin-top:6px">${toolTag(t)} ${t.st==='на объекте'?`<button class="bt s" onclick="toolRet(${k})">Сдать на склад</button>`:''}</div></div>`}).join('')+
+ `<button class="bigb p" onclick="NEWQ.t='tool';go('mnew')">＋ Заявка на инструмент</button>`;
+ return head('Мой инструмент','Всё, что выдано на объект под отчёт. Сдал — кладовщик сканирует инвентарный номер, и инструмент списывается с прораба.')+
+ `<div class="phwrap">${phone('Инструмент под отчётом','что за мной числится',body,'mtool')}${phoneNote('Почему это работает против потерь',['Каждая единица — с инвентарным номером и наклейкой со штрихкодом.','Выдача и возврат — по скану, не по тетради.','Срок возврата задаёт менеджер; просрочил — напоминание прорабу и руководству.','В конце года — отчёт по объекту: что взял, что вернул, что утерял и на ком.'])}</div>`;
+};
+
+/* ================= ЭКРАНЫ: склад ================= */
+const ZN={A:'Трубы · длинномер',B:'Фитинги',C:'Запорная арматура',D:'Автополив',E:'Насосы и отопление',F:'Расходники и СИЗ',T:'Инструментальная кладовая'};
+const ZS={A:'Трубы',B:'Фитинги',C:'Арматура',D:'Автополив',E:'Насосы',F:'Расходники',T:'Инструмент'};
+let SELZ='D',SELI=19;
+function zoneCells(z){
+ if(z==='T')return TOOLS.map(t=>({c:'T-'+t.inv.slice(2),it:null,tool:t}));
+ const out=[];for(let r=1;r<=4;r++)for(let y=1;y<=3;y++){const c=`${z}-0${r}-${y}`;const it=ITEMS.find(x=>x.cell===c);out.push({c,it})}return out;
+}
+SC.map=()=>{
+ const zs=[['A',20,20,250,120],['B',290,20,170,120],['C',480,20,150,120],['D',20,160,250,110],['E',290,160,170,110],['F',480,160,150,110],['T',650,20,110,250]];
+ const svg=`<svg viewBox="0 0 780 300" width="100%" role="img" aria-label="Схема центрального склада">${zs.map(([z,x,y,w,h])=>{const its=ITEMS.filter(it=>it.cell[0]===z);const low=its.filter(it=>stockAll(it)<it.mn).length;return `<g class="zone" onclick="SELZ='${z}';build()"><rect class="zr" x="${x}" y="${y}" width="${w}" height="${h}" fill="${z===SELZ?'#f6e8d6':'#e1edf0'}" stroke="#14505f" stroke-width="1.5"/>${Array.from({length:Math.floor(w/42)},(_,k)=>`<rect x="${x+10+k*42}" y="${y+34}" width="30" height="${h-50}" fill="none" stroke="#93a1a6"/>`).join('')}<text x="${x+10}" y="${y+22}" font-size="13" font-weight="700" fill="#0e3a48">${z} · ${ZS[z]}</text>${low?`<text x="${x+w-8}" y="${y+h-6}" text-anchor="end" font-size="11" fill="#b23b2e">ниже мин.: ${low}</text>`:''}</g>`}).join('')}<rect x="20" y="282" width="610" height="14" fill="#c9822f"/><text x="24" y="293" font-size="10" fill="#fff">ЗОНА ОТГРУЗКИ · ворота 1–2 · сборка заявок объектов</text></svg>`;
+ const cells=zoneCells(SELZ);
+ return head('Карта зон и ячеек · центральный склад','Склад делится на зоны по группам товара, внутри — стеллаж, ярус, ячейка (A-02-3). Нажмите зону — видно, что лежит в каждой ячейке.')+
+ said('Мне нужно разделить склады, правильно зонировать, дать ячейки, места, оштриховать.','Схему зон и адреса задаём вместе с вами; разметку на месте делают ваши люди по нашему регламенту.')+
+ `<div class="wmap box">${svg}</div><div class="box"><h3>Зона ${SELZ} · ${ZN[SELZ]} <small>${cells.length} ячеек</small></h3><div class="cells">${cells.map(x=>x.tool?`<div class="cell" onclick="go('tools')"><b>${x.c}</b>${esc(x.tool.n)}<div class="small muted">${x.tool.st}</div></div>`:x.it?`<div class="cell ${stockAll(x.it)<x.it.mn?'lo':''}" onclick="SELI=${x.it.i};go('item')"><b>${x.c}</b>${esc(x.it.n)}<div class="small muted">${fmt(x.it.st[0])} ${x.it.u}</div></div>`:`<div class="cell em"><b>${x.c}</b>свободно</div>`).join('')}</div></div>`;
+};
+
+let NG='все';
+SC.nom=()=>{
+ const list=ITEMS.filter(it=>NG==='все'||it.g===NG);
+ return head('Номенклатура','В системе — все 6 400 позиций из 1С: артикул, группа, цены, остатки по трём складам, ячейка, штрихкод. В демо — срез из 36 позиций.')+
+ strip([['Позиций в 1С','6 412','синхронизация каждые 15 мин'],['С адресом ячейки','4 180','65 % — разметка идёт','wr'],['Ниже минимума',ITEMS.filter(it=>stockAll(it)<it.mn).length+' в срезе','заказать поставщику','bd'],['Складов','3',WH.join(' · ')]])+
+ `<div class="chips">${['все'].concat(GROUPS).map(g=>`<span class="chip ${g===NG?'on':''}" onclick="NG='${g}';build()">${g}</span>`).join('')}</div>
+ <div class="box">${tbl(['Артикул','Наименование','Ячейка','>Центр','>Абая','>Левый б.','>Розница','>Стройке'],list.map(it=>`<tr onclick="SELI=${it.i};go('item')"><td class="mono">${it.art}</td><td>${esc(it.n)}${stockAll(it)<it.mn?' '+tag('ниже мин.','bad'):''}</td><td class="mono">${it.cell}</td><td class="r">${fmt(it.st[0])}</td><td class="r">${fmt(it.st[1])}</td><td class="r">${fmt(it.st[2])}</td><td class="r">${fmt(it.p)}</td><td class="r">${fmt(icp(it))}</td></tr>`))}</div>`;
+};
+
+const bars=code=>{let x=0,s='';const d=String(code).split('').map(Number);d.forEach((v,k)=>{const w1=1+(v%3),w2=1+((v+k)%2);s+=`<rect x="${x}" y="0" width="${w1}" height="40" fill="#000"/>`;x+=w1+w2+1});return `<svg viewBox="0 0 ${x} 40" width="100%" height="40" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`};
+const label=it=>`<div class="label"><div class="ln1">${esc(it.n)}</div><div class="small">${esc(it.g)} · ${it.u}</div>${bars(it.bc)}<div class="cd"><span>${it.bc}</span><b>${it.cell}</b></div><div class="cd"><span>${it.art}</span><span>${fmt(it.p)} ₸</span></div></div>`;
+SC.item=()=>{
+ const it=ITEMS[SELI]||ITEMS[0];
+ const used=REQ.filter(r=>r.lines.some(l=>l[0]===it.i));
+ return head(esc(it.n),`${it.art} · ${esc(it.g)} · ячейка ${it.cell}`)+
+ `<div class="g21"><div><div class="box"><h3>Остатки по складам</h3>${tbl(['Склад','>Остаток','>Мин.'],WH.map((w,k)=>`<tr><td>${w}</td><td class="r">${fmt(it.st[k])} ${it.u}</td><td class="r">${k===0?fmt(it.mn):'—'}</td></tr>`))}<div class="kv" style="margin-top:10px"><span>Розничная цена</span><b class="num">${tg(it.p)}</b><span>Себестоимость</span><b class="num">${tg(it.c)}</b><span>Цена стройке (+5 %)</span><b class="num">${tg(icp(it))}</b><span>Ячейка</span><b class="mono">${it.cell}</b></div></div>
+ <div class="box"><h3>В заявках объектов</h3>${used.length?tbl(['Заявка','Объект','>Кол-во','Статус'],used.map(r=>`<tr onclick="SELR='${r.id}';go('card')"><td class="mono">${r.id}</td><td>${esc(OBJ[r.o].n.split(' · ')[0])}</td><td class="r">${fmt(r.lines.find(l=>l[0]===it.i)[1])}</td><td>${stTag(r)}</td></tr>`)):'<span class="muted small">в текущих заявках нет</span>'}</div></div>
+ <div><div class="box"><h3>Этикетка</h3>${label(it)}<div class="btns"><button class="bt p" onclick="toast('Этикетка 58×40 отправлена на принтер склада.')">Печать</button><button class="bt" onclick="go('labels')">Пакетная печать</button></div></div>
+ <div class="box"><h3>Движение</h3>${[['09.12','Отгрузка','З-1287 · Жасыл аллея','−'],['08.12','Приход','ПН-0318 · поставщик','+'],['06.12','Перемещение','центр → Абая','±']].map(m=>`<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="mono muted">${m[0]}</span> · <b>${m[1]}</b> ${m[3]} · ${m[2]}</div>`).join('')}</div></div></div>`;
+};
+
+let INC={done:0,lines:[[19,3000],[21,120],[23,10],[30,600],[11,40]]};
+SC.inc=()=>head('Приход и размещение','Приход по документу поставщика: позиции сверяются, каждой назначается ячейка, печатаются этикетки, остаток уходит в 1С.')+
+ strip([['Документ','ПН-0321','ТОО «ТехПолимер» · 09.12'],['Позиций',INC.lines.length,''],['Статус',INC.done?'размещено':'ждёт приёмки',INC.done?'в 1С отправлено':'',INC.done?'gd':'wr']])+
+ `<div class="box">${tbl(['Позиция','>Кол-во','Ячейка','Этикеток'],INC.lines.map(l=>{const it=ITEMS[l[0]];return `<tr><td>${esc(it.n)}<div class="small muted mono">${it.art}</div></td><td class="r">${fmt(l[1])} ${it.u}</td><td class="mono">${it.cell}</td><td>${it.u==='м'?'1 на бухту':fmt(Math.min(l[1],60))}</td></tr>`}))}
+ <div class="btns">${INC.done?'<span class="okmsg">Принято и размещено. Остатки обновлены, документ ушёл в 1С.</span>':`<button class="bt b" onclick="incDo()">Принять и разместить по ячейкам</button>`}<button class="bt" onclick="go('labels')">Этикетки</button></div></div>`;
+
+let MOVES=[['ПМ-0221','08.12','Центр → Магазин на Абая','Кран шаровый 1/2" × 30, Лента ФУМ × 200','принято'],['ПМ-0222','09.12','Центр → Левый берег','Насос циркуляционный × 2','в пути']];
+SC.move=()=>head('Перемещения между складами','Центральный склад пополняет два магазина. Перемещение — документом со сканом при отгрузке и приёмке; остатки и 1С меняются сами.')+
+ `<div class="box">${tbl(['№','Дата','Маршрут','Что','Статус'],MOVES.map(m=>`<tr><td class="mono">${m[0]}</td><td>${m[1]}</td><td>${m[2]}</td><td>${esc(m[3])}</td><td>${m[4]==='принято'?tag(m[4],'ok'):tag(m[4],'wr')}</td></tr>`))}</div>
+ <div class="box"><h3>Быстрое перемещение <small>пример</small></h3><div class="small">Магазину на Абая не хватает: <b>Клапан электромагнитный 1"</b> (там ${ITEMS[23].st[1]} шт.) и <b>Форсунка веерная 12A</b> (там ${ITEMS[22].st[1]} шт.)</div><div class="btns"><button class="bt b" onclick="moveDo()">Переместить 6 клапанов и 60 форсунок на Абая</button></div></div>`;
+
+let ZINV=[{z:'A',who:'Бекзат',cells:120,done:120,diff:1},{z:'B',who:'Стажёр Ернар',cells:210,done:136,diff:3},{z:'C',who:'Стажёр Ернар',cells:96,done:40,diff:0},{z:'D',who:'Санжар',cells:140,done:88,diff:2},{z:'E',who:'Бекзат',cells:60,done:0,diff:0},{z:'F',who:'Стажёр Алихан',cells:110,done:110,diff:4}];
+SC.inv=()=>{
+ const t=ZINV.reduce((a,z)=>[a[0]+z.cells,a[1]+z.done],[0,0]);
+ return head('Инвентаризация по зонам','Параллельно: каждый считает свою зону с телефона, магазин не закрываем. Расхождения — актом, в 1С уходит корректировка.')+
+ said('Может быть, инвентаризация — там тоже огромный пласт работы.','Начинаем с одной зоны и со всех новых приходов; остальное — по графику, по зоне за раз.')+
+ strip([['Ячеек пересчитано',fmt(t[1])+' из '+fmt(t[0]),pct(t[1],t[0])+'%'],['Расхождений',ZINV.reduce((a,z)=>a+z.diff,0),'на акт','wr'],['Считают сейчас','4 человека','параллельно']])+
+ `<div class="box">${tbl(['Зона','Кто считает','Прогресс','>Расхожд.',''],ZINV.map((z,k)=>`<tr><td><b>${z.z}</b> · ${ZN[z.z]}</td><td>${esc(z.who)}</td><td style="min-width:200px">${bar(pct(z.done,z.cells),z.done===z.cells?'ok':'br')}<span class="small">${z.done} / ${z.cells}</span></td><td class="r">${z.diff}</td><td>${z.done<z.cells?`<button class="bt s" onclick="invStep(${k})">+10 ячеек</button>`:tag('готово','ok')}</td></tr>`))}
+ <div class="btns"><button class="bt p" onclick="invAct()">Провести акт расхождений и отправить в 1С</button></div></div>`;
+};
+
+SC.labels=()=>head('Этикетки и штрихкоды','У каждой позиции — штрихкод и адрес ячейки. Печать на термопринтере 58×40, пакетом по зоне или по приходу.')+
+ `<div class="chips">${Object.keys(ZN).filter(z=>z!=='T').map(z=>`<span class="chip ${z===SELZ?'on':''}" onclick="SELZ='${z}';build()">Зона ${z}</span>`).join('')}</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">${ITEMS.filter(it=>it.cell[0]===SELZ).map(label).join('')}</div>
+ <div class="btns"><button class="bt p" onclick="toast('В очередь печати: '+ITEMS.filter(it=>it.cell[0]===SELZ).length+' этикеток зоны '+SELZ+'.')">Печать всей зоны</button></div>`;
+
+/* ================= ЭКРАНЫ: телефон склада и водителя ================= */
+let PICK={id:'',done:[],err:0};
+function pickReq(){return REQ.find(r=>r.st===3&&r.t==='mat')}
+SC.pick=()=>{
+ const r=pickReq();
+ let body;
+ if(!r)body=`<div class="okmsg">Заявок на сборке нет. Новые появятся здесь, когда менеджер передаст их на склад.</div>`;
+ else{
+  if(PICK.id!==r.id)PICK={id:r.id,done:[],err:0};
+  const route=r.lines.map((l,k)=>({k,it:ITEMS[l[0]],q:l[1]})).sort((a,b)=>a.it.cell.localeCompare(b.it.cell));
+  const next=route.find(x=>PICK.done.indexOf(x.k)<0);
+  body=`<div class="small muted">Заявка <b class="mono">${r.id}</b> · ${esc(OBJ[r.o].n.split(' · ')[0])} · накладная ${r.inv}</div>`+
+  (next?`<div class="scanbox"><span class="small">идите к ячейке</span><b>${next.it.cell}</b><span>${esc(next.it.n)} — ${fmt(next.q)} ${next.it.u}</span></div><button class="bigb p" onclick="pickScan()">📷 Скан ячейки и товара</button><button class="bigb g" onclick="pickErr()">Скан не того товара</button>`:`<div class="okmsg">Все позиции собраны. Ошибок скана: ${PICK.err}.</div><button class="bigb" onclick="picked('${r.id}');PICK.id=''">Собрано — в зону отгрузки</button>`)+
+  (PICK.err?`<div class="errmsg">Не тот товар: «${esc(ITEMS[2].n)}» вместо нужного. Телефон не дал положить его в заявку.</div>`:'')+
+  route.map(x=>`<div class="line"><span><span class="mono">${x.it.cell}</span> · ${esc(x.it.n)}</span><b>${PICK.done.indexOf(x.k)>=0?'✓':fmt(x.q)}</b></div>`).join('');
+ }
+ return head('Сборка по ячейкам','Кладовщик собирает по маршруту ячеек, каждую позицию — сканом. Не тот размер трубы телефон не пропустит: так пересорт не доезжает до объекта.')+
+ `<div class="phwrap"><div class="phone"><div class="pst"><span>14:36</span><span>Wi-Fi склада</span></div><div class="phd"><small>Аквалиния · склад</small><b>Сборка заявки</b><small>Бекзат · кладовщик</small></div><div class="pbody">${body}</div></div>${phoneNote('Что даёт скан',['Маршрут по ячейкам — без беготни по складу.','Скан ячейки + скан товара: пересорт ловится на складе, а не на объекте.','«Собрано» видят менеджер и прораб; время сборки идёт в KPI.','Если позиции не хватает — сразу видно и менеджеру, и прорабу до отгрузки.'],0)}</div>`;
+};
+
+SC.drv=()=>{
+ const rs=REQ.filter(r=>r.st===4||r.st===5);
+ const body=rs.map((r,k)=>`<div class="pc" style="cursor:default"><b>${k+1}. ${esc(OBJ[r.o].n.split(' · ')[0])}</b><span>${r.id} · ${r.lines.length} поз. · ${r.inv}</span><div class="btns" style="margin-top:6px">${r.st===4?`<button class="bt s b" onclick="ship('${r.id}')">Загрузил и выехал</button>`:tag('в пути · ждёт приёмки','wr')}<button class="bt s" onclick="showInv('${r.id}')">Накладная</button></div></div>`).join('')||'<div class="okmsg">Рейсов нет.</div>';
+ return head('Маршрут водителя','Водитель видит, что везти и куда, накладная — в телефоне. Отметка «выехал» — прораб сразу видит, что машина в пути.')+
+ `<div class="phwrap"><div class="phone"><div class="pst"><span>14:40</span><span>4G ▮▮▮</span></div><div class="phd"><small>Аквалиния · доставка</small><b>Рейсы на сегодня</b><small>Нурбол · водитель</small></div><div class="pbody">${body}</div></div>${phoneNote('Водителю',['Список объектов на рейс и накладная по каждому.','Отметка «загрузил и выехал» — статус «отгружено» у прораба и менеджера.','Приёмку делает прораб по той же накладной — водитель не спорит на словах.','Время доставки идёт в KPI водителя.'],0)}</div>`;
+};
+
+/* ================= 1С, касса, запуск ================= */
+SC.c1=()=>head('Обмен с 1С','1С остаётся учётной базой: номенклатура, цены, остатки, реализации. Портал — рабочее место людей. Обмен — по расписанию и по кнопке.')+
+ said('Наверное, она не будет интегрирована с 1С… Идеально: менеджер выписал накладную в 1С — и она сразу в системе, начальник участка открывает её, когда принимает.','Так и делаем: реализация из 1С прикрепляется к заявке автоматически, PDF видят склад, водитель и прораб.')+
+ `<div class="g2"><div class="box"><h3>Что ходит между системами</h3>${tbl(['Данные','Направление','Когда'],[['Номенклатура и штрихкоды','1С → портал','каждые 15 мин'],['Остатки по 3 складам','1С → портал','каждые 15 мин'],['Цены: розница и межфирменная','1С → портал','при изменении'],['Реализация «Маркет» → «Строй» + PDF','1С → заявка','сразу после выписки'],['Приходы, перемещения, инвентаризация','портал → 1С','при проведении'],['Расхождения приёмки','портал → 1С','корректировка после разбора']].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`))}<div class="small muted" style="margin-top:8px">1С — на вашем сервере. Версию и конфигурацию уточняем на старте; доработку на стороне 1С, если понадобится, делает ваш специалист 1С.</div></div>
+ <div class="box"><h3>Журнал обмена <small><button class="bt s p" onclick="c1Sync()">Обменяться сейчас</button></small></h3>${C1.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span class="dot ${x[3]==='ok'?'ok':'wr'}"></span><span class="mono muted">${x[0]}</span> · <b>${x[1]}</b><div>${esc(x[2])}</div></div>`).join('')}</div></div>`;
+
+let POS={lines:{},pay:'Kaspi QR'};
+SC.pos=()=>{
+ const ids=Object.keys(POS.lines).map(Number);const sum=ids.reduce((s,i)=>s+ITEMS[i].p*POS.lines[i],0);
+ return head('Касса магазина · опция','Если понадобится: продажа в рознице с того же остатка — Kaspi QR, наличные, на счёт юрлица. Чек фискализируется вашей кассой (ОФД), продажа уходит в 1С.')+
+ hint('касса — не обязательная часть пакета; включаем, если магазинам нужно продавать в рознице из той же системы. Решим на показе.')+
+ `<div class="g21"><div class="box"><h3>Быстрые товары</h3><div class="cells">${[0,7,14,19,22,30,33,34].map(i=>`<div class="cell" onclick="posAdd(${i})"><b>${ITEMS[i].art}</b>${esc(ITEMS[i].n)}<div class="small">${fmt(ITEMS[i].p)} ₸</div></div>`).join('')}</div></div>
+ <div class="box"><h3>Чек</h3>${ids.length?ids.map(i=>`<div class="line"><span>${esc(ITEMS[i].n)} × ${POS.lines[i]}</span><b class="num">${fmt(ITEMS[i].p*POS.lines[i])}</b></div>`).join(''):'<span class="muted small">нажмите товар слева</span>'}<div class="line"><b>Итого</b><b class="num">${tg(sum)}</b></div><div class="chips">${['Kaspi QR','Наличные','На счёт юрлица'].map(p=>`<span class="chip ${p===POS.pay?'on':''}" onclick="POS.pay='${p}';build()">${p}</span>`).join('')}</div><button class="bigb" onclick="posPay()">Пробить чек</button></div></div>`;
+};
+
+SC.launch=()=>head('Стоимость и запуск','Одна система на группу: заявки объектов, склад магазинов по ячейкам, инструмент под отчёт, KPI и обмен с 1С. Не по кусочкам.')+
+ said('Чтобы мы собрали систему, которая бы подходила полностью под все нужды нашей группы компаний, чем по кусочкам делать.','Склад, заявки и 1С связаны: если склад оторвать, половину работы всё равно придётся делать заново.')+
+ `<div class="g2"><div class="box"><h3>Стоимость</h3>${tbl(['Что','>Сумма'],[['Портал: заявки объектов (канбан, телефон прораба, приёмка по накладной), инструмент под отчёт, склад по зонам и ячейкам со штрихкодами, инвентаризация, KPI с премиями и штрафами, пульт руководства','2 500 000 ₸'],['Интеграция с 1С: номенклатура, остатки, цены, реализации с PDF, приходы и перемещения','800 000 ₸'],['<b>Итого</b>','<b>3 300 000 ₸</b>']].map(x=>`<tr><td>${x[0]}</td><td class="r">${x[1]}</td></tr>`))}<div class="small muted" style="margin-top:8px">Без абонплаты. Код и сервер — ваши. Запас 15–20 % на то, что всплывёт по ходу, — в той же цене.</div></div>
+ <div class="box"><h3>Оплата и сроки</h3>${tbl(['Этап','>Сумма','Когда'],[['Старт · 10 %','330 000 ₸','при подписании'],['Ядро · 45 %','1 485 000 ₸','портал на вашем сервере, заявки и склад работают'],['Сдача · 45 %','1 485 000 ₸','после полировки и приёмки']].map(x=>`<tr><td>${x[0]}</td><td class="r">${x[1]}</td><td>${x[2]}</td></tr>`))}<div class="small" style="margin-top:8px">4–6 недель: 10–15 дней — развёртывание, 2–3 недели — полировка, 2–3 зума в неделю до приёмки.</div></div></div>`;
+
+/* ================= ДЕЙСТВИЯ ================= */
+let RN=4813,QN=1292;
+const now=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function hist(r,who,t){r.hist.push([now(),who,t])}
+function take(id){const r=reqById(id);if(!r||r.st!==0)return;r.st=1;r.mgr='Айдос';hist(r,'Айдос (магазин)','взял в работу — заявка заблокирована для правок');build();toast(`Заявка <b>${id}</b> в работе. Прораб больше не может её менять — магазин собирает ровно то, что видит.`)}
+function inv1c(id){const r=reqById(id);if(!r||r.st!==1)return;r.st=2;r.inv='РН-00'+(RN++);hist(r,'Айдос (магазин)',`реализация ${r.inv} из 1С прикреплена`);C1.unshift([now(),'портал ↔ 1С',`Реализация ${r.inv} «Аквалиния Маркет» → «Аквалиния Строй» · ${r.id} · PDF в заявке`,'ok']);build();toast(`В 1С выписана реализация <b>${r.inv}</b> на ${tg(reqSum(r))}. PDF уже в заявке — его видят склад, водитель и прораб.`)}
+function toPick(id){const r=reqById(id);if(!r||r.st!==2)return;r.st=3;r.pk='Бекзат';hist(r,'Айдос (магазин)','передал на сборку: Бекзат');build();toast('Заявка у кладовщика в телефоне — маршрут по ячейкам готов.')}
+function picked(id){const r=reqById(id);if(!r||r.st!==3)return;r.st=4;r.late=0;hist(r,(r.pk||'Бекзат')+' (склад)','собрал со сканом, ошибок: '+(PICK.err||0));build();toast(`Заявка <b>${id}</b> собрана и стоит в зоне отгрузки.`)}
+function ship(id){const r=reqById(id);if(!r||r.st!==4)return;r.st=5;r.dr='Нурбол';hist(r,'Нурбол (водитель)','загрузил и выехал на объект');build();toast(`Отгружено. Прораб видит «машина в пути» и примет по накладной <b>${r.inv}</b>.`)}
+function toolIssue(id){const r=reqById(id);if(!r)return;r.st=6;r.acc=[];hist(r,'Айдос (магазин)','инструмент выдан под отчёт: '+r.tools.join(', '));r.tools.forEach((n,k)=>TOOLS.push({inv:'И-03'+(10+k+TOOLS.length),n,cost:45000,o:r.o,iss:'09.12',st:'на объекте'}));build();toast('Инструмент выдан по скану инвентарных номеров и числится за объектом «'+esc(OBJ[r.o].n.split(' · ')[0])+'».')}
+function showInv(id){const r=reqById(id);if(!r)return;if(!r.inv){toast('Накладная появится после выписки реализации в 1С.');return}
+ openM(`Расходная накладная ${r.inv}`,'PDF из 1С · прикреплён к заявке '+r.id,`<div class="pdf"><h4>Реализация товаров № ${r.inv} от 09.12.2026</h4><div class="small">Поставщик: ТОО «Аквалиния Маркет» · Покупатель: ТОО «Аквалиния Строй» · Объект: ${esc(OBJ[r.o].n)}</div><table style="margin-top:8px"><tr><th>№</th><th>Товар</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr>${r.lines.map((l,k)=>{const it=ITEMS[l[0]];return `<tr><td>${k+1}</td><td>${esc(it.n)}</td><td>${fmt(l[1])} ${it.u}</td><td>${fmt(icp(it))}</td><td>${fmt(icp(it)*l[1])}</td></tr>`}).join('')}<tr><td colspan="4"><b>Итого</b></td><td><b>${fmt(reqSum(r))}</b></td></tr></table><div class="small" style="margin-top:8px">Отпустил: ${esc(r.pk||'—')} · Доставил: ${esc(r.dr||'—')} · Принял: ${esc(OBJ[r.o].ch)}</div></div>`)}
+function kpiOpen(k){const s=STAFF[k];openM(esc(s.n)+' · '+esc(s.r),'разбор за декабрь',`<div class="kv"><span>Заявок</span><b>${s.jobs}</b><span>В срок</span><b>${pct(s.ontime,s.jobs)}%</b><span>Пересорт</span><b>${s.mis}</b><span>Недовложение</span><b>${s.short}</b><span>Просрочки</span><b>${s.late}</b><span>Премия</span><b>${bonusOf(s)?tg(bonusOf(s)):'нет'}</b><span>Удержание</span><b>${fineOf(s)?tg(fineOf(s)):'нет'}</b></div><div class="hint" style="margin-top:10px">${s.r==='Кладовщик'?'Пример: З-1282 «Самал» — недовложение «Муфта PPR Ø20» 160 из 200, фото прораба; З-1280 — радиаторы не того размера.':'Каждая просрочка — ссылка на заявку и время на каждом шаге.'}</div>`)}
+function ruleBonus(){RULES.bonus+=5000;build();toast('Премия теперь '+tg(RULES.bonus)+'. Ведомость пересчитана.')}
+function ruleFine(){RULES.fine+=1000;build();toast('Удержание за косяк теперь '+tg(RULES.fine)+'.')}
+function actSverki(){openM('Акт сверки за ноябрь 2026','ТОО «Аквалиния Маркет» ↔ ТОО «Аквалиния Строй»',tbl(['Документ','>Дебет','>Кредит'],[['Сальдо на 01.11','—','4 812 300'],['Реализации за ноябрь, 312 шт.','28 406 900','—'],['Оплаты за ноябрь','—','25 000 000'],['Корректировки по расхождениям приёмки','—','186 400'],['<b>Сальдо на 30.11</b>','','<b>8 032 800</b>']].map(x=>`<tr><td>${x[0]}</td><td class="r">${x[1]}</td><td class="r">${x[2]}</td></tr>`))+'<div class="small muted" style="margin-top:8px">Цифры условные. Формируется из реализаций 1С и приёмок объектов.</div>')}
+function toolRet(k){const t=TOOLS[k];t.st='возвращён';build();toast(`<b>${t.inv}</b> «${esc(t.n)}» сдан: кладовщик отсканировал номер, с прораба списано.`)}
+function toolLost(k){const t=TOOLS[k];t.st='утерян — удержание';build();toast(`<b>${t.inv}</b> отмечен утерянным — удержание ${tg(t.cost)} по правилам, решение за руководителем.`)}
+function toolYear(){openM('Инструмент за сезон по объектам','взял · вернул · утерял',tbl(['Объект','>Выдано','>Вернули','>На объекте','>Утеряно, ₸'],OBJ.map(o=>{const ts=TOOLS.filter(t=>t.o===o.i);const lost=ts.filter(t=>t.st.startsWith('утерян'));return `<tr><td>${esc(o.n.split(' · ')[0])}<div class="small muted">${esc(o.ch)}</div></td><td class="r">${ts.length+((o.i*3)%5)}</td><td class="r">${ts.filter(t=>t.st==='возвращён').length+((o.i*3)%5)}</td><td class="r">${ts.filter(t=>t.st==='на объекте'||t.st==='просрочен возврат').length}</td><td class="r">${lost.length?fmt(lost.reduce((s,t)=>s+t.cost,0)):'—'}</td></tr>`})))}
+function nq(i,d){const v=Math.max(0,(NEWQ.lines[i]||0)+d*(ITEMS[i].u==='м'?50:ITEMS[i].p>20000?1:10));if(v)NEWQ.lines[i]=v;else delete NEWQ.lines[i];build()}
+function ntool(k){if(NEWQ.tools[k])delete NEWQ.tools[k];else NEWQ.tools[k]=1;build()}
+function sendReq(){
+ if(NEWQ.t==='mat'){const ls=Object.keys(NEWQ.lines).map(i=>[+i,NEWQ.lines[i]]);if(!ls.length){toast('Добавьте хотя бы одну позицию.');return}
+  if(NEWQ.edit){const r=reqById(NEWQ.edit);if(r&&r.st===0){r.lines=ls;r.need=NEWQ.need;hist(r,'Ерлан (объект)','изменил заявку: теперь '+ls.length+' поз.');MYSEL=r.id;NEWQ={t:'mat',g:'Автополив',lines:{},need:'11.12',edit:null,tools:{}};go('mmy');toast('Изменения сохранены — менеджер видит новую версию и историю правок.');return}
+   toast('Заявку уже взяли в работу — правки закрыты. Создайте новую.');NEWQ.edit=null;build();return}
+  const r={id:'З-'+(QN++),o:MYO,t:'mat',st:0,cr:'09.12 '+now(),need:NEWQ.need,lines:ls,hist:[[now(),'Ерлан (объект)','создал заявку: '+ls.length+' поз.']]};REQ.unshift(r);MYSEL=r.id}
+ else{const ts=Object.keys(NEWQ.tools).map(k=>TOOLKINDS[k]);if(!ts.length){toast('Выберите инструмент.');return}
+  const r={id:'З-'+(QN++),o:MYO,t:'tool',st:0,cr:'09.12 '+now(),need:NEWQ.need,tools:ts,lines:[],hist:[[now(),'Ерлан (объект)','заявка на инструмент: '+ts.join(', ')]]};REQ.unshift(r);MYSEL=r.id}
+ NEWQ={t:'mat',g:'Автополив',lines:{},need:'11.12',edit:null,tools:{}};go('mmy');toast('Заявка отправлена. Менеджер магазина видит её в канбане, вы — статус здесь.')}
+function editReq(id){const r=reqById(id);if(!r||r.st!==0){toast('Заявку уже взяли в работу — изменить нельзя.');return}NEWQ={t:r.t,g:ITEMS[(r.lines[0]||[19])[0]].g,lines:{},need:r.need,edit:id,tools:{}};r.lines.forEach(l=>NEWQ.lines[l[0]]=l[1]);(r.tools||[]).forEach(n=>{const k=TOOLKINDS.indexOf(n);if(k>=0)NEWQ.tools[k]=1});go('mnew')}
+function accSet(k,ok){ACC[k]=ok?{ok:true}:{ok:false,why:'Недовложение'};build()}
+function accWhy(k,w){if(ACC[k])ACC[k].why=w;build()}
+function accDone(id){const r=reqById(id);if(!r||r.st!==5)return;const n=r.lines.length;for(let k=0;k<n;k++)if(!ACC[k]){toast('Отметьте каждую строку: «сходится» или «расхождение».');return}
+ r.acc=r.lines.map((l,k)=>ACC[k].ok?1:0);r.why=r.lines.map((l,k)=>ACC[k].ok?'':ACC[k].why);r.st=6;const bad=r.acc.filter(x=>!x).length;
+ hist(r,'Ерлан (объект)',bad?`принял с расхождением: ${bad} поз., фото`:'принял полностью по накладной');
+ if(bad){const s=STAFF.find(x=>x.n===r.pk);if(s){r.why.forEach(w=>{if(w==='Недовложение')s.short++;else if(w)s.mis++})}DISC[r.o]++}
+ ACC={};build();toast(bad?`Расхождение зафиксировано с фото. Магазин видит разбор, кладовщику <b>${esc(r.pk||'')}</b> начислен косяк в KPI.`:'Принято полностью. Заявка закрыта.')}
+function incDo(){INC.lines.forEach(l=>ITEMS[l[0]].st[0]+=l[1]);INC.done=1;C1.unshift([now(),'портал → 1С','Поступление ПН-0321 ТОО «ТехПолимер» · 5 позиций','ok']);build();toast('Приход размещён по ячейкам, этикетки в очереди печати, документ ушёл в 1С.')}
+function moveDo(){ITEMS[23].st[0]-=6;ITEMS[23].st[1]+=6;ITEMS[22].st[0]-=60;ITEMS[22].st[1]+=60;MOVES.unshift(['ПМ-0223','09.12','Центр → Магазин на Абая','Клапан электромагнитный 1" × 6, Форсунка 12A × 60','в пути']);build();toast('Перемещение ПМ-0223 создано. Магазин на Абая примет по скану — остатки и 1С обновятся.')}
+function invStep(k){const z=ZINV[k];z.done=Math.min(z.cells,z.done+10);if(k===3&&z.done>=98)z.diff=3;build()}
+function invAct(){const d=ZINV.reduce((a,z)=>a+z.diff,0);C1.unshift([now(),'портал → 1С',`Инвентаризация ИНВ-018: ${d} расхождений по зонам`,'ok']);build();toast(`Акт ИНВ-018 проведён: ${d} расхождений, корректировка ушла в 1С.`)}
+function pickScan(){const r=pickReq();if(!r)return;const route=r.lines.map((l,k)=>({k,it:ITEMS[l[0]]})).sort((a,b)=>a.it.cell.localeCompare(b.it.cell));const n=route.find(x=>PICK.done.indexOf(x.k)<0);if(n)PICK.done.push(n.k);build()}
+function pickErr(){PICK.err++;build()}
+function c1Sync(){C1.unshift([now(),'1С ↔ портал','Обмен: остатки 3 склада, цены, 2 новых реализации','ok']);build();toast('Обмен с 1С выполнен.')}
+function posAdd(i){POS.lines[i]=(POS.lines[i]||0)+1;build()}
+function posPay(){if(!Object.keys(POS.lines).length){toast('Чек пустой.');return}POS.lines={};build();toast('Чек пробит ('+POS.pay+'), остаток магазина уменьшен, продажа ушла в 1С.')}
+
+/* ================= КАРКАС ================= */
+function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="role" onclick="enter('${esc(k)}')"><div class="rav">${v.av}</div><div><b>${esc(k)}</b><span>${esc(v.n)} · ${esc(v.note)}</span></div></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
+function enter(k){role=ROLES[k]?k:'Руководство';document.getElementById('gate').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('rsel').value=role;document.getElementById('me').textContent=ROLES[role].av;if(!allowed(cur))cur=ROLES[role].s[0];build()}
+function switchRole(k){role=k;document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role;if(!allowed(cur))cur=ROLES[role].s[0];build();toast(`Роль <b>${esc(role)}</b>: ${esc(ROLES[role].note)}.`)}
+function buildTree(){let n=0;document.getElementById('tree').innerHTML=SEC.filter(s=>s.sub.some(x=>allowed(x[0]))).map(s=>`<div class="tsec"><i>${String(++n).padStart(2,'0')}</i>${s.n}</div>${s.sub.filter(x=>allowed(x[0])).map(x=>`<a class="tit ${x[0]===cur?'on':''}" onclick="go('${x[0]}')">${esc(x[1])}</a>`).join('')}`).join('');
+ const S=SEC.find(x=>x.k===SECOF[cur]);document.getElementById('crumb').innerHTML=`${esc(S.n)} / <b>${esc(SUBN[cur])}</b> · ${esc(role)}, ${esc(ROLES[role].n)}`}
+function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildTree();document.getElementById('ttl').textContent=SUBN[cur];document.getElementById('content').innerHTML=SC[cur]();try{history.replaceState(null,'','?s='+cur)}catch(e){}}
+function go(k){if(!allowed(k)){toast('Этой роли раздел недоступен — так работают права. Переключите роль.');return}cur=k;document.getElementById('treebox').classList.remove('open');build();window.scrollTo(0,0)}
+function openM(t,s,b){document.getElementById('mt').innerHTML=t;document.getElementById('ms').innerHTML=s;document.getElementById('mbody').innerHTML=b;document.getElementById('mbg').classList.add('show')}
+function closeM(){document.getElementById('mbg').classList.remove('show')}
+let tt=null;function toast(m){const t=document.getElementById('toast');t.innerHTML=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),6500)}
+const TOUR=[
+ ['dash','Руководство','1 · Пульт: где сейчас заявки 16 объектов, где встали, косяки на ком, что заканчивается на складе.'],
+ ['mnew','Начальник участка','2 · Прораб с телефона собирает заявку: группа → количество. Без чата.',()=>{NEWQ.g='Автополив';nq(19,1);nq(19,1);nq(22,1);nq(21,1)}],
+ ['mmy','Начальник участка','3 · Отправил — видит статус. Пока не взяли в работу, может дописать.',()=>sendReq()],
+ ['kanban','Менеджер магазина','4 · У менеджера она в канбане первой колонкой.'],
+ ['card','Менеджер магазина','5 · «Взять в работу» — правки прораба закрыты. Реализация из 1С — PDF сразу в заявке.',()=>{SELR=REQ[0].id;take(REQ[0].id);inv1c(REQ[0].id)}],
+ ['pick','Кладовщик','6 · Кладовщик собирает по маршруту ячеек со сканом. Не тот товар — телефон не пустит.',()=>{pickScan();pickErr()}],
+ ['drv','Водитель','7 · Водитель видит рейс и накладную, жмёт «выехал».'],
+ ['mmy','Начальник участка','8 · На объекте прораб принимает построчно: одна строка не сошлась — расхождение с фото.',()=>{MYSEL='З-1284';ACC={0:{ok:true},1:{ok:true},2:{ok:false,why:'Не тот размер'},3:{ok:true},4:{ok:true}}}],
+ ['kpi','Руководство','9 · Косяк сам упал на кладовщика — в ведомость премий и удержаний.',()=>accDone('З-1284')],
+ ['tools','Руководство','10 · Инструмент под отчёт: за кем, на каком объекте, что не вернули.'],
+ ['map','Руководство','11 · Склад магазинов по зонам и ячейкам, штрихкоды, инвентаризация по зонам.'],
+ ['launch','Руководство','12 · Всё одной системой: 3,3 млн ₸ с 1С, 4–6 недель, без абонплаты.']
+];
+let ti=-1,tRun=false,tTo=null;function tour(){if(tRun){tRun=false;clearTimeout(tTo);return}tRun=true;ti=-1;step()}
+function step(){if(!tRun)return;ti++;if(ti>=TOUR.length){tRun=false;toast('Сценарий закончен — всё можно нажимать самому.');return}const [k,r,m,f]=TOUR[ti];if(role!==r){role=r;document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role}cur=k;build();window.scrollTo(0,0);if(f){try{f()}catch(e){}}setTimeout(()=>toast('<b>'+m+'</b>'),40);tTo=setTimeout(step,6500)}
+function stopTour(){tRun=false;clearTimeout(tTo)}
+(function(){renderRoles();document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();stopTour()}});
+ let q='';try{q=new URLSearchParams(location.search).get('s')||''}catch(e){}
+ if(q&&SECOF[q]){const pref={mnew:'Начальник участка',mmy:'Начальник участка',mtool:'Начальник участка',pick:'Кладовщик',drv:'Водитель'};const r=pref[q]||'Руководство';cur=q;enter(r)}})();
+
+</script>
+</body></html>
