@@ -1,3 +1,4 @@
+import { appendSkillsAttendance, recoverSkillsAttendance } from './skills-attendance.js';
 import {ensureMessageTools,saveQuote,resolveQuote,handleEditMessage,applyMessageEdit} from './wa-message-tools.js';
 import {restrictedViewer,viewerRequestAllowed,handleAstanaViewer} from './astana-viewer.js';
 import {handleCallbackCalendar,validateCallbackTask,CALLBACK_MARK} from './callback-calendar.js';
@@ -12056,7 +12057,7 @@ async function handleSkillsReport(request, env) {
   const directBitrixId = body.task_bitrix_id != null ? String(body.task_bitrix_id).trim() : '';
   if (directBitrixId) {
     task = await env.DB.prepare(
-      "SELECT id, bitrix_id, title, responsible_uid, comments_data, comments_count FROM tasks WHERE bitrix_id = ? LIMIT 1"
+      "SELECT id, bitrix_id, bitrix_parent_id, title, responsible_uid, comments_data, comments_count FROM tasks WHERE bitrix_id = ? LIMIT 1"
     ).bind(directBitrixId).first();
     if (!task) return json({ error: "task not found by task_bitrix_id", task_bitrix_id: directBitrixId }, 404, request);
   } else {
@@ -12068,19 +12069,15 @@ async function handleSkillsReport(request, env) {
     // Подзадача филиала: bitrix_parent_id = parent, в названии "[affiliate_id]"
     // (LIKE-экранирование не нужно — affiliate_id числовой).
     task = await env.DB.prepare(
-      "SELECT id, bitrix_id, title, responsible_uid, comments_data, comments_count FROM tasks WHERE bitrix_parent_id = ? AND title LIKE ? ORDER BY bitrix_created_date DESC LIMIT 1"
+      "SELECT id, bitrix_id, bitrix_parent_id, title, responsible_uid, comments_data, comments_count FROM tasks WHERE bitrix_parent_id = ? AND title LIKE ? ORDER BY bitrix_created_date DESC LIMIT 1"
     ).bind(parent, `%[${affiliateId}]%`).first();
     if (!task) {
       return json({ error: "affiliate subtask not found", parent, affiliate_id: affiliateId }, 404, request);
     }
   }
 
-  // Дописать пост в comments_data (тот же формат, что читает handleTaskFull).
-  let comments = {};
-  try { comments = task.comments_data ? JSON.parse(task.comments_data) : {}; } catch { comments = {}; }
-  if (!comments || typeof comments !== 'object' || Array.isArray(comments)) comments = {};
   const key = 'skills_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-  comments[key] = {
+  const comment = {
     bitrixId: key,
     authorUid: null,
     authorName: author,
@@ -12091,10 +12088,21 @@ async function handleSkillsReport(request, env) {
     hasFiles: false,
     source: 'skills_portal',
   };
-  const newCount = Object.keys(comments).length;
-  await env.DB.prepare(
-    "UPDATE tasks SET comments_data = ?, comments_count = ?, comments_actual_count = ? WHERE id = ?"
-  ).bind(JSON.stringify(comments), newCount, newCount, task.id).run();
+  let newCount;
+  if (task.bitrix_parent_id === '5494') {
+    const written = await appendSkillsAttendance(env.DB, task.id, comment);
+    if (!written) return json({ ok: true, taskId: task.id, bitrixId: task.bitrix_id, duplicate: true }, 200, request);
+    newCount = written.comments_count;
+  } else {
+    let comments = {};
+    try { comments = task.comments_data ? JSON.parse(task.comments_data) : {}; } catch { comments = {}; }
+    if (!comments || typeof comments !== 'object' || Array.isArray(comments)) comments = {};
+    comments[key] = comment;
+    newCount = Object.keys(comments).length;
+    await env.DB.prepare(
+      "UPDATE tasks SET comments_data = ?, comments_count = ?, comments_actual_count = ? WHERE id = ?"
+    ).bind(JSON.stringify(comments), newCount, newCount, task.id).run();
+  }
 
   await auditLog(env, { canonicalUid: 'skills_portal', email: author }, "skills_report", "task", task.id, { commentKey: key, occurredAt });
 
@@ -13463,6 +13471,8 @@ export default {
   // ── Cron (каждую минуту) ──────────────────────────────────────────────
   // Обрабатываем отложенные WA-сообщения которые пора слать.
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(recoverSkillsAttendance(env, event.scheduledTime)
+      .catch(error=>console.error('[skills-attendance-backup]', error.name, error.message)));
     ctx.waitUntil(repairScheduledWaTimers(env).catch(e=>console.error('[wa-timer-repair]',e.message)));
     ctx.waitUntil(pruneGreenSendGuard(env).catch(e=>console.error('[wa-send-guard]',e.name)));
     ctx.waitUntil(processClientGroupRefresh(env).catch(e=>console.error('[wa-group-discovery]',e.message)));
