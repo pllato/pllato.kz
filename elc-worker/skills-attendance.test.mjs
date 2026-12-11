@@ -45,7 +45,8 @@ test('only calls the fixed SKILLS URL in the current recovery window', async () 
   await recoverSkillsAttendance(env, scheduled - 60_000, { now: () => scheduled, fetchAttendance });
   await recoverSkillsAttendance(env, scheduled, { now: () => scheduled + 180_000, fetchAttendance });
   assert.deepEqual(calls, []);
-  await recoverSkillsAttendance(env, scheduled, { now: () => scheduled, fetchAttendance });
+  const delayedTick = scheduled + 102_000;
+  await recoverSkillsAttendance(env, delayedTick, { now: () => delayedTick + 100, fetchAttendance });
   assert.deepEqual(calls, ['https://skills.myelc.net/bitrix/fill-lateormissing']);
   const log = sqlite.prepare("SELECT meta FROM audit_log WHERE action='skills_attendance_backup'").get();
   assert.deepEqual(JSON.parse(log.meta), { status: 'completed', httpStatus: 200, reports: 1 });
@@ -78,6 +79,8 @@ test('overlapping cron calls claim the slot once and retain the upstream error',
     return new Response(null, { status: 503 });
   }};
   await Promise.all([recoverSkillsAttendance(env, scheduled, options), recoverSkillsAttendance(env, scheduled, options)]);
+  const followingMinute = scheduled + 60_000;
+  await recoverSkillsAttendance(env, followingMinute, { ...options, now: () => followingMinute });
   assert.equal(calls, 1);
   const log = sqlite.prepare("SELECT meta FROM audit_log WHERE action='skills_attendance_backup'").get();
   assert.deepEqual(JSON.parse(log.meta), { status: 'http_error', httpStatus: 503, reports: 0 });

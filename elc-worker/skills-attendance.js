@@ -2,6 +2,7 @@ const ATTENDANCE_PARENT = '5494';
 const ATTENDANCE_URL = 'https://skills.myelc.net/bitrix/fill-lateormissing';
 const MINUTE = 60_000;
 const BACKUP_DELAY = 2 * MINUTE;
+const BACKUP_DEADLINE = 4 * MINUTE;
 
 function utcSql(timestamp) {
   return new Date(timestamp).toISOString().slice(0, 19).replace('T', ' ');
@@ -11,8 +12,10 @@ export async function recoverSkillsAttendance(env, scheduledTime, { now = Date.n
   if (!env.SKILLS_INGEST_SECRET || !Number.isFinite(scheduledTime)) return;
   const slot = Math.floor(scheduledTime / (30 * MINUTE)) * 30 * MINUTE;
   const currentTime = now();
-  // SKILLS classifies lessons inside a five-minute window around their scheduled end.
-  if (scheduledTime - slot !== BACKUP_DELAY || currentTime < scheduledTime || currentTime >= slot + 4 * MINUTE) return;
+  // Cloudflare can deliver the minute tick at any second. Leave the portal time to
+  // finish before SKILLS' five-minute window closes. The database allows one attempt per slot.
+  if (scheduledTime < slot + BACKUP_DELAY || scheduledTime >= slot + BACKUP_DEADLINE ||
+      currentTime < scheduledTime || currentTime >= slot + BACKUP_DEADLINE) return;
 
   const slotId = new Date(slot).toISOString();
   const since = utcSql(slot - 5 * MINUTE);
