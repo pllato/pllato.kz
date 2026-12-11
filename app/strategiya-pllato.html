@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<script src="/app/gate.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Стратегический документ · Pllato</title>
@@ -45,9 +44,23 @@ body.edit .edit-hint{display:block}
 .foot{margin-top:46px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
 @media (max-width:560px){h1{font-size:31px}h2{font-size:22px}main{padding-top:28px}}
 @media print{.bar,.edit-hint{display:none!important}body{background:#fff}main{padding-top:0}[data-k]{outline:0!important;background:none!important}[data-k]::before{display:none!important}}
+.lock{display:none;max-width:400px;margin:12vh auto;padding:28px 24px;background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center}
+.lock h2{margin:6px 0 6px}.lock p{color:var(--mute);font-size:14px}
+.lock input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:16px;margin:8px 0 10px}
+.lock .btn{width:100%;padding:11px}.lock .err{color:var(--warn);font-size:14px;min-height:20px}
+body.locked .bar,body.locked main{display:none}body.locked .lock{display:block}
 </style>
+<script src="/app/hr/hr-config.js"></script>
 </head>
-<body>
+<body class="locked">
+<div class="lock" id="lock">
+  <div class="mark" style="margin:0 auto 10px">P</div>
+  <h2>Стратегический документ</h2>
+  <p>Документ для сотрудников Pllato. Введите пароль HR-панели.</p>
+  <input type="password" id="pwInp" placeholder="пароль" autocomplete="current-password">
+  <button class="btn" id="pwBtn" type="button">Открыть</button>
+  <div class="err" id="pwErr"></div>
+</div>
 <div class="bar"><div class="bar-in">
   <div class="crumb"><a href="/app.html">App</a> / Найм и направление персонала / Стратегический документ</div>
   <span class="st" id="st"></span>
@@ -195,7 +208,18 @@ body.edit .edit-hint{display:block}
   });
   document.getElementById('printBtn').addEventListener('click', function(){ window.print(); });
   window.addEventListener('beforeunload', function(){ if (Object.keys(dirty).length && DOC_ID && DOC_KEY) { try { fetch(API_BASE + DOC_ID, {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({key: DOC_KEY, answers: dirty, meta: {lastBy: who()}})}); } catch(e){} } });
-  load();
+  var HRW = ((window.HR_CONFIG || {}).workerUrl || '').replace(/\/$/, ''), PW_KEY = 'hr_team_pw';
+  function unlock(){ document.body.classList.remove('locked'); load(); }
+  function check(pw, silent){
+    return fetch(HRW + '/api/hr/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password: pw})})
+      .then(function(r){ if (r.ok) { try { localStorage.setItem(PW_KEY, pw); } catch(e){} unlock(); } else { try { localStorage.removeItem(PW_KEY); } catch(e){} if (!silent) document.getElementById('pwErr').textContent = 'Неверный пароль'; } })
+      .catch(function(){ document.getElementById('pwErr').textContent = 'Сервер недоступен, попробуйте ещё раз'; });
+  }
+  function go(){ var pw = document.getElementById('pwInp').value; if (!pw) return; document.getElementById('pwErr').textContent = 'Проверяю…'; check(pw, false); }
+  document.getElementById('pwBtn').onclick = go;
+  document.getElementById('pwInp').onkeydown = function(e){ if (e.key === 'Enter') go(); };
+  var saved = ''; try { saved = localStorage.getItem(PW_KEY) || ''; } catch(e){}
+  if (saved) check(saved, true); else document.getElementById('pwInp').focus();
 })();
 </script>
 </body>
