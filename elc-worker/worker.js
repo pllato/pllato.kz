@@ -1,3 +1,4 @@
+import { loadPaidProjectAttribution, summarizePaidProjects } from './paid-project-attribution.js';
 import { appendSkillsAttendance, recoverSkillsAttendance } from './skills-attendance.js';
 import {ensureMessageTools,saveQuote,resolveQuote,handleEditMessage,applyMessageEdit} from './wa-message-tools.js';
 import {restrictedViewer,viewerRequestAllowed,handleAstanaViewer} from './astana-viewer.js';
@@ -10712,18 +10713,22 @@ const LEAD_ANALYTICS_META_ACCOUNTS = Object.freeze([
   { key: 'elc-roblox-eng', label: 'ELC Roblox eng', targetologist: 'Мира', pageId: '583575704849654' },
 ]);
 
-function leadAnalyticsMetaOwner({ sourceId = '', pageId = '', marketingAccount = '', targetologist = '' } = {}) {
+function leadAnalyticsMetaOwner({ sourceId = '', pageId = '', marketingAccount = '', targetologist = '', strictMarketing = false } = {}) {
   const normalizedSource = String(sourceId || '').trim().toUpperCase();
   const normalizedPage = String(pageId || '').trim();
   const normalizedAccount = String(marketingAccount || '').trim();
-  const configured = LEAD_ANALYTICS_META_ACCOUNTS.find((item) =>
-    (normalizedAccount && item.label.toLowerCase() === normalizedAccount.toLowerCase())
-    || (normalizedPage && item.pageId === normalizedPage)
-    || (item.sourceId && item.sourceId === normalizedSource)
+  const explicitAccount = normalizedAccount && LEAD_ANALYTICS_META_ACCOUNTS.find((item) =>
+    item.label.toLowerCase() === normalizedAccount.toLowerCase(),
   );
-  if (configured) return configured;
-  if (normalizedSource === 'META_LEAD_AD') return LEAD_ANALYTICS_META_ACCOUNTS[0];
-  if (normalizedSource === 'META_AD') return LEAD_ANALYTICS_META_ACCOUNTS[1];
+  if (explicitAccount) return targetologist ? { ...explicitAccount, targetologist } : explicitAccount;
+  // Pllato and Pllato 2 share a Meta page; the recorded account takes precedence.
+  if (!normalizedAccount && !strictMarketing) {
+    const legacy = LEAD_ANALYTICS_META_ACCOUNTS.find((item) =>
+      (normalizedPage && item.pageId === normalizedPage) || (item.sourceId && item.sourceId === normalizedSource),
+    );
+    if (legacy) return legacy;
+    if (normalizedSource === 'META_LEAD_AD') return LEAD_ANALYTICS_META_ACCOUNTS[0];
+  }
   if (!normalizedAccount) return null;
   return {
     key: `meta:${normalizedAccount.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-')}`,
@@ -10820,7 +10825,7 @@ async function getLeadAnalyticsMetaAdDetails(env, rows) {
 // Instagram -> WhatsApp хранит meta_ad_attribution, Facebook Lead Ads —
 // custom_fields, сайт — custom_fields.attribution. Стабильный ad ID приоритетнее
 // названия, чтобы переименование объявления не раздваивало статистику.
-function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null) {
+function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null, { strictMarketing = false } = {}) {
   const meta = leadAnalyticsObject(row.meta_ad_attribution);
   const custom = leadAnalyticsObject(row.custom_fields);
   const website = leadAnalyticsObject(custom.attribution);
@@ -10845,6 +10850,7 @@ function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null) {
     pageId: leadAnalyticsText(custom.pageId, custom.page_id),
     marketingAccount: leadAnalyticsText(custom.marketingAccount, custom.marketing_account),
     targetologist: leadAnalyticsText(custom.targetologist),
+    strictMarketing,
   });
 
   let channelKey = 'other';
@@ -10900,7 +10906,7 @@ function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null) {
     sourceKey,
     sourceLabel,
     campaign: cleanCampaign,
-    campaignId: leadAnalyticsText(enriched.campaignId, custom.campaignId, custom.campaign_id),
+    campaignId: leadAnalyticsText(enriched.campaignId, meta.campaignId, custom.campaignId, custom.campaign_id),
     adName: cleanAdName,
     adset: leadAnalyticsLabel(adset, 120),
     adsetId: leadAnalyticsText(enriched.adsetId, custom.adsetId, custom.adset_id),
@@ -11060,6 +11066,13 @@ async function handlePllatoLeadSourceAnalytics(request, env, { skipInternalAuth 
   if (!kepStages?.stageIds.length) return json({ ok: false, error: 'Chart stages not found' }, 404, request);
   const stagePlaceholders = kepStages.stageIds.map(() => '?').join(', ');
 
+  const includePaidProjects = url.searchParams.get('include') === 'paid-projects';
+  const paidProjectsPromise = includePaidProjects
+    ? loadPaidProjectAttribution(env, pipeline.id).catch(error => {
+      console.warn('[paid-project-attribution]', error.name, error.message);
+      return null;
+    })
+    : null;
   const result = await env.DB.prepare(`
     SELECT d.id, d.title, d.bitrix_date_create, d.source_id, d.source_description,
            d.meta_ad_id, d.meta_ad_attribution, d.custom_fields,
@@ -11079,17 +11092,22 @@ async function handlePllatoLeadSourceAnalytics(request, env, { skipInternalAuth 
   ).all();
 
   const rows = result.results || [];
-  const enrichedMetaAds = await getLeadAnalyticsMetaAdDetails(env, rows);
+  const paid = await paidProjectsPromise;
+  const paidDeals = paid ? [...paid.deals.values()] : [];
+  const enrichedMetaAds = await getLeadAnalyticsMetaAdDetails(env, [...paidDeals, ...rows]);
+  const resolveAttribution = (row, options) => resolveLeadAnalyticsAttribution(
+    row,
+    enrichedMetaAds.get(String(row.meta_ad_id || '').trim()) || null,
+    options,
+  );
+  const paidProjects = paid ? summarizePaidProjects(paid, row => resolveAttribution(row, { strictMarketing: true }), rangeStart, rangeEnd) : null;
   const channelGroups = new Map();
   const sourceGroups = new Map();
   let totalKep = 0;
   for (const row of rows) {
     const reachedKep = !!row.first_kep_at;
     if (reachedKep) totalKep += 1;
-    const attribution = resolveLeadAnalyticsAttribution(
-      row,
-      enrichedMetaAds.get(String(row.meta_ad_id || '').trim()) || null,
-    );
+    const attribution = resolveAttribution(row);
     const deal = {
       dealId: row.id,
       title: row.title || '(без названия)',
@@ -11148,6 +11166,7 @@ async function handlePllatoLeadSourceAnalytics(request, env, { skipInternalAuth 
     marketing,
     otherSources,
     mainGap,
+    ...(includePaidProjects ? { paidProjects } : {}),
     methodology: 'created_cohort_ever_reached_kep',
   }, 200, request);
 }
