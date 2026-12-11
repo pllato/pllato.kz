@@ -36,7 +36,7 @@ export function zoomInvitation(meeting) {
   const time=meeting.start_time && !isNaN(start) ? new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(start) : '';
   return [(isMeet(meeting)?'Pllato приглашает вас на видеовстречу Pllato Meet.':'Pllato приглашает вас на встречу в Zoom.'),meeting.topic ? 'Тема: '+meeting.topic : '',time ? 'Дата и время: '+time+' (Алматы, UTC+5)' : '', 'Подключиться к встрече:',meeting.join_url].filter(Boolean).join('\n');
 }
-// UI Zoom: все материалы открываются через авторизованный API CRM.
+// Внутренний просмотр требует входа в CRM. Для видео можно создать отдельную ссылку.
 export function zoomClient({ base, getToken, compact = false }) {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   async function api(path, options = {}) {
@@ -153,23 +153,24 @@ export function zoomClient({ base, getToken, compact = false }) {
     clearTimeout(container._meetRefresh);
     container.textContent='Загружаем материалы встреч…';
     try {
-      const {files:loadedRows}=await api('/files'+(dealId?'?deal='+encodeURIComponent(dealId):''));
+      const {files:loadedRows,canShareVideo}=await api('/files'+(dealId?'?deal='+encodeURIComponent(dealId):''));
       if(!container.isConnected)return;
       const groups=groupMeetingFiles(loadedRows);
       const rows=groups.flatMap(g=>g.files);
       const dateLabel=value=>{const d=new Date(value);return isNaN(d)?'Дата не указана':new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d)+' · Алматы';};
       const isText=f=>/^(VTT|TXT)$/i.test(f.extension||'');
-      const fileLabel=f=>isText(f)?'Расшифровка':/^(MP4|WEBM)$/i.test(f.extension||'')?'Видеозапись':f.extension==='JSON'?'Чат и сведения':'Аудио / файл';
-      const actions=f=>`<button type="button" class="tbtn" data-open="${esc(f.id)}">${isText(f)?'Читать расшифровку':/^(MP4|WEBM)$/i.test(f.extension||'')?'Смотреть видео':fileLabel(f)}</button>${isText(f)?` <button type="button" class="tbtn" data-copy-text="${esc(f.id)}">Копировать текст</button>`:''}`;
+      const isVideo=f=>/^(MP4|WEBM)$/i.test(f.extension||'');
+      const fileLabel=f=>isText(f)?'Расшифровка':isVideo(f)?'Видеозапись':f.extension==='JSON'?'Чат и сведения':'Аудио / файл';
+      const actions=(f,primary=false)=>`<button type="button" class="tbtn" data-open="${esc(f.id)}">${isText(f)?'Читать расшифровку':isVideo(f)?'Смотреть видео':fileLabel(f)}</button>${isText(f)?` <button type="button" class="tbtn" data-copy-text="${esc(f.id)}">Копировать текст</button>`:''}${primary&&canShareVideo&&isVideo(f)?` <button type="button" class="tbtn" data-share-video="${esc(f.id)}">Ссылка на видео</button>`:''}`;
       container.innerHTML=groups.length?`<h3 style="margin:24px 0 8px">История встреч · ${groups.length}</h3><p style="font-size:13px;color:var(--t3)">Статусы обновляются автоматически. Записи и расшифровки каждой встречи сохраняются отдельно.</p>`+groups.map((g,i)=>{
         const active=g.files.filter(f=>!f.deleted_at&&f.status!=='deleted');
         const transcript=active.find(f=>isText(f)&&f.status==='stored');
-        const primary=active.filter(f=>f.status==='stored'&&(isText(f)||/^(MP4|WEBM)$/i.test(f.extension||'')));
+        const primary=active.filter(f=>f.status==='stored'&&(isText(f)||isVideo(f)));
         return `<section aria-label="Встреча ${esc(dateLabel(g.date))}" style="margin:16px 0;padding:18px;border:1px solid var(--b1,#ddd);border-radius:14px;background:var(--bg2,#fff)">
           <h4 style="margin:0 0 12px;font-size:16px">${esc(dateLabel(g.date))}</h4>
           ${!dealId?`<p>${esc(g.title)}</p>`:''}
           <div role="status" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">${meetingProgress(active).split(' · ').map(t=>`<span style="padding:7px 10px;border-radius:8px;background:var(--bg3,#f1f3f7);font-weight:600">${esc(t)}</span>`).join('')}</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">${primary.sort((a,b)=>Number(isText(b))-Number(isText(a))).map(actions).join('')}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${primary.sort((a,b)=>Number(isText(b))-Number(isText(a))).map(f=>actions(f,true)).join('')}</div>
           ${active.filter(f=>f.error).map(f=>`<p role="status" style="color:var(--rd,#a32)">${esc(fileLabel(f))}: ${esc(f.error)}</p>`).join('')}
           ${transcript?`<details ${i===0?'open':''} style="margin-top:16px" data-transcript="${esc(transcript.id)}"><summary style="cursor:pointer;font-weight:600">Текст расшифровки</summary><div data-transcript-content style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;line-height:1.65;padding-top:12px" role="status">Загружаем текст…</div></details>`:''}
           <details style="margin-top:16px"><summary style="cursor:pointer;color:var(--t3)">Чат, файлы и управление</summary>${active.map(f=>`<div style="padding:10px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>${fileLabel(f)}${f.size>1048576?' · '+(f.size/1048576).toFixed(1)+' МБ':''}</span>${f.status==='stored'?actions(f):`<span>${esc(materialStatus(f))}</span>`}${canDelete&&f.status==='stored'?`<button type="button" class="tbtn" data-del="${esc(f.id)}">Удалить файл</button>`:''}${!dealId?`<button type="button" class="tbtn" data-link="${esc(f.id)}">Прикрепить к сделке</button>`:''}</div>`).join('')}</details>
@@ -236,6 +237,41 @@ export function zoomClient({ base, getToken, compact = false }) {
         }catch(e){box.textContent=e.message;}
       }
       container.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();preview(rows.find(x=>x.id===b.dataset.open));});
+      container.querySelectorAll('[data-share-video]').forEach(button=>{
+        button.onclick=event=>{
+          event.preventDefault();
+          event.stopPropagation();
+          const dialog=document.createElement('dialog');
+          dialog.style.cssText='box-sizing:border-box;width:min(520px,92vw);padding:20px;background:var(--bg2,#fff);color:var(--t1,#111);border:1px solid var(--b1,#ccc);border-radius:12px';
+          dialog.innerHTML=`<h3 style="margin-top:0">Ссылка на видеозапись</h3>
+            <p>Видео сможет открыть любой получатель ссылки без входа в CRM.</p>
+            <div data-share-options hidden>
+              <input aria-label="Ссылка на видеозапись" readonly style="box-sizing:border-box;width:100%;padding:8px;margin-bottom:12px">
+              <button type="button" class="tbtn" data-copy-link>Копировать ссылку</button>
+              <a class="tbtn tbtn-a" target="_blank" rel="noopener noreferrer">Открыть видео ↗</a>
+            </div>
+            <p data-share-status role="status">Создаём ссылку…</p>
+            <button type="button" class="tbtn" data-close-share>Закрыть</button>`;
+          const status=dialog.querySelector('[data-share-status]');
+          const input=dialog.querySelector('input');
+          dialog.querySelector('[data-close-share]').onclick=()=>dialog.close();
+          dialog.onclose=()=>dialog.remove();
+          document.body.append(dialog);
+          dialog.showModal();
+          api('/files/'+encodeURIComponent(button.dataset.shareVideo)+'/share',{method:'POST'}).then(({url,expiresAt})=>{
+            if(!dialog.open)return;
+            const expires=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',dateStyle:'long',timeStyle:'short'}).format(expiresAt);
+            input.value=url;
+            dialog.querySelector('a').href=url;
+            dialog.querySelector('[data-share-options]').hidden=false;
+            status.textContent='Действует до '+expires+' по Алматы.';
+            dialog.querySelector('[data-copy-link]').onclick=async()=>{
+              try{await navigator.clipboard.writeText(url);status.textContent='Ссылка скопирована. Действует до '+expires+' по Алматы.';}
+              catch{input.focus();input.select();status.textContent='Скопируйте выделенную ссылку. Действует до '+expires+' по Алматы.';}
+            };
+          }).catch(error=>{status.textContent=error.message;});
+        };
+      });
       container.querySelectorAll('[data-copy-text]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();preview(rows.find(x=>x.id===b.dataset.copyText),true);});
       container.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
         if(!confirm('Удалить этот файл из CRM? Восстановить его здесь будет нельзя.'))return;

@@ -391,10 +391,85 @@ async function webhook(request, env) {
   }
   return Response.json({ok:true});
 }
+const fileTypes = {
+  WEBM:'video/webm', MP4:'video/mp4', M4A:'audio/mp4', MP3:'audio/mpeg', WAV:'audio/wav',
+  JSON:'application/json; charset=utf-8', VTT:'text/plain; charset=utf-8', TXT:'text/plain; charset=utf-8',
+};
+const isStoredVideo = file => file?.status === 'stored' && !file.deleted_at && Boolean(file.r2_key)
+  && /^(MP4|WEBM)$/i.test(file.extension);
+const hexBytes = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+async function recordingShareKey(token) {
+  return 'video-share:' + hexBytes(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token))));
+}
+async function streamRecording(request, env, file, headers) {
+  const head = request.method === 'HEAD';
+  let object;
+  try {
+    object = head ? await env.FILES.head(file.r2_key) : await env.FILES.get(file.r2_key, {range:request.headers});
+  } catch (error) {
+    if (request.headers.has('Range') && /\(10039\)$/.test(error.message)) {
+      headers.set('Content-Range', 'bytes */' + file.size);
+      return new Response(null, {status:416, headers});
+    }
+    throw error;
+  }
+  if (!object) throw fail('Файл отсутствует',404);
+  object.writeHttpMetadata(headers);
+  headers.set('Cache-Control','private, no-store');
+  headers.set('Accept-Ranges','bytes');
+  headers.set('ETag', object.httpEtag);
+  headers.set('X-Content-Type-Options','nosniff');
+  const mime = fileTypes[String(file.extension).toUpperCase()];
+  if (mime) headers.set('Content-Type',mime);
+  headers.set('Content-Disposition','inline');
+  headers.set('Content-Length',String(object.range?.length ?? object.size));
+  if (object.range) headers.set('Content-Range', `bytes ${object.range.offset}-${object.range.offset+object.range.length-1}/${object.size}`);
+  return new Response(head ? null : object.body,{status:object.range?206:200,headers});
+}
+async function openSharedRecording(request, env, token, media) {
+  const headers = new Headers({
+    'Cache-Control':'private, no-store',
+    'Referrer-Policy':'no-referrer',
+    'X-Robots-Tag':'noindex, nofollow, noarchive',
+    'X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':"default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+  });
+  const share = parse(await get(env, await recordingShareKey(token)), null);
+  const file = share?.expiresAt > Date.now() && await env.DB.prepare(
+    'SELECT id,r2_key,extension,status,deleted_at,size FROM zoom_files WHERE id=? AND r2_key=?'
+  ).bind(share.fileId,share.objectKey).first();
+  if (!isStoredVideo(file)) {
+    headers.set('Content-Type','text/plain; charset=utf-8');
+    return new Response(request.method === 'HEAD' ? null : 'Запись недоступна или срок ссылки истёк.',{status:404,headers});
+  }
+  if (media) {
+    try { return await streamRecording(request,env,file,headers); }
+    catch (error) {
+      if (error.status !== 404) throw error;
+      return new Response(null,{status:404,headers});
+    }
+  }
+  headers.set('Content-Type','text/html; charset=utf-8');
+  return new Response(request.method === 'HEAD' ? null : `<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запись встречи · Pllato</title>
+<style>
+body{margin:0;background:#f6f5f1;color:#172033;font:16px system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:clamp(16px,5vw,44px)}
+p{margin:0;color:#646b7b}h1{font-size:clamp(24px,5vw,36px);margin:8px 0 20px}
+video{display:block;width:100%;aspect-ratio:16/9;max-height:78dvh;background:#111;border-radius:12px}
+</style>
+<main><p>Pllato</p><h1>Запись встречи</h1><video controls playsinline preload="metadata"
+  aria-label="Запись встречи" src="/api/zoom/watch/${token}/media"></video></main></html>`, {headers});
+}
 export async function handleZoomRequest(request, env, deps) {
   const { json, requireAuthFlexible, resolveCanonicalUser, dealAccessSql, canEditRecord } = deps;
   const url = new URL(request.url), path = url.pathname.replace('/api/zoom','');
   try {
+    const watch = path.match(/^\/watch\/([0-9a-f]{64})(\/media)?$/);
+    if (watch && ['GET','HEAD'].includes(request.method)) {
+      return await openSharedRecording(request,env,watch[1],Boolean(watch[2]));
+    }
     await schema(env);
     const publicRoom=path.match(/^\/public-room\/(d[a-f0-9]{12,32}|crm-[a-f0-9-]{36})$/);
     if(publicRoom && request.method==='GET'){
@@ -522,7 +597,8 @@ export async function handleZoomRequest(request, env, deps) {
       const deal = url.searchParams.get('deal');
       if (deal ? !await canReadDeal(deal) : !admin) throw fail('Нет доступа',403);
       const {results}=await env.DB.prepare(`SELECT id,meeting_uuid,meeting_id,topic,recording_start,kind,extension,size,status,imported_at,deleted_at,error FROM zoom_files WHERE ${deal?'deal_id=?':'deal_id IS NULL'} ORDER BY recording_start DESC LIMIT 500`).bind(...(deal?[deal]:[])).all();
-      return json({files:results},200,request);
+      const canShareVideo = admin || Boolean(deal && await canEditRecord(env,me,'deals',deal));
+      return json({files:results,canShareVideo},200,request);
     }
     const dealMeetings=path.match(/^\/deals\/([^/]+)\/meetings$/);
     if (dealMeetings && request.method==='GET') {
@@ -564,18 +640,31 @@ export async function handleZoomRequest(request, env, deps) {
         start_date_plan:start.toISOString(),end_date_plan:new Date(+start+3600000).toISOString()};
       return json({meeting:await ensureZoomRoom(env,dealId,task.title)},200,request);
     }
-    const fileMatch=path.match(/^\/files\/([^/]+)(\/link)?$/);
+    const fileMatch=path.match(/^\/files\/([^/]+)(?:\/(link|share))?$/);
     if (fileMatch) {
       const f=await env.DB.prepare('SELECT * FROM zoom_files WHERE id=?').bind(decodeURIComponent(fileMatch[1])).first();
       if (!f) throw fail('Файл не найден',404);
       if (f.deal_id ? !await canReadDeal(f.deal_id) : !admin) throw fail('Нет доступа',403);
-      if (fileMatch[2] && request.method==='POST') {
+      if (fileMatch[2] === 'share') {
+        if (request.method !== 'POST') throw fail('Method not allowed',405);
+        if (!admin && !await canEditRecord(env,me,'deals',f.deal_id)) throw fail('Нет права делиться записью',403);
+        if (!isStoredVideo(f) || !await env.FILES.head(f.r2_key)) throw fail('Видеозапись недоступна',404);
+        const token = hexBytes(crypto.getRandomValues(new Uint8Array(32)));
+        const expiresAt = Date.now() + 7 * DAY;
+        await put(env, await recordingShareKey(token), JSON.stringify({fileId:f.id,objectKey:f.r2_key,expiresAt}));
+        const shareUrl = new URL('/api/zoom/watch/' + token, CALLBACK).href;
+        const response = json({url:shareUrl,expiresAt},201,request);
+        response.headers.set('Cache-Control','private, no-store');
+        return response;
+      }
+      if (fileMatch[2] === 'link' && request.method==='POST') {
         if (!admin) throw fail('Только администратор может привязывать архив',403);
         const {dealId}=await request.json();
         if (!dealId || !await canReadDeal(dealId)) throw fail('Сделка не найдена',404);
         await env.DB.prepare('UPDATE zoom_files SET deal_id=? WHERE meeting_uuid=? AND deal_id IS NULL').bind(dealId,f.meeting_uuid).run();
         return json({ok:true},200,request);
       }
+      if (fileMatch[2]) throw fail('Method not allowed',405);
       if (request.method==='DELETE') {
         if (!admin && !await canEditRecord(env,me,'deals',f.deal_id)) throw fail('Нет права удаления',403);
         if (f.status !== 'stored') throw fail('Удаление доступно после завершения переноса',409);
@@ -585,18 +674,7 @@ export async function handleZoomRequest(request, env, deps) {
       }
       if (request.method==='GET') {
         if(f.status!=='stored') throw fail('Файл ещё не перенесён или удалён',410);
-        const object=await env.FILES.get(f.r2_key,{range:request.headers});
-        if(!object) throw fail('Файл отсутствует',404);
-        const headers=new Headers(deps.corsHeaders(request)); object.writeHttpMetadata(headers);
-        headers.set('Cache-Control','private, no-store');headers.set('Accept-Ranges','bytes');headers.set('ETag',object.httpEtag);
-        headers.set('X-Content-Type-Options','nosniff');
-        const ext=String(f.extension || '').toUpperCase();
-        const mime={WEBM:'video/webm',JSON:'application/json; charset=utf-8',MP4:'video/mp4',M4A:'audio/mp4',MP3:'audio/mpeg',WAV:'audio/wav',VTT:'text/plain; charset=utf-8',TXT:'text/plain; charset=utf-8'}[ext];
-        if(mime)headers.set('Content-Type',mime);
-        headers.set('Content-Disposition','inline');
-        headers.set('Content-Length',String(object.range?.length ?? object.size));
-        if(object.range) headers.set('Content-Range',`bytes ${object.range.offset}-${object.range.offset+object.range.length-1}/${object.size}`);
-        return new Response(object.body,{status:object.range?206:200,headers});
+        return await streamRecording(request,env,f,new Headers(deps.corsHeaders(request)));
       }
     }
     const taskMatch=path.match(/^\/tasks\/([^/]+)$/);
