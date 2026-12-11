@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Система управления группой · слайды для руководства · Pllato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f2326;--ink3:#41484e;--y:#f2b705;--yd:#8a6600;--yl:#fdf1c8;--sl:#4d6170;--text:#1b1e21;--muted:#5d646b;--line:#d9d7d1;--off:#f4f3ef;--bad:#b3311f;--ok:#2a7446}
+*{margin:0;padding:0;box-sizing:border-box}
+@page{size:297mm 167mm;margin:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'Onest',system-ui,sans-serif;color:var(--text);background:#cfcdc6;font-size:12.5px;line-height:1.45}
+.s{width:297mm;height:167mm;position:relative;overflow:hidden;background:#fff;margin:0 auto 6mm;padding:13mm 16mm 12mm}
+.s:before{content:"";position:absolute;left:0;right:0;top:0;height:3mm;background:repeating-linear-gradient(135deg,var(--y) 0 10px,var(--ink) 10px 20px)}
+.s.dark{background:var(--ink);color:#e9ebec}
+.cap{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--yd);font-weight:700;margin-bottom:5px}
+.dark .cap{color:var(--y)}
+h1{font-size:36px;line-height:1.1;font-weight:800;margin-bottom:12px;max-width:230mm}
+h1 em{font-style:normal;color:var(--y)}
+h2{font-size:28px;line-height:1.12;font-weight:800;color:var(--ink);margin-bottom:10px}
+.lead{font-size:16px;color:#c3c8cd;max-width:220mm}
+.big{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16mm;border-top:1px solid var(--ink3);padding-top:6mm}
+.big b{display:block;font-family:'JetBrains Mono',monospace;font-size:26px;color:#fff;line-height:1.1}
+.big div{font-size:11.5px;color:#aeb5bb}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.pain{border-left:4px solid var(--bad);background:var(--off);padding:9px 12px}
+.pain b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
+.pain span{font-size:14px;color:var(--muted)}
+.card{border:1px solid var(--line);border-top:4px solid var(--ink);padding:11px 13px}
+.card i{font-style:normal;font-family:'JetBrains Mono',monospace;color:var(--yd);font-size:12px;font-weight:700}
+.card b{display:block;font-size:15.5px;color:var(--ink);margin:2px 0}
+.card span{font-size:13.5px;color:var(--muted)}
+figure img{display:block;width:100%;border:1px solid var(--line);object-fit:cover;object-position:left top}
+figcaption{font-size:11px;color:var(--muted);margin-top:4px}figcaption b{color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th{background:var(--ink);color:#e9ebec;font-size:11px;text-align:left;padding:6px 9px}
+td{border-bottom:1px solid var(--line);padding:7px 9px;font-size:13.5px}
+td.r{text-align:right;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+tr.tot td{background:var(--yl);font-weight:800}
+.tl{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:6mm}
+.tl div{border-top:6px solid var(--sl);padding:8px 10px 0 0}
+.tl div.c{border-top-color:var(--y)}
+.tl b{display:block;font-family:'JetBrains Mono',monospace;font-size:15px;color:var(--ink)}
+.tl span{font-size:14px;color:var(--muted)}
+.why li{font-size:15px;margin-bottom:9px}
+ul{padding-left:18px}
+.pn{position:absolute;right:16mm;bottom:6mm;font-size:10px;color:#9aa1a8;font-family:'JetBrains Mono',monospace}
+.logo{position:absolute;left:16mm;bottom:6mm;font-weight:800;letter-spacing:.16em;font-size:12px;color:var(--yd)}
+.dark .logo{color:var(--y)}
+.note{font-size:11px;color:var(--muted);margin-top:6px}
+.flow{display:flex;flex-wrap:wrap;gap:0;margin:4mm 0 5mm}
+.flow span{background:var(--off);border:1px solid var(--line);padding:7px 11px;font-size:13.5px;font-weight:600;margin-right:-1px}
+.flow span.y{background:var(--yl);border-color:#e0c35a}
+</style></head><body>
+
+<section class="s dark">
+ <div class="cap" style="margin-top:6mm">Для руководства · подготовлено для Ермухаммета · 11.12.2026</div>
+ <h1>Одна система для завода, рейсов и денег группы — <em>к сезону 2027</em></h1>
+ <p class="lead">Своя программа под наши процессы: заявки и договоры, график отгрузок и рейсы миксеров, замесы по рецептурам, сырьё и закупки, люди и документы — и над этим финансы: бюджет, ДДС, P&amp;L, внутригрупповые обороты, финмодель. 1С остаётся у бухгалтерии для отчётности и ЭСФ.</p>
+ <div class="big"><div><b>4–6 недель</b>до работающей системы</div><div><b>3,3 млн ₸</b>разово, вместе с 1С</div><div><b>0 ₸/мес</b>абонплаты, код и сервер наши</div><div><b>3 месяца</b>гарантии после запуска</div></div>
+ <div class="logo">PLLATO</div><div class="pn">1 / 7</div>
+</section>
+
+<section class="s">
+ <div class="cap">Проблема</div>
+ <h2>Сейчас информация есть, но ей нельзя доверять</h2>
+ <div class="g2">
+  <div class="pain"><b>Учёт в 1С недостоверен</b><span>Банк и касса не сходятся, статьи затрат и номенклатура не настроены. Наняли бухгалтера навести порядок — но без системы порядок не удержать.</span></div>
+  <div class="pain"><b>ТТН теряются и не подписываются</b><span>Водители «профукивают» накладные — рейс есть, документа нет. Деньги за бетон и за рейс водителю — без подтверждения.</span></div>
+  <div class="pain"><b>Переработки на доверии</b><span>После 18:00 «задержался на два часа» — доплачиваем. Подозреваем приписки, но проверить нечем.</span></div>
+  <div class="pain"><b>Нет бюджета — идём вслепую</b><span>Доходы и расходы не планируются, резервов нет. Внутригрупповые обороты — номинально, сверки нет.</span></div>
+ </div>
+ <p class="note" style="margin-top:5mm">Итог: руководство не видит оперативно, сколько отгружено, заработано и потрачено по каждой компании группы — и не может планировать сезон.</p>
+ <div class="logo">PLLATO</div><div class="pn">2 / 7</div>
+</section>
+
+<section class="s">
+ <div class="cap">Решение</div>
+ <h2>Процессы связаны: один шаг не пройдёт без предыдущего</h2>
+ <div class="flow"><span>Заявка клиента</span><span>Проверка лимита</span><span>График отгрузок</span><span>Замес по рецептуре</span><span class="y">Рейс + фото ТТН</span><span>Реализация и ЭСФ в 1С</span><span>ДДС · P&amp;L · бюджет</span></div>
+ <div class="g3">
+  <div class="card"><i>ТТН</i><b>Рейс без фото подписанной ТТН не засчитан</b><span>Не оплачивается водителю и не уходит реализацией в 1С. Диспетчер видит такие рейсы красным.</span></div>
+  <div class="card"><i>ЧАСЫ</i><b>Переработка — по данным рейсов</b><span>Часы считаются из времени возврата и смен. Заявленное сверх — только с решением руководителя.</span></div>
+  <div class="card"><i>ДЕНЬГИ</i><b>Бюджет по ЦФО и статьям</b><span>План, факт из оплат и закупок, прогноз месяца. Закупка проверяет остаток статьи до согласования.</span></div>
+  <div class="card"><i>ГРУППА</i><b>Внутригрупповые со сверкой</b><span>Операция попадает в книги обеих компаний, сверка по парам автоматически, в консолидации исключается.</span></div>
+  <div class="card"><i>1С</i><b>1С остаётся у бухгалтерии</b><span>Портал ведёт первичку и операционку, в 1С — готовые документы и ЭСФ. Обмен каждые 5 минут.</span></div>
+  <div class="card"><i>NDA</i><b>Конфиденциально</b><span>Наш сервер, права по ролям, зарплаты и финмодель видят только те, кому разрешено. Журнал действий.</span></div>
+ </div>
+ <div class="logo">PLLATO</div><div class="pn">3 / 7</div>
+</section>
+
+<section class="s">
+ <div class="cap">Как это выглядит · демо по нашей встрече</div>
+ <h2>Пульт, рейсы и бюджет</h2>
+ <div class="g3">
+  <figure><img src="img/kp-beton-ermukhammet/dash.jpg" style="height:82mm" alt=""><figcaption><b>Пульт группы</b> — отгрузки, деньги, дебиторка, сигналы</figcaption></figure>
+  <figure><img src="img/kp-beton-ermukhammet/trips.jpg" style="height:82mm" alt=""><figcaption><b>Рейсы и ТТН</b> — засчитано / не засчитано</figcaption></figure>
+  <figure><img src="img/kp-beton-ermukhammet/budget.jpg" style="height:82mm" alt=""><figcaption><b>Бюджет декабря</b> — план · факт · прогноз по статьям</figcaption></figure>
+ </div>
+ <p class="note">Демо: pllato.kz/app/beton-ermukhammet.html — 20 экранов, 7 ролей, кнопка ▶ Сценарий. Компании, люди и суммы в демо вымышленные.</p>
+ <div class="logo">PLLATO</div><div class="pn">4 / 7</div>
+</section>
+
+<section class="s">
+ <div class="cap">Сроки</div>
+ <h2>Запуск к началу сезона — 1 марта 2027</h2>
+ <div class="tl">
+  <div><b>до 18.12</b><span>Выбор подрядчика</span></div>
+  <div><b>до 10.01</b><span>Договор, NDA, ТЗ-скелет, копия базы 1С</span></div>
+  <div class="c"><b>до 25.01</b><span>Ядро на нашем сервере: заявки, рейсы, ТТН, замесы, склад, табель</span></div>
+  <div><b>до 15.02</b><span>Финансы, бюджет, внутригрупповые, 1С; обучение</span></div>
+  <div class="c"><b>01.03</b><span>Работаем в сезон; 3 месяца гарантии</span></div>
+ </div>
+ <div class="g3" style="margin-top:8mm">
+  <div class="card"><i>ЭТАП 1</i><b>Старт</b><span>ТЗ-скелет за 3–5 дней — согласуем, что именно строим.</span></div>
+  <div class="card"><i>ЭТАП 2</i><b>Ядро через 10–15 дней</b><span>Система работает на наших данных, сотрудники начинают пользоваться.</span></div>
+  <div class="card"><i>ЭТАП 3</i><b>Полировка 2–3 недели</b><span>3–7 версий по нашим правкам, 1–2 раздела в неделю, обучение.</span></div>
+ </div>
+ <div class="logo">PLLATO</div><div class="pn">5 / 7</div>
+</section>
+
+<section class="s">
+ <div class="cap">Цена и условия</div>
+ <h2>3,3 млн ₸ разово, оплата по результату</h2>
+ <div class="g2">
+  <table><tr><th>Что</th><th style="text-align:right">Стоимость</th></tr>
+   <tr><td>Система: все модули, телефон водителя, бюджетирование и финмодель, WhatsApp, телефония, обучение</td><td class="r">2 500 000 ₸</td></tr>
+   <tr><td>Интеграция с 1С компаний группы</td><td class="r">800 000 ₸</td></tr>
+   <tr class="tot"><td>Итого, без НДС</td><td class="r">3 300 000 ₸</td></tr>
+   <tr><td>Старт · 10%</td><td class="r">330 000 ₸</td></tr>
+   <tr><td>Ядро на сервере · 45%</td><td class="r">1 485 000 ₸</td></tr>
+   <tr><td>Сдача · 45%</td><td class="r">1 485 000 ₸</td></tr></table>
+  <div><ul class="why">
+   <li><b>Абонплаты нет.</b> Платим только за сервер (≈ 5–15 тыс. ₸/мес).</li>
+   <li><b>Код, база, сервер, документация — наши.</b> Сопровождать можем сами или любым подрядчиком.</li>
+   <li><b>10% запаса</b> на то, что всплывёт по ходу, — без доплаты.</li>
+   <li><b>3 месяца гарантии</b> после запуска; ошибки подрядчика — бесплатно и после.</li>
+   <li><b>После гарантии</b> — 20 $/ч по факту, только когда нужно.</li>
+  </ul></div>
+ </div>
+ <div class="logo">PLLATO</div><div class="pn">6 / 7</div>
+</section>
+
+<section class="s dark">
+ <div class="cap" style="margin-top:4mm">Почему Pllato</div>
+ <h1 style="font-size:30px">Делаем под конкретный бизнес, быстро и <em>с передачей насовсем</em></h1>
+ <div class="g2" style="margin-top:6mm">
+  <ul class="why" style="color:#d6dade">
+   <li><b style="color:#fff">Около 50 компаний в работе параллельно</b> — склады, производство, дистрибуция, стройка, финмодели.</li>
+   <li><b style="color:#fff">Демо за сутки</b> — это демо собрано по одной встрече.</li>
+   <li><b style="color:#fff">Закреплённый инженер</b> ведёт проект от и до, руководитель студии — в общем чате.</li>
+  </ul>
+  <ul class="why" style="color:#d6dade">
+   <li><b style="color:#fff">Работаем с 1С, а не против неё</b> — бухгалтерия продолжает работать как привыкла.</li>
+   <li><b style="color:#fff">Финансы — не приставка:</b> бюджетирование и финмодель уже делали для торговых компаний (P&amp;L, прогноз, риски, план-факт).</li>
+   <li><b style="color:#fff">NDA и наш сервер</b> — чувствительные данные не уходят наружу.</li>
+  </ul>
+ </div>
+ <p class="lead" style="margin-top:8mm">Следующий шаг: показ демо руководству онлайн — 30 минут. Pllato · Цай Платон · +7 701 123 99 99 · pllato.kz</p>
+ <div class="logo">PLLATO</div><div class="pn">7 / 7</div>
+</section>
+</body></html>

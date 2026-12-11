@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>ТасБетон Групп · бетон, рейсы, ТТН, бюджет и финансы группы в одной системе · демо</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231f2326'/><path d='M20 70 L50 22 L80 70 Z' fill='none' stroke='%23f2b705' stroke-width='9'/><rect x='34' y='58' width='32' height='12' fill='%23f2b705'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --ink:#1f2326;--ink2:#2b3034;--ink3:#41484e;--paper:#ecebe7;--paper2:#dddbd5;--card:#fff;
+ --y:#f2b705;--yl:#fdf1c8;--yd:#8a6600;--sl:#4d6170;--sll:#e2e8ec;
+ --text:#1b1e21;--muted:#5d646b;--muted2:#9aa1a8;--line:#d9d7d1;--line2:#bfbcb4;
+ --ok:#2a7446;--okl:#dceee2;--bad:#b3311f;--badl:#f6dfda;--warn:#8a5c07;--warnl:#f6ead0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:'Onest',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.mono,.num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+/* гейт: бетонная плита с разметкой */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.3fr) 440px}
+.gate-l{background:var(--ink);color:#e9ebec;padding:46px 58px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.hz{position:absolute;left:0;right:0;height:14px;background:repeating-linear-gradient(135deg,var(--y) 0 18px,var(--ink) 18px 36px)}
+.hz.t{top:0}.hz.b{bottom:0}
+.glogo{display:flex;gap:12px;align-items:center;margin-bottom:24px}
+.glogo b{display:block;font-size:20px;letter-spacing:.14em}.glogo small{display:block;font-size:11px;color:var(--y);font-family:'JetBrains Mono',monospace}
+.gtag{align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:12px;color:#c9ced3;border:1px solid var(--ink3);padding:3px 8px;margin-bottom:16px}
+.gate-l h1{font-size:33px;line-height:1.15;max-width:720px;margin-bottom:16px;font-weight:800}
+.gate-l h1 em{font-style:normal;color:var(--y)}
+.gate-l p{max-width:660px;color:#c3c8cd;font-size:15px}
+.gstat{display:grid;grid-template-columns:repeat(4,auto);margin-top:28px;justify-content:start;border-top:1px solid var(--ink3)}
+.gstat div{padding:12px 30px 0 0}
+.gstat small{display:block;color:#959ca3;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.gstat b{font-size:24px;font-family:'JetBrains Mono',monospace}
+.gate-r{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:30px 24px}
+.lform{width:100%;max-width:380px}.lform h2{font-size:22px;margin-bottom:4px}.lform>p{color:var(--muted);margin-bottom:14px;font-size:13px}
+.role{display:flex;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--line);background:var(--card);margin-bottom:6px;cursor:pointer}
+.role:hover{border-color:var(--ink)}
+.rav{width:36px;height:36px;display:grid;place-items:center;background:var(--y);color:var(--ink);font-weight:800;font-size:12px;flex:none;font-family:'JetBrains Mono',monospace}
+.role b{display:block;font-size:14px}.role span{font-size:12px;color:var(--muted)}
+.lnote{margin-top:12px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:10px}.lnote b{display:block;color:var(--text)}
+/* каркас: левая рейка разделов с номерами + шапка смены + лента подэкранов */
+.app{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:100vh}
+.app>div,.app>aside{min-width:0}
+.rail{background:var(--ink);color:#d6dade;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch}
+.rlogo{padding:14px 0 12px;display:flex;justify-content:center;border-bottom:1px solid var(--ink3)}
+#nav{flex:1;padding:6px 0}
+.ri{display:block;text-align:center;padding:10px 4px;cursor:pointer;color:#aeb5bb;border-left:4px solid transparent}
+.ri b{display:block;font-family:'JetBrains Mono',monospace;font-size:17px;color:#fff;font-weight:600}
+.ri span{display:block;font-size:10.5px;line-height:1.2;margin-top:2px}
+.ri:hover{background:var(--ink2)}.ri.on{background:var(--ink2);border-left-color:var(--y);color:#fff}
+.ri.on b{color:var(--y)}
+.ri em{display:inline-block;font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;background:var(--bad);color:#fff;padding:0 4px;margin-top:3px}
+.rfoot{padding:8px 6px 12px;font-size:10.5px;text-align:center;color:#8f979e}
+.rsel{border:1px solid var(--ink3);background:var(--ink2);color:#fff;padding:5px 2px;font:inherit;font-size:11px;width:100%;margin-top:4px}
+.shift{background:var(--card);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:16px;padding:9px 22px;position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.live span b{color:var(--text);font-family:'JetBrains Mono',monospace}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:6px;box-shadow:0 0 0 3px var(--okl)}
+.shift .sp{flex:1}
+.ib{background:var(--y);border:0;color:var(--ink);padding:7px 12px;font-size:12px;font-weight:800}
+.me{width:32px;height:32px;display:grid;place-items:center;background:var(--ink);color:var(--y);font-weight:700;font-size:12px;font-family:'JetBrains Mono',monospace}
+.ribbon{display:flex;gap:0;padding:0 22px;background:var(--paper2);border-bottom:1px solid var(--line2);overflow-x:auto}
+.ribbon a{padding:10px 14px;font-size:13px;cursor:pointer;color:var(--muted);white-space:nowrap;border-bottom:3px solid transparent}
+.ribbon a.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink);background:var(--paper)}
+.ribbon a.lk{opacity:.45}
+.ribbon .rt{padding:10px 14px 10px 0;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink);font-weight:800;white-space:nowrap;align-self:center}
+.main{padding:14px 22px 70px;max-width:1440px;width:100%}
+.vh{font-size:25px;font-weight:800;margin:0 0 4px}
+.crumb{font-size:12px;color:var(--muted);margin-bottom:14px}
+/* блоки */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g31{display:grid;grid-template-columns:2fr 1fr;gap:16px}.g13{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.g2>*,.g3>*,.g31>*,.g13>*{min-width:0}
+.box{background:var(--card);border:1px solid var(--line);padding:16px;margin-bottom:16px}
+.box h3{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.box h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.strip{display:flex;border:1px solid var(--line);background:var(--card);margin-bottom:16px;flex-wrap:wrap;border-top:4px solid var(--ink)}
+.strip>div{flex:1;min-width:150px;padding:11px 16px;border-right:1px solid var(--line)}
+.strip>div:last-child{border-right:0}
+.strip small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.strip b{font-size:22px;font-family:'JetBrains Mono',monospace;font-weight:600}
+.strip i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.strip .rd b{color:var(--bad)}.strip .gd b{color:var(--ok)}.strip .yl{background:var(--yl)}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t th.r,.t td.r{text-align:right}
+.t td.r{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
+.t tr.ck{cursor:pointer}.t tr.ck:hover td{background:var(--sll)}
+.t tr.bd td{background:var(--badl)}.t tr.hl td{background:var(--warnl)}.t tr.sum td{font-weight:700;border-top:2px solid var(--ink);background:#f7f6f3}
+.t tr.grp td{background:var(--paper2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.d-ok{background:var(--ok)}.d-bad{background:var(--bad)}.d-warn{background:#d0920f}.d-n{background:var(--muted2)}.d-s{background:var(--sl)}
+.tg{font-size:11px;padding:0 5px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;font-family:'JetBrains Mono',monospace}
+.tg.ok{border-color:var(--ok);color:var(--ok)}.tg.bad{border-color:var(--bad);color:var(--bad)}.tg.warn{border-color:#c48a24;color:var(--warn)}.tg.s{border-color:var(--sl);color:var(--sl)}.tg.y{background:var(--y);border-color:var(--y);color:var(--ink)}
+.bt{background:var(--ink);color:#fff;border:0;padding:8px 14px;font-size:13px}
+.bt.o{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.bt.y{background:var(--y);color:var(--ink);font-weight:700}.bt.g{background:var(--ok)}.bt.r{background:var(--bad)}
+.bt.s{padding:4px 9px;font-size:12px}
+.bt:disabled{opacity:.45;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bar{height:7px;background:var(--paper2)}.bar i{display:block;height:100%;background:var(--sl)}
+.bar.r i{background:var(--bad)}.bar.y i{background:var(--y)}.bar.g i{background:var(--ok)}
+.said{border-left:4px solid var(--y);background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 14px;margin-bottom:16px;font-size:13px}
+.said b{font-size:11px;letter-spacing:.08em;color:var(--yd);display:block;font-family:'JetBrains Mono',monospace}.said i{display:block;margin:2px 0}
+.said .sa{color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px;gap:10px}
+.kv:last-child{border-bottom:0}.kv span:last-child{text-align:right}
+.inp{border:1px solid var(--line2);padding:7px 8px;font:inherit;font-size:13px;background:#fff;width:100%}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:block;margin:8px 0 3px}
+.fbt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fbt button{background:#fff;border:1px solid var(--line2);padding:5px 10px;font-size:12px}
+.fbt button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{background:var(--sll);border:1px solid #bccbd4;padding:9px 13px;font-size:13px;margin-bottom:14px}
+.warnbox{background:var(--warnl);border:1px solid #e3cd98;padding:10px 13px;font-size:13px;margin-bottom:14px}
+.badbox{background:var(--badl);border:1px solid #e5b5ab;padding:10px 13px;font-size:13px;margin-bottom:14px}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:'JetBrains Mono',monospace;font-size:10px;fill:var(--muted)}
+/* график рейсов: миксер × час */
+.gt{position:relative;border:1px solid var(--line);background:var(--card);overflow-x:auto}
+.gtin{min-width:900px}
+.gh,.gr{display:grid;grid-template-columns:150px minmax(0,1fr)}
+.gh>div:first-child,.gr>div:first-child{padding:6px 10px;font-size:12px;border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh{border-bottom:2px solid var(--ink);font-size:10.5px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.hrs{display:grid;grid-template-columns:repeat(14,1fr)}.hrs span{padding:6px 0 6px 3px;border-left:1px solid var(--line)}
+.gr{border-bottom:1px solid var(--line);min-height:32px}
+.lane{position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/14 - 1px),var(--line) calc(100%/14 - 1px),var(--line) calc(100%/14))}
+.trip{position:absolute;top:5px;height:22px;font-size:10.5px;padding:3px 5px;white-space:nowrap;overflow:hidden;cursor:pointer;font-family:'JetBrains Mono',monospace;color:#fff;background:var(--sl)}
+.trip.done{background:var(--ok)}.trip.nottn{background:var(--bad)}.trip.go{background:var(--y);color:var(--ink)}.trip.plan{background:#fff;color:var(--muted);border:1px dashed var(--line2)}
+.nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
+/* силосы */
+.silos{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.silo{background:var(--card);border:1px solid var(--line);padding:10px}
+.silo .tank{height:110px;background:var(--paper2);position:relative;margin:8px 0;border:1px solid var(--line2)}
+.silo .tank i{position:absolute;left:0;right:0;bottom:0;background:var(--sl)}
+.silo.low .tank i{background:var(--bad)}.silo.mid .tank i{background:#d0920f}
+.silo b{display:block;font-size:13px}.silo small{color:var(--muted);font-size:11.5px;display:block}
+/* маршрут согласования */
+.route{display:flex;flex-wrap:wrap;gap:0;margin:6px 0}
+.route span{font-size:11.5px;padding:3px 8px;border:1px solid var(--line2);margin-right:-1px;background:#fff;white-space:nowrap}
+.route span.ok{background:var(--okl);border-color:#9fcaae}.route span.cur{background:var(--yl);border-color:#e0c35a;font-weight:700}.route span.no{background:var(--badl);border-color:#e5b5ab}
+/* телефон водителя */
+.phwrap{display:grid;grid-template-columns:380px minmax(0,1fr);gap:24px;align-items:start}
+.phwrap>*{min-width:0}
+.phone{width:380px;max-width:100%;border:10px solid var(--ink);border-radius:30px;background:var(--paper);overflow:hidden}
+.pbar{background:var(--ink);color:#e9ecef;display:flex;justify-content:space-between;align-items:center;padding:7px 14px;font-size:12px;font-family:'JetBrains Mono',monospace}
+.pbody{padding:12px;min-height:560px}
+.ptabs{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--line2);background:var(--card)}
+.ptabs a{padding:9px 2px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;border-top:3px solid transparent}
+.ptabs a.on{color:var(--ink);font-weight:700;border-top-color:var(--y)}
+.pc{background:var(--card);border:1px solid var(--line);padding:9px 10px;margin-bottom:7px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.pc b{display:block}.pc small{color:var(--muted);display:block}
+.pc.done{background:var(--okl)}.pc.miss{background:var(--badl)}.pc.now{background:var(--yl);border-color:#e0c35a}
+.steps .pc{cursor:pointer}
+.bigb{display:block;width:100%;padding:12px;font-size:14px;font-weight:700;margin-top:8px}
+.ttnph{border:2px dashed var(--line2);background:#fff;padding:14px;text-align:center;font-size:13px;color:var(--muted);margin-top:8px}
+.ttnph.ok{border-style:solid;border-color:var(--ok);background:var(--okl);color:var(--ok)}
+/* матрица прав */
+.mx td.c{text-align:center;font-family:'JetBrains Mono',monospace}
+.mx td.y1{background:var(--okl);color:var(--ok)}.mx td.y2{background:var(--yl);color:var(--yd)}.mx td.n0{color:var(--muted2)}
+/* модалка, тост */
+.mbg{position:fixed;inset:0;background:rgba(16,18,20,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbg.show{display:flex}
+.modal{background:var(--card);max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:5px solid var(--y)}
+.modal h3{font-size:18px}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.btns.l{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;font-size:13px;max-width:640px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60;border-left:5px solid var(--y)}
+.toast.show{opacity:1}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.plan>div{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--ink);padding:12px}
+.plan>div.cur{border-top-color:var(--y)}
+.plan h4{font-size:14px;margin-bottom:6px}
+.log{font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--ink);color:#cfd5dc;padding:10px 12px;max-height:300px;overflow:auto}
+.log div{white-space:pre-wrap}.log .e{color:#ff9a86}.log .o{color:#8fd6a8}.log .w{color:#ffd56b}
+@media (max-width:1150px){.phwrap{grid-template-columns:1fr}.phone{margin:0 auto}.silos{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:900px){
+ .gate{grid-template-columns:1fr}.gate-l{padding:36px 18px}.gate-l h1{font-size:24px}.gstat{grid-template-columns:repeat(2,auto)}
+ .app{grid-template-columns:1fr}
+ .rail{position:static;height:auto;overflow:visible;flex-direction:row;align-items:center}
+ .rlogo{padding:6px 8px;border-bottom:0;border-right:1px solid var(--ink3)}
+ #nav{display:flex;overflow-x:auto;padding:0;flex:1}
+ .ri{border-left:0;border-bottom:3px solid transparent;padding:6px 10px;min-width:74px}.ri.on{border-bottom-color:var(--y)}
+ .rfoot{display:none}
+ .shift{padding:8px 12px;position:static}
+ .ribbon{padding:0 8px}
+ .main{padding:12px 12px 60px}
+ .g2,.g3,.g31,.g13,.plan{grid-template-columns:1fr}
+ .strip>div{min-width:50%;border-bottom:1px solid var(--line)}
+ .silos{grid-template-columns:repeat(2,1fr)}
+ .toast{left:12px;right:12px;width:auto;transform:none}
+ .phone{border-width:0;border-radius:0;width:100%}
+}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gate-l"><div class="hz t"></div><div class="hz b"></div>
+  <div class="glogo"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2b3034"/><path d="M20 70 L50 22 L80 70 Z" fill="none" stroke="#f2b705" stroke-width="9"/><rect x="34" y="58" width="32" height="12" fill="#f2b705"/></svg><div><b>ТАСБЕТОН ГРУПП</b><small>завод РБУ · транспорт · строительство</small></div></div>
+  <span class="gtag">демо для Ермухаммета · по встрече 10.12.2026</span>
+  <h1>Бетон, рейсы и деньги группы — в одной системе. <em>Без фото подписанной ТТН рейс не засчитан</em>, переработка — только по данным рейсов, бюджет — план-факт по каждой статье.</h1>
+  <p>Заявка клиента → график отгрузок → замес по рецептуре → рейс миксера с отметками времени и фото ТТН → реализация и ЭСФ в 1С. Сверху — финансы: ДДС, P&amp;L, баланс, внутригрупповые обороты со сверкой, бюджетирование по ЦФО и статьям, финмодель сезона 2027 со сценариями. Своя система на вашем сервере, права по ролям, NDA.</p>
+  <div class="gstat"><div><small>экранов</small><b>20</b></div><div><small>ролей</small><b>7</b></div><div><small>компаний группы</small><b>3</b></div><div><small>миксеров</small><b>12</b></div></div>
+ </div>
+ <div class="gate-r"><div class="lform"><h2>Вход</h2><p>Выберите роль — у каждой свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Руководству — «Пульт», «Бюджет план-факт», «Рейсы и ТТН». Финансисту — раздел «Финансы». Водителю — телефон. Кнопка ▶ Сценарий проведёт по пути: заявка → замес → рейс → ТТН → переработка → 1С → бюджет. Компании, люди, объекты и суммы вымышленные.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <aside class="rail">
+  <div class="rlogo"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2b3034"/><path d="M20 70 L50 22 L80 70 Z" fill="none" stroke="#f2b705" stroke-width="9"/><rect x="34" y="58" width="32" height="12" fill="#f2b705"/></svg></div>
+  <nav id="nav"></nav>
+  <div class="rfoot">Роль<select class="rsel" id="rsel" aria-label="Роль"></select></div>
+ </aside>
+ <div>
+  <div class="shift"><div class="live" id="live"></div><div class="sp"></div><button class="ib" onclick="tour()">▶ Сценарий</button><div class="me" id="me">РК</div></div>
+  <div class="ribbon" id="ribbon"></div>
+  <main class="main"><h1 id="ttl" class="vh">ТасБетон</h1><div class="crumb" id="crumb"></div><div id="content"></div></main>
+ </div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt o" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/app/beton-ermukhammet.js"></script>
+</body></html>
