@@ -452,46 +452,62 @@ body {
 .date-filter-summary { margin:7px 0 0; color:var(--text-3); font-size:11px; }
 .project-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 4px; }
 /* ===== Расписание на сегодня и завтра ===== */
-.cal-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-bottom:18px}
+.cal-days{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);align-items:start;gap:16px;margin-bottom:18px}
 .cal-widget{display:none;min-width:0;padding:14px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow-sm)}
 .cal-widget.on{display:block}
-.cw-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cw-day-title{font-size:20px;line-height:1.2;margin:0 0 12px}
+.cw-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
 .cw-meetings,.cw-day-tasks{min-width:0}
 .cw-day-tasks{padding-left:14px;border-left:1px solid var(--line-2)}
+#calTomorrowWidget .cw-columns{grid-template-columns:minmax(0,1fr);gap:10px}
+#calTomorrowWidget .cw-day-tasks{padding:10px 0 0;border-left:0;border-top:1px solid var(--line-2)}
 .cw-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin-bottom:8px}
 .cw-title{font-size:13px;font-weight:800;color:var(--text)}
 .cw-sub,.cw-task-empty{color:var(--text-2);font-size:11.5px;line-height:1.4}
 .cw-sub{flex-basis:100%}
 .cw-task-empty{margin:0}
 .cw-list,.cw-group-body{display:grid;gap:6px;min-width:0}
-.cw-entry{display:flex;align-items:stretch;gap:6px;min-width:0}
-.cw-chip{display:flex;align-items:baseline;gap:6px 8px;min-width:0;padding:7px 9px;border:1px solid var(--line-2);
-  border-radius:8px;background:var(--surface-2);text-decoration:none;color:var(--text);line-height:1.35}
-.cw-entry .cw-chip{flex:1;flex-wrap:wrap}
-.cw-chip:hover,.cw-zoom:hover,.cw-group summary:hover{border-color:var(--bronze);background:var(--bronze-tint)}
+.cw-list:empty{display:none}
+.cw-entry{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0;
+  border:1px solid var(--line-2);border-radius:8px;background:var(--surface-2)}
+.cw-chip{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;min-width:0;
+  padding:7px 9px;min-height:44px;box-sizing:border-box;border-radius:7px;
+  text-decoration:none;color:var(--text);line-height:1.35}
+.cw-entry:not(:has(.cw-zoom)) .cw-chip{grid-column:1/-1}
+.cw-chip:hover,.cw-zoom:hover,.cw-group summary:hover{background:var(--bronze-tint)}
 .cw-chip:focus-visible,.cw-zoom:focus-visible,.cw-group summary:focus-visible{outline:2px solid var(--bronze-deep);outline-offset:2px}
 .cw-chip .t{font:800 11px/1.3 'IBM Plex Mono',ui-monospace,monospace;color:var(--bronze-deep);white-space:nowrap}
-.cw-chip .n{flex:1 1 85px;min-width:0;font-size:12px;font-weight:600;overflow-wrap:anywhere}
-.cw-chip .mk{font-size:10px;font-weight:750;color:var(--bronze-deep)}
-.cw-chip.next{border-color:var(--bronze);background:var(--bronze-tint)}
-.cw-chip.now{border-color:var(--green);background:#e9f7ee}
-.cw-chip.now :is(.t,.mk){color:#12703c}
+.cw-dated-task>.t+span{min-width:0}
+.cw-chip .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  min-width:0;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+.cw-chip .mk{display:block;margin-top:2px;font-family:system-ui,sans-serif;font-size:10px;font-weight:750;line-height:1.25}
+.cw-entry:has(.next),.cw-dated-task.next{border-color:var(--bronze);background:var(--bronze-tint)}
+.cw-entry:has(.now){border-color:var(--green);background:#e9f7ee}
+.cw-chip.now .t{color:#12703c}
 .cw-chip.past,.cw-dated-task.done{color:var(--text-2)}
-.cw-dated-task{width:100%;text-align:left;font:inherit;cursor:pointer}
+.cw-dated-task{width:100%;text-align:left;font:inherit;cursor:pointer;border:1px solid var(--line-2);background:var(--surface-2)}
 .cw-dated-task.done .n{text-decoration:line-through}
-.cw-dated-task .t{min-width:36px;color:#6d28d9}
-.cw-zoom{display:flex;align-items:center;flex-shrink:0;padding:5px 7px;border:1px solid var(--line-2);border-radius:8px;
-  color:var(--bronze-deep);font-size:11px;font-weight:750;text-decoration:none;white-space:nowrap}
+.cw-dated-task .t{color:#6d28d9}
+.cw-dated-task.overdue .t,.cw-dated-task.overdue .mk{color:#9c410f}
+.cw-zoom{display:inline-flex;align-items:center;justify-content:center;justify-self:end;margin-right:5px;
+  min-height:30px;padding:0 7px;box-sizing:border-box;border:1px solid var(--line-2);border-radius:6px;
+  background:var(--surface);color:var(--bronze-deep);font-size:11px;font-weight:750;text-decoration:none;white-space:nowrap}
 .cw-group summary{cursor:pointer;padding:7px 8px;border:1px solid var(--line-2);border-radius:7px;
   color:var(--text-2);font-size:11.5px;font-weight:700;line-height:1.4}
 .cw-group[open]>summary{margin-bottom:6px}
-@media(max-width:1100px){.cal-days{grid-template-columns:minmax(0,1fr);gap:12px}}
-@media(max-width:560px){
+@media(max-width:1020px){
+  .cal-days{grid-template-columns:minmax(0,1fr);gap:12px}
+  #calTomorrowWidget .cw-columns{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+  #calTomorrowWidget .cw-day-tasks{padding:0 0 0 14px;border:0;border-left:1px solid var(--line-2)}
+}
+@media(max-width:650px){
   .cal-widget{padding:12px}
-  .cw-columns{grid-template-columns:minmax(0,1fr);gap:12px}
-  .cw-day-tasks{padding:12px 0 0;border-left:0;border-top:1px solid var(--line-2)}
+  .cw-columns,#calTomorrowWidget .cw-columns{grid-template-columns:minmax(0,1fr);gap:12px}
+  .cw-day-tasks,#calTomorrowWidget .cw-day-tasks{padding:12px 0 0;border:0;border-top:1px solid var(--line-2)}
+  .cw-head{margin-bottom:6px}
   .cw-chip,.cw-zoom,.cw-retry,.cw-group summary{min-height:44px;box-sizing:border-box}
-  .cw-chip{align-content:center;padding:9px}
+  .cw-chip{padding:8px}
+  .cw-zoom{padding:0 9px}
   .cw-group summary{padding:12px 8px}
 }
 /* карточка встречи при наведении — чтобы не открывать сделку ради одной строки */
@@ -11298,7 +11314,7 @@ function renderCalendarMeetings(items,now){
     const state=isNow?' now':item===next?' next':item.at<=now?' past':'';
     const zoom=calZoomUrl(item.zoomUrl);
     return `<div class="cw-entry"><a class="cw-chip${state}" href="${escapeHtml(item.href)}" data-cw="${indexes.get(item)}">
-      <span class="t">${calTimeLabel(item.at)}</span><span class="n">${escapeHtml(item.title)}</span>${isNow?'<span class="mk">Сейчас</span>':''}</a>${zoom?`<a class="cw-zoom" href="${escapeHtml(zoom)}" target="_blank" rel="noopener noreferrer" aria-label="Войти во встречу: ${escapeHtml(item.title)}">Войти ↗</a>`:''}</div>`;
+      <span class="t">${calTimeLabel(item.at)}${isNow?'<span class="mk">Сейчас</span>':''}</span><span class="n">${escapeHtml(item.title)}</span></a>${zoom?`<a class="cw-zoom" href="${escapeHtml(zoom)}" target="_blank" rel="noopener noreferrer" aria-label="Войти во встречу: ${escapeHtml(item.title)}">Войти ↗</a>`:''}</div>`;
   };
   return `<div class="cw-head">${heading}<span class="cw-sub">${status}</span></div>
     <div class="cw-list">${running.map(row).join('')}${upcoming.slice(0,3).map(row).join('')}
@@ -11308,22 +11324,23 @@ function renderCalendarMeetings(items,now){
 
 function renderCalendarTasks(tasks,currentTime){
   const {upcoming,overdue,untimed,done}=calTaskGroups(tasks,currentTime);
-  const row=task=>{
+  const overduePreview=upcoming.length||untimed.length?[]:overdue.slice(-2);
+  const row=(task,state='')=>{
     const title=financeDemoTaskText(task);
-    const state=task.done?' done':task===upcoming[0]?' next':'';
-    return `<button type="button" class="cw-chip cw-dated-task${state}" data-app-day-task="${escapeHtml(task.id)}">
-      <span class="t">${escapeHtml(task.dueTime||'—')}</span><span class="n">${escapeHtml(title)}</span></button>`;
+    return `<button type="button" class="cw-chip cw-dated-task ${state}" data-app-day-task="${escapeHtml(task.id)}" title="${escapeHtml(title)}">
+      <span class="t">${escapeHtml(task.dueTime||'—')}</span><span><span class="n">${escapeHtml(title)}</span>${state==='overdue'?'<span class="mk">Просрочено</span>':''}</span></button>`;
   };
   const note=FINANCE_WEEK_TASKS_ERROR
     ? `<p class="cw-task-empty">${tasks.length?'Не удалось обновить дела · сохранённый список':'Не удалось загрузить дела'} <button class="cw-retry" type="button" data-cw-retry="tasks">Повторить</button></p>`
     : !FINANCE_WEEK_TASKS_LOADED?'<p class="cw-task-empty">Загружаю дела…</p>'
     : !tasks.length?'<p class="cw-task-empty">На этот день дел нет</p>':'';
   return `<div class="cw-head"><span class="cw-title">${done.length?'Дела · '+(tasks.length-done.length)+' активных':tasks.length?'Дела · '+tasks.length:'Дела'}</span><span class="cw-sub">Новые заказы · Алматы</span></div>
-    <div class="cw-list">${note}${upcoming.slice(0,3).map(row).join('')}
-      ${calGroup('task-upcoming','Остальные дела по времени',upcoming.slice(3),row)}
-      ${calGroup('task-overdue','Просроченные дела',overdue,row)}
-      ${calGroup('task-untimed','Дела без времени',untimed,row)}
-      ${calGroup('task-done','Завершённые дела',done,row)}</div>`;
+    <div class="cw-list">${note}${upcoming.slice(0,3).map((task,index)=>row(task,index===0?'next':'')).join('')}
+      ${overduePreview.map(task=>row(task,'overdue')).join('')}
+      ${calGroup('task-upcoming','Остальные дела по времени',upcoming.slice(3),task=>row(task))}
+      ${calGroup('task-overdue',overduePreview.length?'Остальные просроченные дела':'Просроченные дела',overdue.slice(0,overdue.length-overduePreview.length),task=>row(task,'overdue'))}
+      ${calGroup('task-untimed','Дела без времени',untimed,task=>row(task))}
+      ${calGroup('task-done','Завершённые дела',done,task=>row(task,'done'))}</div>`;
 }
 
 function renderCalendarDay(id,label,offset,now){

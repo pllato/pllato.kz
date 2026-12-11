@@ -10,8 +10,9 @@ const tasksCode=fs.readFileSync('app/day-tasks.js','utf8').replace('export funct
 async function run(){
   const browser=await chromium.launch({headless:true,channel:'chrome'});
   try{
-    for(const width of [1440,800,390]){
-      const page=await browser.newPage({viewport:{width,height:740},timezoneId:'Asia/Almaty',hasTouch:width===390,isMobile:width===390});
+    for(const width of [1440,800,390,320]){
+      const mobile=width<=390;
+    const page=await browser.newPage({viewport:{width,height:740},timezoneId:'Asia/Almaty',hasTouch:mobile,isMobile:mobile});
       try{
         await page.clock.setFixedTime(new Date('2026-12-11T17:35:00+05:00'));
         await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,7 +39,7 @@ async function run(){
           });
           CAL_EVENTS=[
             event(10,0,11,0,'Утренняя встреча'),
-            event(17,0,17,45,'Идёт сейчас'),
+            event(17,0,17,45,'Идёт сейчас '+('длинное название встречи с клиентом '.repeat(9))),
             event(18,0,19,0,'Ближайшая встреча с очень длинным названием проекта, которое должно читаться на телефоне целиком'),
             event(19,0,19,30,'Встреча в 19:00'),
             event(20,0,20,30,'Встреча в 20:00'),
@@ -59,8 +60,15 @@ async function run(){
         assert.equal(await today.getByText('Обработанный заказ').isVisible(),false);
         assert.ok((await tomorrow.boundingBox()).height<=emptyHeight+20,'Empty day stays compact');
 
+        const running=today.locator('.cw-entry:has(.cw-chip.now)');
+        const join=running.getByRole('link',{name:/Войти во встречу/});
+        assert.ok((await running.boundingBox()).height<=64,'A long title fits in a compact meeting row');
+        assert.ok((await join.boundingBox()).height<=(await running.boundingBox()).height);
+        assert.equal(await join.getAttribute('href'),'https://zoom.us/j/123');
+        if(mobile) assert.ok((await join.boundingBox()).height>=44,'Touch target is at least 44px tall');
+
         const control=today.getByText('Прошедшие встречи · 1');
-        await (width===390?control.tap():control.click());
+        await (mobile?control.tap():control.click());
         assert.equal(await today.getByText('Утренняя встреча').isVisible(),true);
         await today.getByText('Остальные встречи · 1').click();
         assert.equal(await today.getByText('Последняя встреча').isVisible(),true);
@@ -70,6 +78,16 @@ async function run(){
         await today.getByText('Просроченные дела · 1').click();
         await today.getByText('Просроченное дело').click();
         assert.equal(await page.evaluate(()=>window.openedTask),'overdue');
+        await today.getByText('Просроченные дела · 1').click();
+        await page.evaluate(()=>{
+          FINANCE_WEEK_TASKS.find(task=>task.id==='next').dueTime='14:00';
+          FINANCE_WEEK_TASKS.push({id:'old',title:'Дело утром',dueTime:'08:00',dueDate:'2026-12-11',kind:'orders'});
+          renderTodayCalendar();
+        });
+        assert.equal(await today.getByText('Просроченное дело').isVisible(),true);
+        assert.equal(await today.getByText('Дело утром').isVisible(),false);
+        await today.getByText('Остальные просроченные дела · 1').click();
+        assert.equal(await today.getByText('Дело утром').isVisible(),true);
         assert.ok(await today.locator('.cw-list').evaluateAll(lists=>lists.every(list=>getComputedStyle(list).overflowY==='visible')));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'No horizontal scrolling');
         await page.locator('#after').scrollIntoViewIfNeeded();
@@ -86,4 +104,4 @@ async function run(){
   }
 }
 
-run().then(()=>console.log('Calendar agenda verified at 1440, 800 and 390px')).catch(error=>{console.error(error);process.exitCode=1;});
+run().then(()=>console.log('Calendar agenda verified at 1440, 800, 390 and 320px')).catch(error=>{console.error(error);process.exitCode=1;});
