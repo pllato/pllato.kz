@@ -12610,6 +12610,11 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // This report verifies Google ID tokens and its own viewer allowlist.
+    if (path === "/api/public/pllato-lead-sources" && request.method === "GET") {
+      return handlePublicPllatoLeadSourceAnalytics(request, env);
+    }
+
     // Ограниченный наблюдатель: deny-by-default ДО всех API/WS роутов.
     // Клиентские кнопки и оргструктура не могут расширить это разрешение.
     // Skills использует собственный shared secret, а не Firebase/App JWT.
@@ -13405,9 +13410,6 @@ export default {
     }
     if (path === "/api/charts/pllato-lead-sources/access" && ["GET", "POST", "DELETE"].includes(request.method)) {
       return handleLeadAnalyticsExternalAccessAdmin(request, env);
-    }
-    if (path === "/api/public/pllato-lead-sources" && request.method === "GET") {
-      return handlePublicPllatoLeadSourceAnalytics(request, env);
     }
     // Работа с письмами конкретного ящика
     const mailUnreadMatch = path.match(/^\/api\/mail\/([^/]+)\/unread$/);
