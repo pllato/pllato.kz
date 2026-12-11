@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>ПалетПорт · ответственное хранение: адресный склад, ТСД, сроки годности, кабинет клиента, биллинг · демо</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%2321262b'/><path d='M18 70h64M18 82h64M26 70V42h48v28' fill='none' stroke='%23f2b705' stroke-width='8'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --gr:#21262b;--gr2:#2d343a;--gr3:#47515a;--grl:#e8ebee;
+ --ye:#f2b705;--yed:#9a7200;--yel:#fdf3cf;
+ --st:#2f5d8a;--stl:#e2ebf4;
+ --paper:#f3f4f5;--card:#fff;--text:#1a1f24;--muted:#5d6872;--muted2:#98a2ab;--line:#d8dde2;--line2:#bcc4cb;
+ --ok:#2b7a4b;--okl:#dbefe2;--bad:#b3362b;--badl:#f7dedb;--warn:#93600a;--warnl:#f8ecd2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.mono,.num{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}input,select,textarea{font:inherit}
+/* ===== вход: «накладная» ===== */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.3fr) 420px}
+.gl{background:var(--gr);color:#e6e9ec;padding:44px 56px;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.gl:before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:repeating-linear-gradient(-45deg,var(--ye) 0 18px,var(--gr) 18px 36px)}
+.glogo{display:flex;gap:14px;align-items:center;margin-bottom:24px}.glogo b{display:block;font-size:21px;letter-spacing:.14em}.glogo small{display:block;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ye)}
+.gtag{align-self:flex-start;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid var(--gr3);padding:3px 8px;color:#b8c0c7;margin-bottom:16px}
+.gl h1{font-size:33px;line-height:1.16;max-width:720px;font-weight:700;margin-bottom:16px}.gl h1 em{font-style:normal;color:var(--ye)}
+.gl p{max-width:660px;color:#c2c9cf;font-size:15px}
+.gaddr{margin-top:24px;display:flex;gap:0;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace}
+.gaddr div{border:1px solid var(--gr3);padding:7px 12px;margin-right:-1px}.gaddr small{display:block;font-size:10.5px;color:#8f99a2;text-transform:uppercase;letter-spacing:.08em}.gaddr b{font-size:17px;color:var(--ye)}
+.gstat{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:0 30px;margin-top:22px}.gstat small{display:block;font-size:11px;color:#8f99a2;text-transform:uppercase;letter-spacing:.08em}.gstat b{font-family:'IBM Plex Mono',monospace;font-size:24px}
+.gr{background:var(--paper);display:flex;align-items:center;justify-content:center;padding:30px 22px}
+.lf{width:100%;max-width:360px}.lf h2{font-size:22px;margin-bottom:4px}.lf>p{font-size:13px;color:var(--muted);margin-bottom:14px}
+.role{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--card);border:1px solid var(--line);margin-bottom:7px;cursor:pointer}
+.role:hover{border-color:var(--gr);box-shadow:inset 4px 0 0 var(--ye)}
+.rav{width:38px;height:38px;flex:none;display:grid;place-items:center;background:var(--gr);color:var(--ye);font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px}
+.role b{display:block}.role span{font-size:12px;color:var(--muted)}
+.lnote{font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);margin-top:12px;padding-top:10px}.lnote b{display:block;color:var(--text)}
+/* ===== каркас: тёмный рельс разделов + вкладки сверху ===== */
+.app{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:100vh}
+.app>div{min-width:0}
+.rail{background:var(--gr);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto}
+.rlogo{display:grid;place-items:center;padding:14px 0;border-bottom:1px solid var(--gr2)}
+.ri{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 4px;color:#aeb7bf;cursor:pointer;border-left:4px solid transparent;text-align:center;font-size:11px;line-height:1.2}
+.ri b{font-family:'IBM Plex Mono',monospace;font-size:15px;color:#e6e9ec}
+.ri:hover{background:var(--gr2)}.ri.on{background:var(--gr2);border-left-color:var(--ye);color:#fff}.ri.on b{color:var(--ye)}
+.rfoot{margin-top:auto;padding:10px 6px;font-size:10px;color:#7d8790;text-align:center}
+.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+.tr1{display:flex;align-items:center;gap:12px;padding:9px 22px}
+.sect{flex:1;min-width:0}.sect small{display:block;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}.sect b{font-size:16px}
+.ib{background:var(--ye);color:var(--gr);border:0;padding:7px 12px;font-weight:700;font-size:12.5px}
+.rsel{border:1px solid var(--line2);background:var(--card);padding:6px;font-size:12.5px;max-width:190px}
+.me{width:34px;height:34px;display:grid;place-items:center;background:var(--gr);color:var(--ye);font-family:'IBM Plex Mono',monospace;font-size:12px;flex:none}
+.tabs{display:flex;gap:0;padding:0 22px;overflow-x:auto}
+.tab{padding:8px 14px 9px;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);font-weight:600;border-bottom-color:var(--ye)}
+.mtog{display:none;border:1px solid var(--line2);background:var(--card);padding:5px 9px}
+.main{padding:20px 24px 60px;max-width:1360px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ph1{font-size:22px;font-weight:700}.psub{color:var(--muted);margin:2px 0 16px;max-width:920px}
+/* ===== элементы ===== */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0;border:1px solid var(--line);background:var(--card);margin-bottom:16px}
+.kpi>div{padding:11px 14px;border-right:1px solid var(--line)}.kpi>div:last-child{border-right:0}
+.kpi small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.kpi b{display:block;font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600}.kpi i{font-style:normal;font-size:12px;color:var(--muted)}
+.kpi .bd b{color:var(--bad)}.kpi .gd b{color:var(--ok)}.kpi .wr b{color:var(--warn)}
+.box{background:var(--card);border:1px solid var(--line);padding:14px 16px;margin-bottom:16px}
+.box h3{font-size:15px;margin-bottom:9px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}.box h3 small{font-weight:400;font-size:12px;color:var(--muted)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g12{display:grid;grid-template-columns:1fr 2fr;gap:16px}.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.g2>*,.g3>*,.g12>*,.g21>*{min-width:0}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--gr);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t .r,.t th.r{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.t tr[onclick]{cursor:pointer}.t tr[onclick]:hover td{background:var(--yel)}
+.t tr.tot td{font-weight:700;border-top:2px solid var(--gr)}
+.tg{display:inline-block;font-size:11.5px;padding:1px 7px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.tg.ok{border-color:var(--ok);color:var(--ok)}.tg.bad{border-color:var(--bad);color:var(--bad)}.tg.wr{border-color:var(--warn);color:var(--warn)}.tg.st{border-color:var(--st);color:var(--st)}.tg.ye{border-color:var(--yed);color:var(--yed);background:var(--yel)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted2);margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.wr{background:var(--warn)}.dot.st{background:var(--st)}.dot.ye{background:var(--ye)}
+.bar{height:8px;background:var(--grl);position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--st)}.bar.ye i{background:var(--ye)}.bar.bad i{background:var(--bad)}.bar.ok i{background:var(--ok)}
+.bt{border:1px solid var(--line2);background:var(--card);padding:6px 11px;font-size:13px;color:var(--text)}
+.bt:hover{border-color:var(--gr)}.bt.p{background:var(--gr);color:#fff;border-color:var(--gr)}.bt.y{background:var(--ye);color:var(--gr);border-color:var(--ye);font-weight:600}.bt.d{color:var(--bad);border-color:var(--bad)}.bt.s{padding:3px 8px;font-size:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns.l{justify-content:flex-end}
+.hint{font-size:12.5px;color:var(--muted);background:var(--card);border-left:3px solid var(--ye);padding:6px 10px;margin-bottom:14px}.hint b{color:var(--text)}
+.said{background:var(--yel);border-left:4px solid var(--ye);padding:9px 12px;margin-bottom:14px;font-size:13px}.said b{display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.08em;color:var(--yed)}.said i{display:block}.said .sa{margin-top:4px;font-weight:600;color:var(--st)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.kv{display:grid;grid-template-columns:160px 1fr;gap:4px 10px;font-size:13px}.kv span{color:var(--muted)}
+.adr{font-family:'IBM Plex Mono',monospace;font-weight:600;background:var(--gr);color:var(--ye);padding:1px 6px;white-space:nowrap;font-size:12.5px}
+.exp{font-family:'IBM Plex Mono',monospace;white-space:nowrap}.exp.bad{color:var(--bad);font-weight:600}.exp.wr{color:var(--warn);font-weight:600}.exp.ok{color:var(--ok)}
+/* канбан */
+.kan{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}
+.kcol{background:#e6e9ec;padding:8px;min-height:260px}.kcol h4{font-size:12px;text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between;margin-bottom:8px}
+.kc{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--st);padding:8px 9px;margin-bottom:8px;cursor:pointer;font-size:12.5px}
+.kc.in{border-top-color:var(--ok)}.kc.out{border-top-color:var(--st)}.kc.sv{border-top-color:var(--ye)}.kc:hover{border-color:var(--gr)}
+.kc b{display:block;font-family:'IBM Plex Mono',monospace}.kc span{display:block;color:var(--muted);font-size:12px}
+.path{display:flex;flex-wrap:wrap;margin:6px 0 14px}
+.path div{flex:1;min-width:108px;padding:8px 10px;border:1px solid var(--line);background:var(--card);margin-right:-1px;font-size:12px}.path div b{display:block;font-size:12.5px}
+.path div.dn{background:var(--grl)}.path div.nw{background:var(--ye);border-color:var(--ye)}
+/* ТСД */
+.phwrap{display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;align-items:start}.phwrap>*{min-width:0}
+.tsd{width:350px;max-width:100%;background:#1b1f23;padding:14px 12px 22px;border-radius:18px}
+.tsd .scr{background:var(--paper);min-height:520px;overflow:hidden}
+.tsdh{background:var(--gr);color:#fff;padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;display:flex;justify-content:space-between}.tsdh b{color:var(--ye)}
+.tsdb{padding:10px}
+.tsdkey{display:flex;gap:6px;margin-top:10px}.tsdkey span{flex:1;height:26px;background:#2d3338;border-radius:4px}.tsdkey span.y{background:var(--ye)}
+.nav{background:var(--gr);color:#fff;padding:12px;margin-bottom:8px}.nav small{display:block;color:#9aa4ad;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.nav b{font-family:'IBM Plex Mono',monospace;font-size:26px;color:var(--ye);display:block}.nav span{font-size:12.5px;color:#d5dade}
+.scan{border:2px dashed var(--st);background:var(--card);padding:12px;text-align:center;margin:8px 0;cursor:pointer}.scan b{display:block;font-family:'IBM Plex Mono',monospace;font-size:17px;color:var(--st)}.scan span{font-size:12px;color:var(--muted)}
+.pc{background:var(--card);border:1px solid var(--line);padding:9px 10px;margin-bottom:7px;font-size:13px}.pc b{display:block}.pc span{font-size:12px;color:var(--muted)}.pc.dn{background:var(--okl);border-color:var(--ok)}.pc.cur{border-color:var(--gr);box-shadow:inset 4px 0 0 var(--ye)}
+.bigb{display:block;width:100%;padding:11px;border:0;background:var(--ye);color:var(--gr);font-weight:700;font-size:15px;margin-top:8px}.bigb.p{background:var(--gr);color:#fff}.bigb.g{background:var(--card);border:1px solid var(--line2);color:var(--text);font-weight:500}
+.okm{background:var(--okl);border-left:4px solid var(--ok);padding:8px 10px;font-size:13px;margin:8px 0}.erm{background:var(--badl);border-left:4px solid var(--bad);padding:8px 10px;font-size:13px;margin:8px 0}.wrm{background:var(--warnl);border-left:4px solid var(--warn);padding:8px 10px;font-size:13px;margin:8px 0}
+.pin{width:100%;border:1px solid var(--line2);padding:8px 10px;background:var(--card);margin-bottom:8px}
+/* склад */
+.wmap{background:var(--card);border:1px solid var(--line)}
+.zn{cursor:pointer}.zn:hover rect.zr{stroke:var(--ye);stroke-width:4}
+.rack{display:grid;gap:4px}.rack .lvl{display:grid;grid-template-columns:54px repeat(10,minmax(0,1fr));gap:4px;align-items:stretch}
+.rack .lv{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);display:flex;align-items:center}
+.cl{border:1px solid var(--line2);background:var(--card);padding:4px 3px;font-size:10.5px;cursor:pointer;min-height:44px;line-height:1.2;overflow:hidden}
+.cl b{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+.cl.em{background:#eef0f2;color:var(--muted2)}.cl.c1{border-left:4px solid var(--st)}.cl.c2{border-left:4px solid var(--ok)}.cl.c3{border-left:4px solid var(--ye)}.cl.c4{border-left:4px solid #8a5a9e}.cl.c5{border-left:4px solid #b86a2a}.cl.c6{border-left:4px solid #5a7d2a}
+.cl.xp{background:var(--badl)}.cl.on{outline:3px solid var(--gr)}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin:8px 0}.leg span{display:inline-flex;align-items:center;gap:5px}.leg i{width:12px;height:12px;display:inline-block}
+.lab{width:320px;max-width:100%;border:2px solid var(--text);background:#fff;padding:10px 12px;display:inline-block;margin:0 10px 10px 0;vertical-align:top}
+.lab .big{font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:700;letter-spacing:.04em}.lab .bc{height:42px;margin:6px 0;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px,#000 4px 5px,#fff 5px 8px,#000 8px 11px,#fff 11px 12px)}.lab small{font-family:'IBM Plex Mono',monospace;font-size:11px}
+/* модалка, тост */
+.mbg{position:fixed;inset:0;background:rgba(20,24,28,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}.mbg.show{display:flex}
+.modal{background:var(--card);max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:6px solid var(--ye)}.modal h3{font-size:18px}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--gr);color:#fff;padding:11px 16px;font-size:13px;max-width:640px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60;border-left:5px solid var(--ye)}.toast.show{opacity:1}
+.doc{border:1px solid var(--line2);background:#fff;padding:14px 16px;font-size:12px}.doc h4{font-size:14px;margin-bottom:6px}.doc table{width:100%;border-collapse:collapse}.doc td,.doc th{border:1px solid #c7cdd2;padding:3px 5px;font-size:11.5px}.doc .r{text-align:right;font-family:'IBM Plex Mono',monospace}
+@media (max-width:1150px){.phwrap{grid-template-columns:1fr}.tsd{margin:0 auto}.g3{grid-template-columns:1fr 1fr}.g12,.g21{grid-template-columns:1fr}}
+@media (max-width:900px){
+ .gate{grid-template-columns:1fr}.gl{padding:30px 18px}.gl h1{font-size:24px}.gstat{grid-template-columns:repeat(2,auto);gap:8px 24px}
+ .app{grid-template-columns:1fr}
+ .rail{position:fixed;left:0;top:0;width:110px;z-index:45;transform:translateX(-100%);transition:.2s}.rail.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+ .mtog{display:block}.tr1{padding:8px 10px;gap:8px}.sect small{display:none}.sect b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rsel{max-width:110px}.ib{padding:6px 8px}.tabs{padding:0 8px}
+ .main{padding:14px 10px 50px}
+ .g2,.g3{grid-template-columns:1fr}.kv{grid-template-columns:1fr}
+ .kpi{grid-template-columns:1fr 1fr}.kpi>div{border-bottom:1px solid var(--line)}
+ .tsd{border-radius:0;padding:0;width:100%}.tsdkey{display:none}
+ .kan{grid-template-columns:repeat(5,210px)}
+ .rack .lvl{grid-template-columns:36px repeat(10,minmax(0,1fr));gap:2px}.cl{font-size:9px;min-height:38px}.cl span{display:none}
+ .path div{min-width:46%}
+ .lab{width:100%}
+}
+@media print{.rail,.top{display:none}.app{display:block}}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gl">
+  <div class="glogo"><svg width="48" height="48" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2d343a"/><path d="M18 70h64M18 82h64M26 70V42h48v28" fill="none" stroke="#f2b705" stroke-width="8"/></svg><div><b>ПАЛЕТПОРТ</b><small>ответственное хранение · Астана</small></div></div>
+  <span class="gtag">демо для Ардака · по встрече 11.12.2026</span>
+  <h1>Заявка клиента — не по почте, а в системе. ТСД ведёт кладовщика <em>к нужной ячейке</em>, сам выбирает партию по сроку и не даст нарушить правило клиента.</h1>
+  <p>Чужой товар — под полным учётом: каждая паллета на постоянном адресе со штрихкодом, каждое движение — скан. Клиент видит свои остатки и сроки онлайн и сам подаёт заявки. В конце месяца биллинг собирается из журнала операций: приёмки, отгрузки, паллето-дни, доп. услуги, выходные — без ручного переноса в 1С и без «войны» склада с бухгалтерией.</p>
+  <div class="gaddr"><div><small>зона</small><b>A</b></div><div><small>стеллаж</small><b>03</b></div><div><small>ярус</small><b>2</b></div><div><small>ячейка</small><b>07</b></div><div><small>адрес на этикетке</small><b>A-03-2-07</b></div></div>
+  <div class="gstat"><div><small>экранов</small><b>21</b></div><div><small>ролей</small><b>5</b></div><div><small>паллетомест</small><b>3 000</b></div><div><small>клиентов</small><b>6</b></div></div>
+ </div>
+ <div class="gr"><div class="lf"><h2>Вход</h2><p>Выберите роль — у каждой свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Собственнику — «Пульт» и «Биллинг». Кладовщику — ТСД: приёмка и отбор. Клиенту — кабинет: остатки, сроки, заявка. Кнопка ▶ Сценарий проведёт по пути: заявка клиента → приёмка со сканом → отбор по FEFO с блокировкой → биллинг. Компании, товары и цифры вымышленные.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <aside class="rail" id="rail"><div class="rlogo"><svg width="40" height="40" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2d343a"/><path d="M18 70h64M18 82h64M26 70V42h48v28" fill="none" stroke="#f2b705" stroke-width="8"/></svg></div><nav id="railnav"></nav><div class="rfoot">ПалетПорт<br>данные вымышленные</div></aside>
+ <div>
+  <header class="top">
+   <div class="tr1"><button class="mtog" onclick="document.getElementById('rail').classList.toggle('open')" aria-label="Меню">☰</button><div class="sect" id="sect"></div><button class="ib" onclick="tour()">▶ Сценарий</button><select class="rsel" id="rsel" aria-label="Роль"></select><div class="me" id="me">СБ</div></div>
+   <div class="tabs" id="tabs"></div>
+  </header>
+  <main class="main"><h1 id="ttl" class="vh">ПалетПорт</h1><div id="content"></div></main>
+ </div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt p" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/app/sklad-ardak.js"></script>
+</body></html>
