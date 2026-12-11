@@ -1,23 +1,89 @@
-const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('app.html','utf8');
-const css=[...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(x=>x[1]).join('\n');
-const fn=name=>{const start=source.indexOf('function '+name+'(');return source.slice(start,source.indexOf('\n}',start)+2);};
-(async()=>{const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});try{
- for(const width of [1440,800,390]){
- const page=await browser.newPage({viewport:{width,height:900}});
- await page.setContent(`<style>${css}</style><div style="padding:20px"><div id="calWidget" class="cal-widget"></div><div id="after">Проекты</div></div>`);
- await page.addScriptTag({content:`var CAL_EVENTS=null;const calCanSee=()=>true,calCanSeeWidget=()=>true,escapeHtml=s=>String(s),calBindTips=()=>{};${fn('calTimeLabel')}\n${fn('calZoomUrl')}\n${fn('renderTodayCalendar')}`});
- await page.evaluate(()=>renderTodayCalendar());const before=await page.locator('#after').boundingBox();
- for(const count of [0,1,8]){
- await page.evaluate(count=>{CAL_EVENTS=Array.from({length:count},(_,i)=>({at:Date.now()+i*3600000,end:Date.now()+(i+1)*3600000,title:'Встреча с клиентом длинное название',kind:'meet',href:'#'}));renderTodayCalendar();},count);
- assert.equal((await page.locator('#after').boundingBox()).y,before.y,`${width}px / ${count} events shifted projects`);
- await page.evaluate(()=>{CAL_EVENTS.forEach(e=>e.zoomUrl='https://zoom.us/j/123');renderTodayCalendar();});
- assert.equal((await page.locator('#after').boundingBox()).y,before.y,'Zoom links shifted layout');
- }
- await page.addScriptTag({content:source.match(/<script>([\s\S]*?)<\/script>/)[1]});
- await page.evaluate(()=>{document.body.style.minHeight='3000px';window.scrollTo(0,600);window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}));});
- assert.equal(await page.evaluate(()=>window.scrollY),0,'Fresh visit starts at top');
- await page.screenshot({path:`/tmp/app-loading-${width}.png`});await page.close();
- }
- console.log('Calendar loading/empty/events/Zoom geometry stable: desktop, tablet, mobile');
-}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+const {chromium}=require('playwright');
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+
+const html=fs.readFileSync('app.html','utf8');
+const css=[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(match=>match[1]).join('\n');
+const appCode=html.slice(html.indexOf('function calTimeLabel('),html.indexOf('function calTipBox('));
+const tasksCode=fs.readFileSync('app/day-tasks.js','utf8').replace('export function','function');
+
+async function run(){
+  const browser=await chromium.launch({headless:true,channel:'chrome'});
+  try{
+    for(const width of [1440,800,390]){
+      const page=await browser.newPage({viewport:{width,height:740},timezoneId:'Asia/Almaty',hasTouch:width===390,isMobile:width===390});
+      try{
+        await page.clock.setFixedTime(new Date('2026-12-11T17:35:00+05:00'));
+        await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>${css}</style><section class="cal-days"><div id="calWidget" class="cal-widget"></div><div id="calTomorrowWidget" class="cal-widget"></div></section>
+          <div id="after" style="height:800px">Проекты</div>`);
+        await page.addScriptTag({content:`
+          let CAL_EVENTS=null;
+          let FINANCE_WEEK_TASKS=[];
+          let CAL_ERROR=false,FINANCE_WEEK_TASKS_ERROR=false,FINANCE_WEEK_TASKS_LOADED=true;
+          const calCanSee=()=>true,escapeHtml=value=>String(value),calBindTips=()=>{},calZoomUrl=url=>url||'';
+          const calDayKey=date=>date.toLocaleDateString('sv-SE');
+          const financeDemoTaskText=task=>task.title;
+          window.openFinanceWeekTaskEditor=(kind,start,end,id)=>{window.openedTask=id;};
+          ${tasksCode}
+          ${appCode}
+          bindCalendarAgenda();renderTodayCalendar();`});
+        const today=page.locator('#calWidget');
+        const tomorrow=page.locator('#calTomorrowWidget');
+        assert.equal(await today.getByText('Загружаю встречи…').count(),1);
+        const emptyHeight=(await tomorrow.boundingBox()).height;
+        await page.evaluate(()=>{
+          const event=(hour,minute,endHour,endMinute,title)=>({
+            at:+new Date(2026,11,11,hour,minute),end:+new Date(2026,11,11,endHour,endMinute),title,href:'#deal',zoomUrl:'https://zoom.us/j/123',
+          });
+          CAL_EVENTS=[
+            event(10,0,11,0,'Утренняя встреча'),
+            event(17,0,17,45,'Идёт сейчас'),
+            event(18,0,19,0,'Ближайшая встреча с очень длинным названием проекта, которое должно читаться на телефоне целиком'),
+            event(19,0,19,30,'Встреча в 19:00'),
+            event(20,0,20,30,'Встреча в 20:00'),
+            event(21,0,21,30,'Последняя встреча'),
+          ];
+          FINANCE_WEEK_TASKS=[
+            {id:'overdue',title:'Просроченное дело',dueTime:'11:44',dueDate:'2026-12-11',kind:'orders'},
+            {id:'next',title:'Созвон с клиентом',dueTime:'18:00',dueDate:'2026-12-11',kind:'orders'},
+            {id:'done',title:'Обработанный заказ',dueTime:'18:35',dueDate:'2026-12-11',kind:'orders',done:true},
+          ];
+          renderTodayCalendar();
+        });
+        assert.equal(await today.locator('.cw-chip.now').innerText().then(value=>value.includes('Идёт сейчас')),true);
+        assert.equal(await today.locator('.cw-meetings .cw-chip.next').innerText().then(value=>value.includes('18:00')),true);
+        assert.equal(await today.getByText('Утренняя встреча').isVisible(),false);
+        assert.equal(await today.getByText('Последняя встреча').isVisible(),false);
+        assert.equal(await today.getByText('Созвон с клиентом').isVisible(),true);
+        assert.equal(await today.getByText('Обработанный заказ').isVisible(),false);
+        assert.ok((await tomorrow.boundingBox()).height<=emptyHeight+20,'Empty day stays compact');
+
+        const control=today.getByText('Прошедшие встречи · 1');
+        await (width===390?control.tap():control.click());
+        assert.equal(await today.getByText('Утренняя встреча').isVisible(),true);
+        await today.getByText('Остальные встречи · 1').click();
+        assert.equal(await today.getByText('Последняя встреча').isVisible(),true);
+        await page.evaluate(()=>{CAL_EVENTS[5].title='Обновлённая поздняя встреча';renderTodayCalendar();});
+        assert.equal(await today.getByText('Обновлённая поздняя встреча').isVisible(),true);
+        assert.equal(await today.getByText('Утренняя встреча').isVisible(),true);
+        await today.getByText('Просроченные дела · 1').click();
+        await today.getByText('Просроченное дело').click();
+        assert.equal(await page.evaluate(()=>window.openedTask),'overdue');
+        assert.ok(await today.locator('.cw-list').evaluateAll(lists=>lists.every(list=>getComputedStyle(list).overflowY==='visible')));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'No horizontal scrolling');
+        await page.locator('#after').scrollIntoViewIfNeeded();
+        assert.ok(await page.evaluate(()=>window.scrollY>0));
+        await page.addScriptTag({content:html.match(/<script>([\s\S]*?)<\/script>/)[1]});
+        await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false})));
+        assert.equal(await page.evaluate(()=>window.scrollY),0,'A fresh visit starts at the top');
+      }finally{
+        await page.close();
+      }
+    }
+  }finally{
+    await browser.close();
+  }
+}
+
+run().then(()=>console.log('Calendar agenda verified at 1440, 800 and 390px')).catch(error=>{console.error(error);process.exitCode=1;});

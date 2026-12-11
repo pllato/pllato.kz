@@ -8,9 +8,9 @@ function setup(){
   const writes=[],timers=[];
   const ctx=vm.createContext({console:{warn(){}},CURRENT:{isAdmin:true,email:'test'},getSession:()=>({token:'test'}),Date,Map,Set,AbortController,URLSearchParams,
     localStorage:{getItem:()=>null,setItem:(...args)=>writes.push(args)},
-    document:{getElementById:()=>null},setTimeout:(fn,ms)=>{timers.push(ms);return 1;},clearTimeout(){},setInterval(){},clearInterval(){}});
+    document:{getElementById:()=>null,querySelector:()=>null},loadFinanceWeekTasks:async()=>{},tasksForDay:()=>[],FINANCE_WEEK_TASKS:[],FINANCE_WEEK_TASKS_ERROR:false,FINANCE_WEEK_TASKS_LOADED:true,setTimeout:(fn,ms)=>{timers.push(ms);return 1;},clearTimeout(){},setInterval(){},clearInterval(){}});
   vm.runInContext(source,ctx);
-  vm.runInContext('calLoadZoomLinks=async()=>{}',ctx);
+  vm.runInContext('calLoadZoomLinks=async()=>{};calBindTips=()=>{}',ctx);
   return {ctx,writes,timers,run:code=>vm.runInContext(code,ctx)};
 }
 test('HTTP failure rejects calendar load rather than returning empty events',async()=>{
@@ -27,15 +27,15 @@ test('failed refresh preserves meetings, does not overwrite cache, retries after
   assert.equal(x.timers.at(-1),60000);
 });
 test('initial failure renders an error, while successful empty response means no meetings',async()=>{
-  const x=setup(),box={querySelector:()=>null}; x.ctx.document.getElementById=()=>box;
+  const x=setup(),box={dataset:{},classList:{add(){}},querySelectorAll:()=>[],contains:()=>false}; x.ctx.document.getElementById=()=>box;
   x.run('calFetchToday=async()=>{throw new Error("overloaded")}');
   await x.run('loadTodayCalendar()');
   assert.match(box.innerHTML,/Не удалось загрузить/);
-  assert.doesNotMatch(box.innerHTML,/календарь свободен/);
+  assert.doesNotMatch(box.innerHTML,/Встреч нет/g);
   x.run('calFetchToday=async()=>[]');
   await x.run('loadTodayCalendar()');
   assert.equal(x.run('CAL_ERROR'),false);
-  assert.match(box.innerHTML,/календарь свободен/);
+  assert.match(box.innerHTML,/Встреч нет/g);
   assert.equal(x.writes.length,1);
 });
 test('overlapping reloads share the active request',async()=>{
