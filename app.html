@@ -6999,7 +6999,7 @@ import { initFinancialPlanning } from './app/financial-planning.js?v=20261012-no
 import { initProjectPayouts } from './app/project-payouts.js?v=20261016-access';
 import { initProjectRecordings } from './app/project-recordings.js?v=20260923';
 let transcriptDemoController;
-function mountTranscriptDemoTasks(){if(transcriptDemoController)return;transcriptDemoController={loading:true};import('./app/transcript-demo-tasks.js?v=20261117-lazy').then(m=>{transcriptDemoController=m.initTranscriptDemoTasks({getToken:()=>getSession()?.token,projectTasks:{getTasks:()=>FINANCE_WEEK_TASKS,taskText:financeDemoTaskText,canEdit:t=>canManageFinanceTasks(t.kind)&&canEditFinanceTask(t),onToggle:(t,done)=>toggleFinanceWeekTask(t.id,done),onOpen:t=>openFinanceWeekTaskEditor(t.kind,t.start,t.end,t.id),kindTitle:kind=>FINANCE_CHART_META[kind]?.title||kind}});}).catch(e=>{transcriptDemoController=null;console.warn(e);});}
+function mountTranscriptDemoTasks(){if(transcriptDemoController)return;transcriptDemoController={loading:true};import('./app/transcript-demo-tasks.js?v=20261211-video-share').then(m=>{transcriptDemoController=m.initTranscriptDemoTasks({getToken:()=>getSession()?.token,projectTasks:{getTasks:()=>FINANCE_WEEK_TASKS,taskText:financeDemoTaskText,canEdit:t=>canManageFinanceTasks(t.kind)&&canEditFinanceTask(t),onToggle:(t,done)=>toggleFinanceWeekTask(t.id,done),onOpen:t=>openFinanceWeekTaskEditor(t.kind,t.start,t.end,t.id),kindTitle:kind=>FINANCE_CHART_META[kind]?.title||kind}});}).catch(e=>{transcriptDemoController=null;console.warn(e);});}
 
 
 initProjectRecordings({ getSession });

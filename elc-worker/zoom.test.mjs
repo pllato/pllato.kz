@@ -410,3 +410,63 @@ test('Standalone legacy event redirects to Zoom and cancellation updates its rep
   assert.equal((await f.request('/public-room/'+old.meeting_id)).status,404);
  }finally{globalThis.fetch=original;}
 });
+
+
+test('внешняя ссылка открывает только выбранное видео и работает без CRM, включая перемотку',async()=>{
+  const f=fixture();
+  await f.request('/status');
+  f.db.prepare("INSERT INTO deals(id) VALUES(?)").run('deal_1');
+  for (const [id,extension] of [['video','MP4'],['transcript','VTT']]) {
+    f.db.prepare("INSERT INTO zoom_files(id,meeting_uuid,meeting_id,deal_id,extension,size,status,r2_key) VALUES(?,'meeting','123','deal_1',?,4,'stored',?)").run(id,extension,id);
+    f.objects.set(id,{size:4,httpEtag:'"demo"',writeHttpMetadata(){}});
+  }
+  f.env.FILES.get=async(key,{range})=>{
+    assert.equal(key,'video');
+    const partial=range.get('Range')==='bytes=1-2';
+    return {...f.objects.get(key),body:partial?'bc':'abcd',...(partial?{range:{offset:1,length:2}}:{})};
+  };
+
+  assert.equal((await f.request('/files/transcript/share','POST')).status,404);
+  const created=await f.request('/files/video/share','POST');
+  assert.equal(created.status,201);
+  const {url,expiresAt}=await created.json();
+  const watchPath=new URL(url).pathname.slice('/api/zoom'.length);
+  assert.match(watchPath,/^\/watch\/[0-9a-f]{64}$/);
+  assert.ok(expiresAt>Date.now()+6*86400000);
+  const share=f.db.prepare("SELECT k,v FROM zoom_private WHERE k LIKE 'video-share:%'").get();
+  assert.ok(!JSON.stringify(share).includes(watchPath.split('/').at(-1)));
+
+  f.deps.requireAuthFlexible=async()=>({error:'Login required',status:401});
+  assert.equal((await f.request('/files/video/share','POST')).status,401);
+  const page=await f.request(watchPath);
+  assert.equal(page.status,200);
+  assert.equal(page.headers.get('Referrer-Policy'),'no-referrer');
+  assert.match(await page.text(),/<video controls playsinline/);
+  const media=await handleZoomRequest(new Request(url+'/media',{headers:{Range:'bytes=1-2'}}),f.env,f.deps);
+  assert.equal(media.status,206);
+  assert.equal(media.headers.get('Content-Range'),'bytes 1-2/4');
+  assert.equal(media.headers.get('Content-Type'),'video/mp4');
+  assert.equal(await media.text(),'bc');
+  assert.equal((await f.request(watchPath+'/media','HEAD')).headers.get('Content-Length'),'4');
+  assert.equal((await f.request('/watch/'+'0'.repeat(64))).status,404);
+
+  f.db.exec("UPDATE zoom_files SET deleted_at=CURRENT_TIMESTAMP WHERE id='video'");
+  assert.equal((await f.request(watchPath+'/media')).status,404);
+  f.db.exec("UPDATE zoom_files SET deleted_at=NULL WHERE id='video'");
+  f.db.prepare('UPDATE zoom_private SET v=? WHERE k=?').run(JSON.stringify({...JSON.parse(share.v),expiresAt:Date.now()-1}),share.k);
+  assert.equal((await f.request(watchPath)).status,404);
+});
+
+test('право просмотра сделки само по себе не выдаёт внешнюю ссылку',async()=>{
+  const f=fixture();
+  await f.request('/status');
+  f.db.prepare("INSERT INTO deals(id) VALUES(?)").run('deal_1');
+  f.db.prepare("INSERT INTO zoom_files(id,meeting_uuid,meeting_id,deal_id,extension,size,status,r2_key) VALUES('video','meeting','123','deal_1','WEBM',4,'stored','video')").run();
+  f.objects.set('video',{size:4});
+  f.deps.resolveCanonicalUser=async()=>({role:'agent',canonicalUid:'me'});
+  f.deps.canEditRecord=async()=>false;
+  assert.equal((await (await f.request('/files?deal=deal_1')).json()).canShareVideo,false);
+  assert.equal((await f.request('/files/video/share','POST')).status,403);
+  f.deps.canEditRecord=async()=>true;
+  assert.equal((await f.request('/files/video/share','POST')).status,201);
+});
