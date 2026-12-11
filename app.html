@@ -451,44 +451,49 @@ body {
 .date-filter-reset:hover { border-color:var(--bronze); color:var(--bronze-deep); }
 .date-filter-summary { margin:7px 0 0; color:var(--text-3); font-size:11px; }
 .project-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 4px; }
-/* ===== Виджет «встречи сегодня» ===== */
-.cal-widget{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:11px 14px;
-  background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow-sm)}
-.cal-widget.on{display:flex}
-.cal-widget .cw-head{display:flex;align-items:baseline;gap:9px;white-space:nowrap}
-.cal-widget .cw-title{font-size:12.5px;font-weight:800;color:var(--text)}
-.cal-widget .cw-sub{font-size:11px;color:var(--text-3)}
-/* flex-basis 440px: если в строке с заголовком места мало, список переносится
-   на свою строку во всю ширину — так на экран помещаются все встречи дня. */
-.cal-widget .cw-list{display:flex;gap:7px;flex-wrap:wrap;flex:1 1 440px;min-width:0;
-  max-height:118px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;align-content:flex-start}
-.cal-widget .cw-list::-webkit-scrollbar{width:7px}
-.cal-widget .cw-list::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:7px}
-.cal-widget .cw-list::-webkit-scrollbar-thumb:hover{background:var(--bronze)}
-.cal-widget .cw-list::-webkit-scrollbar-track{background:transparent}
-.cw-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line-2);
-  border-radius:9px;background:var(--surface-2);text-decoration:none;color:var(--text);max-width:320px}
-.cw-entry{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}.cw-entry .cw-chip{min-width:0;flex:1}.cw-zoom{flex-shrink:0;padding:7px 9px;border:1px solid var(--line-2);border-radius:8px;color:var(--bronze-deep);font-size:11.5px;font-weight:700;text-decoration:none;white-space:nowrap}.cw-zoom:hover{background:var(--bronze-tint);border-color:var(--bronze)}
-@media(max-width:700px){.cw-entry{width:100%}.cw-zoom{min-height:40px;display:flex;align-items:center;padding:6px 8px;box-sizing:border-box}}
-.cw-chip:hover{border-color:var(--bronze);background:var(--bronze-tint)}
-.cw-chip .t{font:800 12px/1 'IBM Plex Mono',ui-monospace,monospace;color:var(--bronze-deep);white-space:nowrap}
-.cw-chip .n{font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cw-chip.task{border-style:dashed}
-.cw-chip.task .t{color:#7c3aed}
+/* ===== Расписание на сегодня и завтра ===== */
+.cal-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-bottom:18px}
+.cal-widget{display:none;min-width:0;padding:14px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow-sm)}
+.cal-widget.on{display:block}
+.cw-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cw-meetings,.cw-day-tasks{min-width:0}
+.cw-day-tasks{padding-left:14px;border-left:1px solid var(--line-2)}
+.cw-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin-bottom:8px}
+.cw-title{font-size:13px;font-weight:800;color:var(--text)}
+.cw-sub,.cw-task-empty{color:var(--text-2);font-size:11.5px;line-height:1.4}
+.cw-sub{flex-basis:100%}
+.cw-task-empty{margin:0}
+.cw-list,.cw-group-body{display:grid;gap:6px;min-width:0}
+.cw-entry{display:flex;align-items:stretch;gap:6px;min-width:0}
+.cw-chip{display:flex;align-items:baseline;gap:6px 8px;min-width:0;padding:7px 9px;border:1px solid var(--line-2);
+  border-radius:8px;background:var(--surface-2);text-decoration:none;color:var(--text);line-height:1.35}
+.cw-entry .cw-chip{flex:1;flex-wrap:wrap}
+.cw-chip:hover,.cw-zoom:hover,.cw-group summary:hover{border-color:var(--bronze);background:var(--bronze-tint)}
+.cw-chip:focus-visible,.cw-zoom:focus-visible,.cw-group summary:focus-visible{outline:2px solid var(--bronze-deep);outline-offset:2px}
+.cw-chip .t{font:800 11px/1.3 'IBM Plex Mono',ui-monospace,monospace;color:var(--bronze-deep);white-space:nowrap}
+.cw-chip .n{flex:1 1 85px;min-width:0;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.cw-chip .mk{font-size:10px;font-weight:750;color:var(--bronze-deep)}
 .cw-chip.next{border-color:var(--bronze);background:var(--bronze-tint)}
 .cw-chip.now{border-color:var(--green);background:#e9f7ee}
-.cw-chip.now .t{color:#12703c}
-.cw-chip.past{opacity:.5}
-.cw-chip .mk{font:700 9px/1 'IBM Plex Mono',ui-monospace,monospace;padding:3px 6px;border-radius:20px;
-  background:var(--bronze);color:#fff;white-space:nowrap}
-.cw-chip.now .mk{background:#12703c}
-.cal-widget .cw-more{font-size:11px;color:var(--text-3);white-space:nowrap}
-.cal-widget .cw-open{font-size:11.5px;font-weight:800;color:var(--bronze-deep);
-  text-decoration:none;white-space:nowrap;border:1px solid var(--line-2);border-radius:9px;padding:7px 11px}
-.cal-widget .cw-open:first-of-type{margin-left:auto}
-.cal-widget .cw-open + .cw-open{margin-left:6px}
-.cal-widget .cw-open:hover{border-color:var(--bronze);background:var(--bronze-tint)}
-.cal-widget.empty .cw-title{color:var(--text-2)}
+.cw-chip.now :is(.t,.mk){color:#12703c}
+.cw-chip.past,.cw-dated-task.done{color:var(--text-2)}
+.cw-dated-task{width:100%;text-align:left;font:inherit;cursor:pointer}
+.cw-dated-task.done .n{text-decoration:line-through}
+.cw-dated-task .t{min-width:36px;color:#6d28d9}
+.cw-zoom{display:flex;align-items:center;flex-shrink:0;padding:5px 7px;border:1px solid var(--line-2);border-radius:8px;
+  color:var(--bronze-deep);font-size:11px;font-weight:750;text-decoration:none;white-space:nowrap}
+.cw-group summary{cursor:pointer;padding:7px 8px;border:1px solid var(--line-2);border-radius:7px;
+  color:var(--text-2);font-size:11.5px;font-weight:700;line-height:1.4}
+.cw-group[open]>summary{margin-bottom:6px}
+@media(max-width:1100px){.cal-days{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:560px){
+  .cal-widget{padding:12px}
+  .cw-columns{grid-template-columns:minmax(0,1fr);gap:12px}
+  .cw-day-tasks{padding:12px 0 0;border-left:0;border-top:1px solid var(--line-2)}
+  .cw-chip,.cw-zoom,.cw-retry,.cw-group summary{min-height:44px;box-sizing:border-box}
+  .cw-chip{align-content:center;padding:9px}
+  .cw-group summary{padding:12px 8px}
+}
 /* карточка встречи при наведении — чтобы не открывать сделку ради одной строки */
 #cwTip{position:fixed;z-index:1200;max-width:360px;padding:11px 13px;border-radius:11px;
   background:var(--surface);border:1px solid var(--line-2);box-shadow:0 10px 30px rgba(20,24,30,.18);
@@ -502,25 +507,7 @@ body {
 #cwTip .tm div{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--text-3)}
 #cwTip .tm div b{color:var(--text-2);font-weight:700;text-align:right}
 #cwTip .th{margin-top:7px;font-size:10.5px;color:var(--text-3)}
-@media (max-width:720px){
-  .cal-widget{align-items:flex-start}
-  .cal-widget .cw-open{margin-left:0;width:100%;text-align:center}
-  .cal-widget .cw-list{max-height:none;overflow:visible}
-  .cw-chip{max-width:100%}
-  #cwTip{display:none}
-}
-
-/* Two compact day cards; lists scroll independently. */
-.cal-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.cal-widget.on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 118px;gap:10px;min-width:0;box-sizing:border-box}
-.cal-widget .cw-head{white-space:normal;flex-wrap:wrap;min-width:0}
-.cal-widget .cw-list{height:118px;max-height:118px;overflow-y:auto;align-content:flex-start;flex:none}
-.cal-widget .cw-entry{width:100%}
-@media(max-width:720px){
- .cal-days{grid-template-columns:minmax(0,1fr);gap:0}
- .cal-widget.on{grid-template-rows:auto 144px}
- .cal-widget .cw-list{height:144px;max-height:144px;overflow-y:auto}
-}
+@media (max-width:720px){#cwTip{display:none}}
 
 /* ===== Рабочие пространства: Pllato и Pixel English ===== */
 .ws-bar { display:flex; gap:4px; align-items:flex-end; margin:0 0 22px; border-bottom:1px solid var(--line); }
@@ -1487,25 +1474,6 @@ body {
 #taskRemindersButton.has-unread{background:var(--bronze-tint);color:var(--bronze-deep);font-weight:750;}
 .task-inbox{width:min(620px,calc(100vw - 24px));max-height:85dvh;padding:20px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface);color:var(--text);overflow:auto;}
 .task-inbox::backdrop{background:#0a162866;}.task-inbox header{display:flex;align-items:center;justify-content:space-between;gap:12px;}.task-inbox h2{font-size:19px;margin:0 0 16px;}.task-inbox button{font:inherit;cursor:pointer;}.task-inbox nav,.task-inbox-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}.task-inbox nav button,.task-inbox-tools button,.task-inbox>[data-more]{border:1px solid var(--line-2);padding:7px 10px;border-radius:7px;background:transparent;color:inherit;font-size:12px;}.task-inbox nav button[aria-pressed=true]{background:var(--navy);color:#fff;}.task-inbox-row{display:flex;flex-direction:column;gap:5px;text-align:left;width:100%;padding:12px 10px;border:0;border-bottom:1px solid var(--line-2);background:transparent;color:inherit;}.task-inbox-row.unread{border-left:3px solid var(--bronze);background:var(--bronze-tint);}.task-inbox-row strong{font-size:13px;}.task-inbox-row small,.task-inbox-row time{font-size:11px;color:var(--text-3);}.task-inbox-row span{font-size:12px;}.task-inbox-empty,.task-inbox [data-status]{font-size:12px;color:var(--text-3);}.task-chat .task-mention-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}.task-mention-controls select{max-width:220px;padding:5px;font:inherit;}.task-mention-controls button{font-size:11px;}
-
-/* Встречи и дела одного дня: два самостоятельных списка без роста карточки. */
-.cal-widget.on.cw-split{display:block;min-width:0;}
-.cw-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;min-width:0;}
-.cw-meetings,.cw-day-tasks{display:grid;grid-template-rows:40px 118px;gap:7px;min-width:0;}
-.cw-day-tasks{padding-left:14px;border-left:1px solid var(--line-2);}
-.cw-meetings .cw-list,.cw-day-tasks .cw-list{height:118px;max-height:118px;}
-.cw-meetings .cw-head,.cw-day-tasks .cw-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:18px 18px;align-content:start;gap:3px;overflow:hidden;}.cw-columns .cw-title,.cw-columns .cw-sub{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.cw-columns .cw-head .cw-retry{position:absolute;right:0;top:0;min-height:22px;padding:2px 5px;}.cw-columns .cw-head:has(.cw-retry) .cw-title{padding-right:65px;}
-.cw-meetings .cw-chip{max-width:none;}
-.cw-meetings .cw-zoom{font-size:0;padding:6px 8px;}
-.cw-meetings .cw-zoom::after{content:'Войти ↗';font-size:10px;}
-.cw-day-task-list .cw-dated-task{width:100%;max-width:none;min-height:32px;margin:0;border-radius:7px;box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;flex:none;}
-.cw-dated-task .t{font-size:10px;min-width:35px;}
-.cw-dated-task .n{font-size:11px;}
-.cw-dated-task.done{opacity:.6;}.cw-dated-task.done .n{text-decoration:line-through;}
-.cw-task-done{font-size:9px;color:var(--text-3);margin-left:auto;white-space:nowrap;}
-.cw-task-empty{font-size:11px;line-height:1.5;color:var(--text-3);padding:8px 0;margin:0;}
-@media(max-width:1100px){.cal-days{grid-template-columns:minmax(0,1fr);}.cw-columns{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);}}
-@media(max-width:560px){.cw-columns{grid-template-columns:minmax(0,1fr);gap:10px;}.cw-day-tasks{padding:10px 0 0;border-left:0;border-top:1px solid var(--line-2);}.cw-meetings,.cw-day-tasks{grid-template-rows:40px 118px;}.cw-meetings .cw-zoom{width:auto;margin:0;}.cal-widget.on.cw-split{padding:12px;}}
 
 .fc-week-tasks-head .fc-task-chronology[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;}
 </style>
@@ -11286,123 +11254,132 @@ function calTimeLabel(ms){
   const d=new Date(ms);
   return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
-function calNearestEventIndex(events,now){
-  // A task deadline is not an ongoing meeting.
-  let running=-1;
-  events.forEach((item,i)=>{
-    if(item.kind!=='task' && item.at<=now && item.end>now && (running<0 || item.at>events[running].at))running=i;
-  });
-  if(running>=0)return running;
-  const next=events.findIndex(item=>item.at>=now);
-  return next>=0?next:events.length-1;
-}
-function calPositionList(box,events,now,previous){
-  const list=box.querySelector('.cw-list');
-  if(!list || !events.length)return;
-  const day=new Date(now).toLocaleDateString('en-CA');
-  if(previous && box.dataset.scrollDay===day){list.scrollTop=previous.top;return;}
-  const chip=list.querySelector(`[data-cw="${calNearestEventIndex(events,now)}"]`);
-  if(!chip)return;
-  const row=chip.closest('.cw-entry')||chip;
-  list.scrollTop=Math.max(0,list.scrollTop+row.getBoundingClientRect().top-list.getBoundingClientRect().top);
-  box.dataset.scrollDay=day;
-}
-function renderCalendarDay(id,label,offset){
-  const box=document.getElementById(id);
-  const day=new Date(); day.setDate(day.getDate()+offset);
-  const items=CAL_EVENTS===null?null:CAL_EVENTS.filter(e=>e.kind!=='task'&&calDayKey(new Date(e.at))===calDayKey(day));
-  if(!box) return;
-  if(!calCanSee()){ box.classList.remove('on'); return; }
-  if(CAL_ERROR && !items?.length){
-    box.className='cal-widget on empty';
-    box.innerHTML='<div class="cw-head"><span class="cw-title">📅 '+label+'</span><span class="cw-sub">Не удалось загрузить календарь. Повторим автоматически.</span><button class="cw-retry" type="button" onclick="loadTodayCalendar()">Повторить</button></div><div class="cw-list"></div>';
-    return;
-  }
-  if(items===null){
-    box.className='cal-widget on empty';
-    box.innerHTML='<div class="cw-head"><span class="cw-title">📅 '+label+'</span><span class="cw-sub">загружаю встречи…</span></div><div class="cw-list"></div>';
-    return;
-  }
-  const now=Date.now();
-  const oldList=box.querySelector('.cw-list');
-  const previous=oldList?{top:oldList.scrollTop}:null;
-  // Статус строки считаем по встречам: дедлайн задачи — не «идёт сейчас».
-  const meetList=items.filter(e=>e.kind!=='task');
-  const base=meetList.length?meetList:items;
-  const running=base.find(e=>e.at<=now&&e.end>now);   // встреча идёт прямо сейчас
-  const upcoming=base.filter(e=>e.at>now);            // ещё не начались
-  if(!items.length){
-    box.className='cal-widget on empty';
-    box.innerHTML='<div class="cw-head"><span class="cw-title">📅 '+label+' встреч нет</span>'
-      +'<span class="cw-sub">календарь свободен</span></div><div class="cw-list"></div>';
-    return;
-  }
-  const nextItem=upcoming[0];
-  const status=CAL_ERROR ? 'Не удалось обновить · сохранённые встречи' : running
-    ? (nextItem?`идёт сейчас · следующая в ${calTimeLabel(nextItem.at)}`:'идёт сейчас · последняя на сегодня')
-    : (nextItem?`ближайшая в ${calTimeLabel(nextItem.at)}`:'все прошли');
-  // Показываем всё, что есть на сегодня в календаре: список прокручивается,
-  // ничего не прячем за «и ещё N».
-  const chips=items.map((item,i)=>{
-    const isNow=item.at<=now&&item.end>now;
-    const isNext=!isNow&&item===nextItem;
-    const isPast=item.end<=now;
-    const mins=Math.round((item.at-now)/60000);
-    const mark=isNow?'<span class="mk">идёт</span>'
-      :isNext&&mins<=90?`<span class="mk">через ${mins<1?'минуту':mins+' мин'}</span>`:'';
-    return `<div class="cw-entry"><a class="cw-chip${item.kind==='task'?' task':''}${isNow?' now':isNext?' next':isPast?' past':''}" href="${escapeHtml(item.href)}" data-cw="${i}">
-      <span class="t">${calTimeLabel(item.at)}</span><span class="n">${escapeHtml(item.title)}</span>${mark}</a>${calZoomUrl(item.zoomUrl)?`<a class="cw-zoom" href="${escapeHtml(calZoomUrl(item.zoomUrl))}" target="_blank" rel="noopener noreferrer" aria-label="Войти во встречу: ${escapeHtml(item.title)}">Войти во встречу ↗</a>`:''}</div>`;
-  }).join('');
-  const word=n=>n%10===1&&n%100!==11?'встреча':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'встречи':'встреч');
-  const tword=n=>n%10===1&&n%100!==11?'дело':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дела':'дел');
-  const meets=items.filter(e=>e.kind!=='task').length;
-  const tasks=items.length-meets;
-  const counts=[meets?`${meets} ${word(meets)}`:'',tasks?`${tasks} ${tword(tasks)}`:''].filter(Boolean).join(' · ');
-  box.className='cal-widget on';
-  box.innerHTML=`<div class="cw-head"><span class="cw-title">📅 ${label}</span>
-      <span class="cw-sub">${counts} · ${status}</span></div>
-    <div class="cw-list">${chips}</div>`;
-  calBindTips(box,items);
-  calPositionList(box,items,now,previous);
+function calMeetingGroups(items,now){
+  const sorted=items.slice().sort((a,b)=>a.at-b.at);
+  return {
+    running:sorted.filter(item=>item.at<=now&&item.end>now),
+    upcoming:sorted.filter(item=>item.at>now),
+    past:sorted.filter(item=>item.at<=now&&!(item.end>now)),
+  };
 }
 
-function renderCalendarTaskColumn(id,label,offset){
- const box=document.getElementById(id);if(!box||!calCanSee()||!box.classList.contains('on'))return;
- const current=new Date();
- const todayKey=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Almaty',year:'numeric',month:'2-digit',day:'2-digit'}).format(current);
- const fixedDay=new Date(todayKey+'T12:00:00+05:00');fixedDay.setUTCDate(fixedDay.getUTCDate()+offset);
- const key=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Almaty',year:'numeric',month:'2-digit',day:'2-digit'}).format(fixedDay);
- const appTasks=tasksForDay(FINANCE_WEEK_TASKS,key,'orders');
- const entries=appTasks.map(task=>({task,time:task.dueTime||'Без времени'}));
- const oldTop=box.dataset.taskScrollDate===key?(Number(box.dataset.taskScrollTop)||0):0;
- box.dataset.taskScrollDate=key;
- const columns=document.createElement('div');columns.className='cw-columns';
- const meetings=document.createElement('section');meetings.className='cw-meetings';meetings.setAttribute('aria-label',label+': встречи');
- while(box.firstChild)meetings.append(box.firstChild);
- const summary=meetings.querySelector('.cw-sub');if(summary)summary.title=summary.textContent;
- const tasks=document.createElement('section');tasks.className='cw-day-tasks';tasks.setAttribute('aria-label',label+': дела');
- tasks.innerHTML=`<div class="cw-head"><span class="cw-title">Дела${entries.length?' · '+entries.length:''}</span><span class="cw-sub" title="Только дела под графиком «Количество новых заказов»">Новые заказы · Алматы</span></div><div class="cw-list cw-day-task-list"></div>`;
- const list=tasks.querySelector('.cw-list');
- for(const entry of entries){
-  const task=entry.task,row=document.createElement('button');row.className='cw-chip task cw-dated-task'+(task.done?' done':'');
-  const title=financeDemoTaskText(task);row.title=title+(FINANCE_CHART_META[task.kind]?' · '+FINANCE_CHART_META[task.kind].title:'');
-  row.innerHTML=`<span class="t">${escapeHtml(entry.time)}</span><span class="n">${escapeHtml(title)}</span>${task.done?'<span class="cw-task-done">Готово</span>':''}`;
-  row.type='button';row.dataset.appDayTask=task.id;row.onclick=()=>{const live=FINANCE_WEEK_TASKS.find(t=>t.id===task.id&&!t.deleted);if(live)openFinanceWeekTaskEditor(live.kind,live.start,live.end,live.id);};
-  list.append(row);
- }
- const note=document.createElement('p');note.className='cw-task-empty';
- if(FINANCE_WEEK_TASKS_ERROR){note.textContent=appTasks.length?'Не удалось обновить дела App · сохранённый список':'Не удалось загрузить дела App';const retry=document.createElement('button');retry.type='button';retry.className='cw-retry';retry.textContent='Повторить';retry.onclick=()=>loadFinanceWeekTasks().catch(()=>{});note.append(' ',retry);list.append(note);}
- else if(!FINANCE_WEEK_TASKS_LOADED){note.textContent='Загружаю дела App…';list.append(note);}
- else if(!entries.length){note.textContent='На этот день дел нет';list.append(note);}
- columns.append(meetings,tasks);box.append(columns);box.classList.add('cw-split');if(entries.length)box.classList.remove('empty');
- list.scrollTop=oldTop;list.onscroll=()=>{box.dataset.taskScrollTop=String(list.scrollTop);};
+function calTaskGroups(tasks,currentTime){
+  return {
+    upcoming:tasks.filter(task=>!task.done&&task.dueTime&&task.dueTime>=currentTime),
+    overdue:tasks.filter(task=>!task.done&&task.dueTime&&task.dueTime<currentTime),
+    untimed:tasks.filter(task=>!task.done&&!task.dueTime),
+    done:tasks.filter(task=>task.done),
+  };
+}
+
+function calGroup(key,title,items,render){
+  return items.length
+    ? `<details class="cw-group" data-cw-group="${key}"><summary>${title} · ${items.length}</summary><div class="cw-group-body">${items.map(render).join('')}</div></details>`
+    : '';
+}
+
+function renderCalendarMeetings(items,now){
+  const heading='<span class="cw-title">Встречи'+(items?.length?' · '+items.length:'')+'</span>';
+  if(CAL_ERROR&&!items?.length){
+    return '<div class="cw-head">'+heading+'<span class="cw-sub">Не удалось загрузить календарь.</span><button class="cw-retry" type="button" data-cw-retry="meetings">Повторить</button></div>';
+  }
+  if(items===null||!items.length){
+    return '<div class="cw-head">'+heading+'<span class="cw-sub">'+(items===null?'Загружаю встречи…':'Встреч нет')+'</span></div>';
+  }
+
+  const {running,upcoming,past}=calMeetingGroups(items,now);
+  const next=upcoming[0];
+  const status=CAL_ERROR?'Не удалось обновить · сохранённые встречи':next
+    ? 'Ближайшая в '+calTimeLabel(next.at)
+    : running.length?'Сейчас идёт встреча':'Все встречи прошли';
+  const indexes=new Map(items.map((item,i)=>[item,i]));
+  const row=item=>{
+    const isNow=item.at<=now&&item.end>now;
+    const state=isNow?' now':item===next?' next':item.at<=now?' past':'';
+    const zoom=calZoomUrl(item.zoomUrl);
+    return `<div class="cw-entry"><a class="cw-chip${state}" href="${escapeHtml(item.href)}" data-cw="${indexes.get(item)}">
+      <span class="t">${calTimeLabel(item.at)}</span><span class="n">${escapeHtml(item.title)}</span>${isNow?'<span class="mk">Сейчас</span>':''}</a>${zoom?`<a class="cw-zoom" href="${escapeHtml(zoom)}" target="_blank" rel="noopener noreferrer" aria-label="Войти во встречу: ${escapeHtml(item.title)}">Войти ↗</a>`:''}</div>`;
+  };
+  return `<div class="cw-head">${heading}<span class="cw-sub">${status}</span></div>
+    <div class="cw-list">${running.map(row).join('')}${upcoming.slice(0,3).map(row).join('')}
+      ${calGroup('meet-upcoming','Остальные встречи',upcoming.slice(3),row)}
+      ${calGroup('meet-past','Прошедшие встречи',past,row)}</div>`;
+}
+
+function renderCalendarTasks(tasks,currentTime){
+  const {upcoming,overdue,untimed,done}=calTaskGroups(tasks,currentTime);
+  const row=task=>{
+    const title=financeDemoTaskText(task);
+    const state=task.done?' done':task===upcoming[0]?' next':'';
+    return `<button type="button" class="cw-chip cw-dated-task${state}" data-app-day-task="${escapeHtml(task.id)}">
+      <span class="t">${escapeHtml(task.dueTime||'—')}</span><span class="n">${escapeHtml(title)}</span></button>`;
+  };
+  const note=FINANCE_WEEK_TASKS_ERROR
+    ? `<p class="cw-task-empty">${tasks.length?'Не удалось обновить дела · сохранённый список':'Не удалось загрузить дела'} <button class="cw-retry" type="button" data-cw-retry="tasks">Повторить</button></p>`
+    : !FINANCE_WEEK_TASKS_LOADED?'<p class="cw-task-empty">Загружаю дела…</p>'
+    : !tasks.length?'<p class="cw-task-empty">На этот день дел нет</p>':'';
+  return `<div class="cw-head"><span class="cw-title">${done.length?'Дела · '+(tasks.length-done.length)+' активных':tasks.length?'Дела · '+tasks.length:'Дела'}</span><span class="cw-sub">Новые заказы · Алматы</span></div>
+    <div class="cw-list">${note}${upcoming.slice(0,3).map(row).join('')}
+      ${calGroup('task-upcoming','Остальные дела по времени',upcoming.slice(3),row)}
+      ${calGroup('task-overdue','Просроченные дела',overdue,row)}
+      ${calGroup('task-untimed','Дела без времени',untimed,row)}
+      ${calGroup('task-done','Завершённые дела',done,row)}</div>`;
+}
+
+function renderCalendarDay(id,label,offset,now){
+  const box=document.getElementById(id);
+  if(!box)return;
+  if(!calCanSee()){box.classList.remove('on');return;}
+
+  const day=new Date(now);
+  day.setDate(day.getDate()+offset);
+  const dayKey=calDayKey(day);
+  const meetings=CAL_EVENTS?.filter(item=>item.kind!=='task'&&calDayKey(new Date(item.at))===dayKey)??null;
+  const almatyDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Almaty',year:'numeric',month:'2-digit',day:'2-digit'});
+  const taskDay=new Date(almatyDate.format(now)+'T12:00:00Z');
+  taskDay.setUTCDate(taskDay.getUTCDate()+offset);
+  const tasks=tasksForDay(FINANCE_WEEK_TASKS,almatyDate.format(taskDay),'orders');
+  const taskTime=offset===0?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now):'00:00';
+  const markup=`<h2 class="cw-day-title">${label}</h2><div class="cw-columns">
+    <section class="cw-meetings" aria-label="${label} — встречи">${renderCalendarMeetings(meetings,now)}</section>
+    <section class="cw-day-tasks" aria-label="${label} — дела">${renderCalendarTasks(tasks,taskTime)}</section></div>`;
+  box.classList.add('on');
+  box._agendaMeetings=meetings;
+  if(box.dataset.agendaDay===dayKey&&box._agendaMarkup===markup)return;
+
+  const sameDay=box.dataset.agendaDay===dayKey;
+  const openGroups=sameDay?new Set(Array.from(box.querySelectorAll('details[open]'),group=>group.dataset.cwGroup)):new Set();
+  const focus=document.activeElement;
+  const focusedGroup=box.contains(focus)?focus.closest('details')?.dataset.cwGroup:null;
+  box.innerHTML=markup;
+  box._agendaMarkup=markup;
+  box.dataset.agendaDay=dayKey;
+  box.querySelectorAll('details').forEach(group=>{
+    group.open=openGroups.has(group.dataset.cwGroup);
+    if(group.dataset.cwGroup===focusedGroup)group.querySelector('summary').focus({preventScroll:true});
+  });
+  calBindTips(box);
 }
 
 function renderTodayCalendar(){
-  renderCalendarDay('calWidget','Сегодня',0);
-  renderCalendarTaskColumn('calWidget','Сегодня',0);
-  renderCalendarDay('calTomorrowWidget','Завтра',1);
-  renderCalendarTaskColumn('calTomorrowWidget','Завтра',1);
+  const now=Date.now();
+  renderCalendarDay('calWidget','Сегодня',0,now);
+  renderCalendarDay('calTomorrowWidget','Завтра',1,now);
+}
+
+function bindCalendarAgenda(){
+  const agenda=document.querySelector('.cal-days');
+  if(!agenda||agenda.dataset.bound)return;
+  agenda.dataset.bound='true';
+  agenda.addEventListener('click',event=>{
+    const retry=event.target.closest('[data-cw-retry]');
+    if(retry?.dataset.cwRetry==='meetings'){void loadTodayCalendar();return;}
+    if(retry?.dataset.cwRetry==='tasks'){void loadFinanceWeekTasks().catch(()=>{});return;}
+    const id=event.target.closest('[data-app-day-task]')?.dataset.appDayTask;
+    if(!id)return;
+    const task=FINANCE_WEEK_TASKS.find(item=>String(item.id)===id&&!item.deleted);
+    if(task)openFinanceWeekTaskEditor(task.kind,task.start,task.end,task.id);
+  });
 }
 
 /* Карточка встречи при наведении: полное название, воронка, стадия и сумма —
@@ -11444,7 +11421,7 @@ function calShowTip(chip,item){
   tip.style.left=left+'px';
   tip.style.top=top+'px';
 }
-function calBindTips(box,items){
+function calBindTips(box){
   box.querySelectorAll('a.cw-zoom').forEach(link=>{
     const url=new URL(link.href),room=url.searchParams.get('room');
     if(url.hostname!=='pllato.kz'||!/^crm-[a-f0-9-]{36}$/.test(room||''))return;
@@ -11459,15 +11436,15 @@ function calBindTips(box,items){
     };
   });
   box.querySelectorAll('.cw-chip[data-cw]').forEach(chip=>{
-    const item=(items||[])[Number(chip.dataset.cw)];
-    if(!item) return;
-    chip.addEventListener('mouseenter',()=>calShowTip(chip,item));
-    chip.addEventListener('focus',()=>calShowTip(chip,item));
+    const show=()=>{
+      const item=box._agendaMeetings?.[Number(chip.dataset.cw)];
+      if(item)calShowTip(chip,item);
+    };
+    chip.addEventListener('mouseenter',show);
+    chip.addEventListener('focus',show);
     chip.addEventListener('mouseleave',calHideTip);
     chip.addEventListener('blur',calHideTip);
   });
-  const list=box.querySelector('.cw-list');
-  if(list) list.addEventListener('scroll',calHideTip);
 }
 function calZoomUrl(value){
   try{const u=new URL(value);return u.protocol==='https:'&&(/(^|\.)zoom\.(us|com)$/.test(u.hostname)||(u.hostname==='pllato.kz'&&(u.pathname==='/meet.html'||/^\/m\/d[a-f0-9]{12,32}$/.test(u.pathname))))&&!u.username&&!u.password?u.href:'';}catch{return '';}
@@ -11497,6 +11474,7 @@ async function loadTodayCalendar(){
     return;
   }
   CAL_LOADING=true;
+  bindCalendarAgenda();
   void loadFinanceWeekTasks().catch(()=>{});
   clearTimeout(CAL_TIMER);
   const cached=calReadCache();
