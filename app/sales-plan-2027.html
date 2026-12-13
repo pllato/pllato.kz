@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>План продаж 2027 год — Pllato</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f5;color:#16202a;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:30px 20px 52px}header{display:flex;justify-content:space-between;align-items:center}
+a{color:#855e34;text-decoration:none;font-weight:650}button,input{font:inherit;border:1px solid #ddd4c7;border-radius:10px;padding:10px 16px;max-width:100%}
+button{background:#16202a;color:white;cursor:pointer}button:disabled{opacity:.55}
+h1{font-size:clamp(27px,5vw,46px);line-height:1.15;letter-spacing:-.04em;margin:34px 0 16px}
+h2{font-size:21px;margin:30px 0 10px}p{color:#505b6b}form{margin:50px auto;max-width:410px;background:white;border:1px solid #eee4d7;padding:26px;border-radius:18px}
+input,form button{display:block;width:100%;margin-top:12px}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#36434b;border-radius:16px;overflow:hidden;margin:20px 0}
+#metrics div{background:#16202a;color:#d8dfdf;padding:18px}strong{display:block;color:#92e5b7;font-size:clamp(19px,3vw,30px)}
+table{border-collapse:separate;border-spacing:0;background:white;width:100%;border:1px solid #e8dfd2;border-radius:14px;overflow:hidden;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 16px;border-bottom:1px solid #eeeae4}
+th:first-child{text-align:left}thead{background:#f2eee7;color:#505b6b;font-size:14px}tbody th{font-weight:500}
+tfoot{background:#dff4e8;font-weight:bold}td:nth-child(3){background:linear-gradient(90deg,#e8f6ee var(--bar),transparent var(--bar))}
+@media(max-width:610px){main{padding:18px 10px}th,td{padding:9px 4px;font-size:13px}thead th{font-size:11px}#metrics{grid-template-columns:1fr}#metrics div{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;font-size:13px}}
+@media print{header,form{display:none}main{padding:0}h1{margin:0;font-size:24px}th,td{padding:3px 8px}#metrics div,strong{color:black;background:white}#metrics{margin:6px 0}h2{margin:8px 0}body,p{font-size:13px}}
+</style>
+<script src="/app/hr/hr-config.js"></script>
+</head>
+<body><main>
+<header><a href="/app.html">← Pllato</a><button id="print" hidden>Печать / PDF</button></header>
+<h1>План продаж 2027 год</h1>
+<form id="gate"><label for="pw">Пароль команды Pllato</label><input id="pw" type="password" autocomplete="current-password" required><button>Открыть план</button><p role="status" id="status"></p></form>
+<section id="plan" hidden>
+<div id="metrics"></div><p id="basis"></p>
+<h2>По месяцам</h2><div id="months"></div>
+<h2>По кварталам</h2><div id="quarters"></div>
+<p>Количество заказов рассчитано по среднему чеку. При поэтапной оплате учитывайте сроки поступления каждого транша. Свободные деньги рассчитаны по плановой марже.</p>
+</section></main>
+<script>
+const el=id=>document.getElementById(id);
+const fmt=value=>value.toLocaleString('ru-RU',{maximumFractionDigits:3});
+const labels='Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(' ');
+function render({orders,ticket,margin}){
+ if(!Array.isArray(orders)||orders.length!==12||!orders.every(n=>Number.isInteger(n)&&n>=0)||!(ticket>0&&margin>=0&&margin<=1))throw Error();
+ const sum=items=>items.reduce((a,b)=>a+b,0), total=sum(orders), price=ticket/1e6;
+ function table(list,names){
+  const row=(name,n)=>'<tr><th scope="row">'+name+'</th><td>'+fmt(n)+'</td><td>'+fmt(n*price)+'</td><td>'+fmt(n*price*margin)+'</td></tr>';
+  const t=document.createElement('table');
+  t.innerHTML='<thead><tr><th>Период</th><th>Заказы</th><th>Выручка<br>млн ₸</th><th>Свободные<br>деньги, млн ₸</th></tr></thead><tbody>'+list.map((n,i)=>row(names[i],n)).join('')+'</tbody><tfoot>'+row('Год',total)+'</tfoot>';
+  list.forEach((n,i)=>t.tBodies[0].rows[i].style.setProperty('--bar',100*n/Math.max(1,...list)+'%'));
+  return t;
+ }
+ el('months').replaceChildren(table(orders,labels));
+ el('quarters').replaceChildren(table([0,3,6,9].map(i=>sum(orders.slice(i,i+3))),['I квартал','II квартал','III квартал','IV квартал']));
+ el('metrics').innerHTML=['Заказы','Выручка','Свободные деньги'].map((s,i)=>'<div>'+s+'<strong>'+[fmt(total),fmt(total*price)+' млн ₸',fmt(total*price*margin)+' млн ₸'][i]+'</strong></div>').join('');
+ el('basis').textContent='Средний чек — '+fmt(ticket)+' ₸. Плановая маржа — '+fmt(margin*100)+'%.';
+}
+async function openPlan(password){
+ const btn=el('gate').querySelector('button');btn.disabled=true;el('status').textContent='Загружаем план…';
+ try{
+  const res=await fetch(HR_CONFIG.workerUrl+'/api/hr/settings',{headers:{'X-HR-Team':password},cache:'no-store',redirect:'error'});
+  if(res.status===401){el('status').textContent='Проверьте пароль команды.';return}
+  if(!res.ok)throw Error();
+  render((await res.json()).settings.salesPlan2027);
+  el('pw').value='';el('gate').hidden=true;el('plan').hidden=false;el('print').hidden=false;
+ }catch{el('status').textContent='Не удалось загрузить план. Повторите попытку.'}finally{btn.disabled=false}
+}
+el('print').onclick=()=>window.print();
+el('gate').onsubmit=e=>{e.preventDefault();openPlan(el('pw').value)};
+try{const saved=localStorage.getItem('hr_team_pw');if(saved)openPlan(saved)}catch{}
+</script></body></html>
