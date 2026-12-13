@@ -6725,6 +6725,14 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
         <span class="tool-badge new">Для сотрудников</span>
       </div>
 
+      <div class="tool-card" data-app-id="sales_plan_2027" data-created="2026-12-13" data-updated="2026-12-13">
+        <div class="tool-icon" style="background:#16202a;color:#8ce2b0;font-size:14px;font-weight:800">2027</div>
+        <h3>План продаж 2027 год</h3>
+        <p>Цели Pllato по заказам и выручке на каждый месяц. Сводка по кварталам, средний чек и расчёт свободных денег.</p>
+        <a class="tool-cta as-link" href="app/sales-plan-2027.html" target="_blank" rel="noopener">Открыть план →</a>
+        <span class="tool-badge new">Для сотрудников</span>
+      </div>
+
       <div class="tool-card" data-app-id="report_vstrechi" data-created="2026-12-01" data-updated="2026-12-02">
         <div class="tool-icon" style="background:#1c2430;color:#7fc4dc;font-size:10px;font-weight:900">ОТЧЁТ</div>
         <h3>Отчёт по клиентам и встречам · июль–декабрь 2026</h3>
@@ -7947,6 +7955,7 @@ function cardAllowed(card){
   // Общие фирменные материалы доступны каждому авторизованному сотруднику App.
   if(id === 'pllato_brand_materials' || id === 'client_state_scale') return true;
   if(id === 'hr_personality' && CURRENT?.apps?.hr_hiring) return true;
+  if(id === 'sales_plan_2027' && CURRENT?.apps?.strategiya_pllato) return true;
   return !!(CURRENT?.isAdmin || CURRENT?.apps?.[id]);
 }
 
