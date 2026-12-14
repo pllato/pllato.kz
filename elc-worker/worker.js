@@ -127,7 +127,7 @@ async function verifyGoogleAccountToken(token) {
   };
 }
 
-async function verifyPllatoAppToken(token, env) {
+async function verifyPllatoAppToken(token, env, requiredApp) {
   const request = new Request("https://pllato-comm.uurraa.workers.dev/api/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -146,8 +146,7 @@ async function verifyPllatoAppToken(token, env) {
   const canUseWorker = Boolean(
     user?.isAdmin ||
     user?.isSuperAdmin ||
-    user?.apps?.pllato_sales_crm ||
-    user?.apps?.sdr_training
+    (requiredApp ? user?.apps?.[requiredApp] : user?.apps?.pllato_sales_crm || user?.apps?.sdr_training)
   );
   if (!user?.id || !user?.email || !canUseWorker) throw new Error("App access is not granted");
   return {
@@ -12686,9 +12685,9 @@ export default {
       return handlePublicPllatoLead(request, env);
     }
 
+    if (path === '/api/sales-course') return handleSalesCourse(request, env, json, verifyPllatoAppToken);
     // Анкеты клиентов для ТЗ (app/brief-*.html): без логина, доступ по секретному
     // ключу из ссылки; в коде хранится только SHA-256 ключа (PUBLIC_BRIEFS).
-    if (path === '/api/sales-course') return handleSalesCourse(request, env, json);
     const publicBriefMatch = path.match(/^\/api\/public\/brief\/([a-z0-9_-]{3,40})$/);
     if (publicBriefMatch && (request.method === "GET" || request.method === "POST")) {
       return handlePublicBrief(request, env, publicBriefMatch[1]);

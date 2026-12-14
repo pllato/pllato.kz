@@ -12,7 +12,7 @@
   var ME = null;            // id стажёра (в режиме стажёра)
   var VIEW = null;          // id стажёра, которого смотрит наставник
   var P = {}, C = {};       // ответы: прогресс и правки контента
-  var access = null, queueKey = null;
+  var access = null, queueKey = null, expiryTimer = null;
   var queue = {};           // неотправленные изменения прогресса
   var timer = null, srv = null, editing = false;
   var menuScrollTop = 0;
@@ -41,9 +41,12 @@
 
   /* ---------- сервер ---------- */
   async function courseRequest(auth, action, patch, name, cursor) {
+    var headers = { 'Content-Type': 'application/json' };
+    var credentials = auth;
+    if (auth.appToken) { headers.Authorization = 'Bearer ' + auth.appToken; credentials = {}; }
     var response = await fetch(API, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ action: action, patch: patch, name: name, cursor: cursor }, auth)),
+      method: 'POST', headers: headers,
+      body: JSON.stringify(Object.assign({ action: action, patch: patch, name: name, cursor: cursor }, credentials)),
     });
     var data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка доступа к курсу'), { status: response.status });
@@ -55,16 +58,29 @@
     role = data.mode || role;
     editorName = data.name || '';
     MODE = role;
-    ME = role === 'trainee' ? auth.id : null;
+    ME = role === 'trainee' ? data.id || auth.id : null;
     P = data.progress || {};
     C = data.content || {};
     srv = true;
-    queueKey = 'queue:' + (ME || (role === 'editor' ? 'editor:' + auth.id : 'mentor'));
+    queueKey = 'queue:' + (ME || (role === 'editor' ? 'editor:' + (data.id || auth.id) : 'mentor'));
     queue = lsGet(queueKey, {});
     Object.keys(queue).forEach(function (key) { if (queue[key] === null) delete P[key]; else P[key] = queue[key]; });
     if (Object.keys(queue).length) void push();
     window.addEventListener('hashchange', render);
-    render();
+    function checkExpiry() {
+      if (!data.expiresAt) return;
+      var remaining = data.expiresAt - Date.now();
+      if (remaining > 0) {
+        expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 86400000));
+        return;
+      }
+      window.removeEventListener('hashchange', render);
+      lsSet('me', null);
+      lockScreen('Срок ссылки истёк. Если у вас есть постоянный доступ, войдите через App.');
+    }
+    clearTimeout(expiryTimer);
+    if (!data.expiresAt || data.expiresAt > Date.now()) render();
+    checkExpiry();
   }
   function setP(k, v) {
     if (MODE !== 'trainee' && k.indexOf('.p') !== k.length - 2) return; // наставник меняет только профили
@@ -86,9 +102,9 @@
     } catch (e) {
       Object.keys(patch).forEach(function (k) { if (!(k in queue)) queue[k] = patch[k]; });
       lsSet(queueKey, queue); srv = false;
-      status('нет связи — сохранено на устройстве, отправлю позже', 'err');
+      status([401, 403, 410].includes(e.status) ? e.message : 'Нет связи. Прогресс сохранён на устройстве, отправим позже.', 'err');
       clearTimeout(timer);
-      if (e.status !== 401 && e.status !== 403) timer = setTimeout(push, 8000);
+      if (![401, 403, 410].includes(e.status)) timer = setTimeout(push, 8000);
       else status(e.message, 'err');
       return false;
     }
@@ -154,10 +170,12 @@
 
   /* ---------- вход ---------- */
   function lockScreen(msg) {
+    document.body.classList.remove('navopen', 'edit');
     root.innerHTML = '<div class="lock"><div class="mark">P</div><h1>Курс продаж Pllato</h1>' +
-      '<p class="muted">Стажёры и администраторы курса входят по личным ссылкам. Пароль HR предназначен для супер-администратора.</p>' +
-      '<input type="password" id="pw" placeholder="пароль HR" autocomplete="current-password"><button class="btn" id="go">Войти как супер-администратор</button>' +
-      '<div class="err" id="err">' + esc(msg || '') + '</div></div>';
+      '<p class="muted">Откройте личную ссылку или войдите через App. Супер-администратор входит с паролем HR.</p>' +
+      '<input type="password" id="pw" aria-label="Пароль HR" placeholder="Пароль HR" autocomplete="current-password"><button class="btn" id="go">Войти как супер-администратор</button>' +
+      '<div class="err" id="err" role="status">' + esc(msg || '') + '</div></div>';
+    document.querySelector('.lock').insertAdjacentHTML('beforeend', '<a class="btn ghost app-entry" href="' + appCourseUrl() + '">Войти через App</a>');
     var go = function () { var pw = document.getElementById('pw').value; if (!pw) return; document.getElementById('err').textContent = 'Проверяю…'; checkHr(pw, false); };
     document.getElementById('go').onclick = go;
     document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -198,6 +216,7 @@
     var qs = new URLSearchParams(location.search);
     var t = qs.get('t'), a = qs.get('a');
     var adminLogin = qs.get('mode') === 'admin';
+    if (qs.get('mode') === 'app') return openFromApp();
     if (t && a) {
       lsSet('me', { t: t, a: a });
       sessionStorage.removeItem('kurs_admin_pw');
@@ -210,7 +229,7 @@
         var data = await courseRequest(auth, 'read');
         return data.registrationPending ? registerTrainee(auth) : openCourse(auth, 'trainee', data);
       } catch (e) {
-        if (e.status === 401) lsSet('me', null);
+        if (e.status === 401 || e.status === 410) lsSet('me', null);
         return lockScreen(e.message);
       }
     }
@@ -218,72 +237,169 @@
     if (saved) checkHr(saved, true); else lockScreen('');
   }
 
+  function appCourseUrl() { return location.pathname + '?mode=app'; }
+  async function openFromApp() {
+    try {
+      var api = await import('../pllato-kz-shared/pllato-api.js?v=20261028-storage');
+      var session = api.getSession();
+      if (!session?.token) {
+        location.replace('/login.html?next=' + encodeURIComponent(appCourseUrl() + location.hash));
+        return;
+      }
+      var auth = { appToken: session.token };
+      var data = await courseRequest(auth, 'read');
+      if (data.registrationPending) registerTrainee(auth);
+      else openCourse(auth, 'trainee', data);
+    } catch (e) {
+      lockScreen(e.message);
+    }
+  }
+
   /* ---------- каркас ---------- */
+  function navLink(label, url, current) {
+    return '<a href="' + url + '"' + (current ? ' aria-current="page"' : '') + '>' + label + '</a>';
+  }
+  function adminTabs(active) {
+    return '<nav class="admin-tabs" aria-label="Управление курсом">' +
+      navLink('Стажёры', '#/mentor', active === 'trainees') +
+      navLink('Администраторы', '#/editors', active === 'editors') +
+      navLink('Журнал правок', '#/audit', active === 'audit') + '</nav>';
+  }
   function frame(sideHtml, mainHtml) {
     var previousMenu = document.getElementById('side');
     if (previousMenu && previousMenu.clientHeight) menuScrollTop = previousMenu.scrollTop;
-    var who = MODE === 'trainee' ? esc((prof(ME) || {}).name || 'Стажёр') + ' · ' + esc(K.roles[(prof(ME) || {}).role] || '') : (MODE === 'editor' ? esc(editorName) + ' · Администратор курса' : 'Супер-администратор') + (VIEW ? ' · смотрит: ' + esc((prof(VIEW) || {}).name || '') : '');
-    root.innerHTML = '<div class="top"><div class="top-in">' +
-      '<button class="btn ghost sm menu-btn" id="menu">Меню</button>' +
-      '<div class="brand">' + esc(K.title) + '<small>' + who + '</small></div>' +
-      '<span class="st" id="st">' + (srv === false ? 'нет связи с сервером — работаем на устройстве' : '') + '</span>' +
-      (MODE === 'mentor' ? '<a class="btn ghost sm" href="#/mentor">Кабинет наставника</a>' : '') +
+    document.body.classList.remove('navopen');
+    var p = prof(ME);
+    var who = MODE === 'trainee' ? [p?.name || 'Стажёр', K.roles[p?.role]].filter(Boolean).join(' · ')
+      : MODE === 'editor' ? editorName + ' · Администратор курса' : 'Супер-администратор';
+    var managing = !sideHtml;
+    var tabs = MODE === 'mentor' ? '<nav class="workspace-tabs" aria-label="Разделы курса">' +
+      navLink('Курс', '#/home', !managing) + navLink('Управление', '#/mentor', managing) + '</nav>' : '';
+    root.innerHTML = '<header class="top"><div class="top-in">' +
+      (managing ? '' : '<button class="btn ghost sm menu-btn" id="menu" aria-controls="side" aria-expanded="false">Уроки</button>') +
+      '<div class="brand"><a href="#/home">Курс продаж Pllato</a><small>' + esc(who) + '</small></div>' + tabs +
       (editable() ? '<button class="btn ghost sm" id="logout">Выйти</button>' : '') +
-      '</div></div><div class="wrap"><nav class="side" id="side">' + sideHtml + '</nav><main id="main">' + mainHtml + '</main></div>';
-    var menu = document.getElementById('side');
-    var toggle = document.getElementById('menu');
-    menu.scrollTop = menuScrollTop;
-    toggle.onclick = function () {
-      if (document.body.classList.contains('navopen')) menuScrollTop = menu.scrollTop;
-      menu.style.top = Math.max(0, Math.round(document.querySelector('.top').getBoundingClientRect().bottom)) + 'px';
-      var open = document.body.classList.toggle('navopen');
-      toggle.textContent = open ? 'Закрыть' : 'Меню';
-      if (open) menu.scrollTop = menuScrollTop;
-    };
-    var lo = document.getElementById('logout'); if (lo) lo.onclick = function () { try { sessionStorage.removeItem('kurs_admin_pw'); lsSet('me', null); } catch (e) {} location.href = location.pathname + '?mode=admin'; };
-    menu.querySelectorAll('a').forEach(function (a) {
-      a.addEventListener('click', function () {
-        menuScrollTop = menu.scrollTop;
-        if (document.body.classList.contains('navopen')) {
-          document.body.classList.remove('navopen');
-          toggle.textContent = 'Меню';
-        }
-      });
+      '</div></header><div class="wrap' + (managing ? ' managing' : '') + '">' +
+      (managing ? '' : '<nav class="side" id="side" aria-label="Уроки курса">' + sideHtml + '</nav>') +
+      '<main id="main"><div class="st" id="st" role="status">' + (srv === false ? 'Нет связи с сервером' : '') + '</div>' + mainHtml + '</main></div>';
+    var top = document.querySelector('.top');
+    document.body.style.setProperty('--course-header', top.offsetHeight + 'px');
+    if (menuResize) menuResize.disconnect();
+    menuResize = new ResizeObserver(function () {
+      document.body.style.setProperty('--course-header', top.offsetHeight + 'px');
     });
+    menuResize.observe(top);
+    var logout = document.getElementById('logout');
+    if (logout) logout.onclick = async function () {
+      if (editing && !await flushContent()) return;
+      sessionStorage.removeItem('kurs_admin_pw');
+      lsSet('me', null);
+      location.href = location.pathname + '?mode=admin';
+    };
+    if (!managing) bindCourseMenu();
     window.scrollTo(0, 0);
   }
+  var menuResize;
+  function bindCourseMenu() {
+    var menu = document.getElementById('side'), toggle = document.getElementById('menu');
+    var search = document.getElementById('lesson-search'), clear = document.getElementById('clear-lessons');
+    menu.scrollTop = menuScrollTop;
+    function closeMenu() {
+      if (!document.body.classList.contains('navopen')) return;
+      menuScrollTop = menu.scrollTop;
+      document.body.classList.remove('navopen');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.textContent = 'Уроки';
+    }
+    toggle.onclick = function () {
+      if (document.body.classList.contains('navopen')) { closeMenu(); return; }
+      document.body.classList.add('navopen');
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.textContent = 'Закрыть';
+      menu.scrollTop = menuScrollTop;
+    };
+    menu.onclick = function (event) {
+      if (event.target.closest('a')) closeMenu();
+    };
+    search.oninput = function () {
+      var terms = search.value.toLocaleLowerCase('ru').trim().split(/\s+/);
+      var count = 0;
+      menu.querySelectorAll('.lesson-group').forEach(function (group) {
+        var visible = 0;
+        group.querySelectorAll('a').forEach(function (link) {
+          var value = (group.firstElementChild.textContent + ' ' + link.textContent).toLocaleLowerCase('ru');
+          link.hidden = !terms.every(function (term) { return value.includes(term); });
+          if (!link.hidden) visible++;
+        });
+        group.hidden = !visible;
+        count += visible;
+      });
+      clear.hidden = !search.value;
+      document.getElementById('lesson-empty').hidden = count > 0;
+      menu.scrollTop = 0;
+    };
+    clear.onclick = function () {
+      search.value = '';
+      search.oninput();
+      search.focus();
+    };
+    root.onkeydown = function (event) {
+      if (event.key === 'Escape' && document.body.classList.contains('navopen')) {
+        closeMenu();
+        toggle.focus();
+      }
+    };
+  }
   function side(t, cur) {
-    var h = '';
+    var h = '<div class="side-tools"><div class="side-heading">Оглавление</div>' +
+      '<div class="search-field"><input type="search" id="lesson-search" aria-label="Поиск по урокам" placeholder="Найти урок"><button type="button" id="clear-lessons" aria-label="Очистить поиск по урокам" hidden>×</button></div>';
     if (t) {
       var s = stats(t);
-      h += '<div class="prog"><div class="lbl"><span>Прогресс</span><b>' + s.pct + '%</b></div><div class="bar"><i style="width:' + s.pct + '%"></i></div></div>';
+      h += '<div class="prog"><div class="lbl"><span>Прогресс курса</span><b>' + s.pct + '%</b></div><progress max="100" value="' + s.pct + '" aria-label="Прогресс курса"></progress></div>';
     }
-    h += '<div class="role-legend">' + (MODE === 'trainee' && reportRole(t) !== 'both'
-      ? roleBadge(reportRole(t)) : roleBadge('lead') + roleBadge('host')) + roleBadge('both') + '</div>';
-    h += '<a class="it' + (cur === 'home' ? ' cur' : '') + '" href="#/home"><span class="dot' + '"></span>Начало курса</a>';
+    h += '</div><p class="muted" id="lesson-empty" hidden>Уроки не найдены.</p>';
+    h += '<a class="it' + (cur === 'home' ? ' cur" aria-current="page' : '') + '" href="#/home">Начало курса</a>';
     K.days.forEach(function (d) {
-      h += '<div class="day"><span>День ' + d.n + ' · ' + esc(DT(d)) + '</span></div>';
+      h += '<section class="lesson-group"><div class="day">День ' + d.n + ' · ' + esc(DT(d)) + '</div>';
       d.lessons.forEach(function (l) {
-        h += '<a class="it' + (cur === l.id ? ' cur' : '') + '" href="#/l/' + l.id + '"><span class="dot' + (t && done(t, l.id) ? ' done' : '') + '"></span>' + '<span>' + esc(LT(l)) + roleBadge(l.role) + '</span></a>';
+        h += '<a class="it' + (cur === l.id ? ' cur" aria-current="page' : '') + '" href="#/l/' + l.id + '">' +
+          '<span class="dot' + (t && done(t, l.id) ? ' done' : '') + '" aria-hidden="true"></span><span>' +
+          esc(LT(l)) + roleBadge(l.role) + (t && done(t, l.id) ? '<span class="sr-only"> · изучено</span>' : '') + '</span></a>';
       });
       var q = t && quiz(t, d.id);
-      h += '<a class="it' + (cur === 'd:' + d.id ? ' cur' : '') + '" href="#/d/' + d.id + '"><span class="dot q' + (q && q.passed ? ' done' : '') + '"></span>Задания и тест дня</a>';
+      h += '<a class="it' + (cur === 'd:' + d.id ? ' cur" aria-current="page' : '') +
+        '" href="#/d/' + d.id + '"><span class="dot q' + (q && q.passed ? ' done' : '') +
+        '" aria-hidden="true"></span>Задания и тест дня</a></section>';
     });
     var fin = t && quiz(t, 'final');
-    h += '<div class="day"><span>Итог</span></div><a class="it' + (cur === 'final' ? ' cur' : '') + '" href="#/final"><span class="dot q' + (fin && fin.passed ? ' done' : (t && !allDaysPassed(t) ? ' locked' : '')) + '"></span>Итоговая аттестация</a>';
+    h += '<section class="lesson-group"><div class="day">Итог</div><a class="it' + (cur === 'final' ? ' cur" aria-current="page' : '') +
+      '" href="#/final"><span class="dot q' + (fin && fin.passed ? ' done' : (t && !allDaysPassed(t) ? ' locked' : '')) +
+      '" aria-hidden="true"></span>Итоговая аттестация</a></section>';
     return h;
   }
   function allDaysPassed(t) { return K.days.every(function (d) { var q = quiz(t, d.id); return q && q.passed; }); }
   function ctx() { return MODE === 'trainee' ? ME : VIEW; }
 
   /* ---------- маршрутизация ---------- */
-  function render() {
-    if (editing) void flushContent();
-    editing = false; document.body.classList.remove('edit');
-    var h = location.hash.replace(/^#\/?/, '').split('/');
-    if (MODE === 'mentor' && (h[0] === '' || h[0] === 'mentor')) { VIEW = null; return mentorPage(); }
-    if (MODE === 'mentor' && h[0] === 'audit') { VIEW = null; return auditPage(); }
-    if (MODE === 'mentor' && h[0] === 't' && h[1]) { VIEW = h[1]; return traineePage(h[1]); }
+  var displayedHash = '';
+  async function render() {
+    var target = location.hash;
+    if (editing) {
+      var saved = await flushContent();
+      if (target !== location.hash) return;
+      if (!saved) { history.replaceState(null, '', location.pathname + location.search + displayedHash); return; }
+    }
+    displayedHash = target;
+    editing = false;
+    document.body.classList.remove('edit');
+    var h = target.replace(/^#\/?/, '').split('/');
+    if (MODE === 'mentor') {
+      VIEW = h[0] === 't' ? h[1] : null;
+      if (h[0] === '' || h[0] === 'mentor') return mentorPage();
+      if (h[0] === 'editors') return editorsPage();
+      if (h[0] === 'audit') return auditPage();
+      if (VIEW) return traineePage(VIEW);
+    }
     if (h[0] === 'l' && h[1]) return lessonPage(h[1]);
     if (h[0] === 'd' && h[1]) return dayPage(h[1]);
     if (h[0] === 'final') return finalPage();
@@ -293,19 +409,35 @@
   /* ---------- страницы курса ---------- */
   function homePage() {
     var t = ctx(), p = t && prof(t);
-    var body = '<div class="crumbs">Курс</div><h1 class="t">' + esc(K.title) + '</h1><div class="content">';
+    var progress = p ? stats(t) : null;
+    var body = '<div class="course-intro"><h1 class="t">' + esc(K.title) + '</h1>';
     if (p) {
-      var s = stats(t);
-      body += '<div class="box"><h2>Карточка стажёра</h2><table class="tbl" style="margin:0"><tr><td>Стажёр</td><td><b>' + esc(p.name) + '</b></td></tr><tr><td>Роль</td><td>' + esc(K.roles[p.role] || p.role) + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт стажировки</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr></table></div>';
-    } else if (editable()) {
-      body += '<p class="edit-hint">Вам доступны материалы обеих ролей. Для изменений откройте урок и нажмите «Редактировать урок».</p>';
+      var next = nextStep(t);
+      body += '<p class="muted">' + esc(K.roles[reportRole(t)]) + (p.mentor ? ' · Наставник ' + esc(p.mentor) : '') + '</p>' +
+        '<div class="resume"><div><b>' + (next ? 'Следующий шаг' : 'Курс пройден') + '</b><div>' +
+        esc(next ? next.label : 'Все уроки и тесты пройдены') + '</div><small>' + progress.lessons + ' из ' + progress.lessonsTotal +
+        ' уроков · тесты ' + progress.qp + ' из ' + K.days.length + '</small></div><a class="btn acc" href="' +
+        (next ? next.url : '#/final') + '">' + (next ? (progress.lessons ? 'Продолжить' : 'Начать') : 'Открыть аттестацию') + '</a></div>';
+    } else {
+      body += '<p class="muted">Материалы для лид-менеджеров и клоузеров, практика и тесты.</p>';
     }
-    body += '<p class="lead">Пять дней стажировки по вашей роли. Каждый день: уроки → практические задания → тест (порог ' + K.passPct + '%). После пятого дня — итоговая аттестация.</p>';
-    body += '<table class="tbl"><tr><th>День</th><th>Тема</th><th>Цель</th></tr>' + K.days.map(function (d) { return '<tr><td>' + d.n + '</td><td><a href="#/l/' + d.lessons[0].id + '">' + esc(DT(d)) + '</a></td><td>' + esc(d.goal) + '</td></tr>'; }).join('') + '</table>';
-    body += '<div class="actions"><a class="btn acc" href="#/l/' + firstOpen(t) + '">' + (t && stats(t).lessons ? 'Продолжить' : 'Начать с первого урока') + '</a></div></div>';
+    body += '</div><h2 class="section-title">Программа курса</h2><div class="course-days">' + K.days.map(function (d) {
+      var q = t && quiz(t, d.id);
+      var count = t ? d.lessons.filter(function (l) { return done(t, l.id); }).length : 0;
+      return '<article class="course-day"><span class="day-number">' + d.n + '</span><div><h3><a href="#/l/' + d.lessons[0].id +
+        '">' + esc(DT(d)) + '</a></h3><p>' + esc(d.goal) + '</p><small>' + (t ? count + ' из ' + d.lessons.length + ' уроков' : 'Уроков ' + d.lessons.length) +
+        '</small></div><a class="btn ghost sm" href="#/d/' + d.id + '">' + (q && q.passed ? 'Тест сдан' : 'Задания и тест') + '</a></article>';
+    }).join('') + '</div><div class="actions"><a class="btn ghost" href="#/final">Итоговая аттестация</a></div>';
     frame(side(t, 'home'), body);
   }
-  function firstOpen(t) { var a = allLessons(); if (!t) return a[0].l.id; for (var i = 0; i < a.length; i++) if (!done(t, a[i].l.id)) return a[i].l.id; return a[a.length - 1].l.id; }
+  function nextStep(t) {
+    for (var d of K.days) {
+      var lesson = d.lessons.find(function (l) { return !done(t, l.id); });
+      if (lesson) return { label: LT(lesson), url: '#/l/' + lesson.id };
+      if (!quiz(t, d.id)?.passed) return { label: 'Задания и тест · День ' + d.n, url: '#/d/' + d.id };
+    }
+    return quiz(t, 'final')?.passed ? null : { label: 'Итоговая аттестация', url: '#/final' };
+  }
 
   function lessonPage(id) {
     var x = findLesson(id); if (!x) return homePage();
@@ -315,15 +447,21 @@
     var role = roleBadge(x.l.role);
     var materials = C['cm.' + id];
     materials = typeof materials === 'string' ? clean(materials) : x.l.materialsHtml;
-    var body = '<div class="crumbs">День ' + x.d.n + ' · <span id="dtitle">' + esc(DT(x.d)) + '</span></div><h1 class="t" id="ltitle">' + esc(LT(x.l)) + '</h1>' + role +
-      (editable() ? '<div class="edit-hint" id="ehint" style="display:none">Пишите прямо в тексте. Изменения сохраняются автоматически и видны тем, кому назначен урок. Чтобы вернуть исходный текст, нажмите «Вернуть исходный».</div>' : '') +
+    var previous = all[idx - 1];
+    var body = '<div class="lesson-head"><div class="crumbs">День ' + x.d.n + ' · <span id="dtitle">' + esc(DT(x.d)) +
+      '</span></div><h1 class="t" id="ltitle">' + esc(LT(x.l)) + '</h1><div class="lesson-meta">' + role +
+      (isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '') +
+      (editable() ? '<div class="edit-tools"><button class="btn ghost sm" id="edit">Редактировать урок</button>' +
+        ((C['c.' + id] !== undefined || C['cm.' + id] !== undefined || C['ct.' + id] || C['cd.' + x.d.id]) ?
+          '<button class="btn ghost sm" id="reset">Вернуть исходный</button>' : '') + '</div>' : '') + '</div></div>' +
+      (editable() ? '<p class="edit-hint" id="ehint" hidden>Заголовки и текст можно изменить прямо на странице. Изменения сохраняются автоматически.</p>' : '') +
       '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div>' +
       (x.l.materialsHtml || materials ? '<section class="content box" id="materials" aria-label="Дополнительные материалы">' + (materials || '') + '</section>' : '') +
-      '<div class="actions">';
-    if (MODE === 'trainee') body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<button class="btn acc" id="learned">Изучил(а)</button>';
-    if (MODE === 'mentor' && VIEW) body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<span class="pill">Ещё не изучено</span>';
-    body += '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a>';
-    if (editable()) body += '<button class="btn ghost" id="edit">Редактировать урок</button>' + ((C['c.' + id] !== undefined || C['cm.' + id] !== undefined || C['ct.' + id] || C['cd.' + x.d.id]) ? '<button class="btn ghost" id="reset">Вернуть исходный</button><span class="muted" style="font-size:13px">урок отредактирован</span>' : '');
+      '<div class="actions lesson-actions">' +
+      (previous ? '<a class="btn ghost" href="#/l/' + previous.l.id + '">← Предыдущий</a>' : '') +
+      '<div class="lesson-forward">' +
+      (MODE === 'trainee' && !isDone ? '<button class="btn acc" id="learned">Изучил(а)</button>' : '') +
+      '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a></div>';
     body += '</div>';
     frame(side(t, id), body);
     var b = document.getElementById('learned');
@@ -366,8 +504,8 @@
       });
       editing = true;
       document.body.classList.add('edit');
-      hint.style.display = 'block';
-      btn.textContent = 'Готово';
+      hint.hidden = false;
+      btn.textContent = 'Сохранить и закрыть';
       document.getElementById('ltitle').focus();
     } else {
       btn.disabled = true;
@@ -443,18 +581,22 @@
         forms.map(function (f, n) {
           return '<div class="qq" data-n="' + n + '"><div class="qt">' + (n + 1) + '. ' + esc(questions[f.i].q) + (questions[f.i].role ? roleBadge(questions[f.i].role) : '') + '</div>' +
             f.o.map(function (o) { return '<label><input type="radio" name="q' + n + '" value="' + o.j + '"><span>' + esc(o.text) + '</span></label>'; }).join('') + '</div>';
-        }).join('') + '<div class="actions" style="margin-top:12px"><button class="btn acc" id="check">Проверить</button>' + (editable() ? '<span class="muted" style="font-size:13px">Пробный тест, результат не сохраняется</span>' : '') + '</div><div id="res"></div>';
+        }).join('') + '<div class="actions" style="margin-top:12px"><button class="btn acc" id="check">Проверить</button>' + (editable() ? '<span class="muted" style="font-size:13px">Пробный тест, результат не сохраняется</span>' : '') + '</div><div id="res" role="status"></div>';
       document.getElementById('check').onclick = function () {
-        var right = 0, wrong = [], miss = 0;
+        var unanswered = Array.from(box.querySelectorAll('.qq')).filter(function (question) { return !question.querySelector('input:checked'); });
+        if (unanswered.length) {
+          unanswered[0].querySelector('input').focus();
+          document.getElementById('res').textContent = 'Ответьте на все вопросы. Осталось ' + unanswered.length + '.';
+          return;
+        }
+        var right = 0, wrong = [];
         forms.forEach(function (f, n) {
           var el = box.querySelector('.qq[data-n="' + n + '"]'), sel = box.querySelector('input[name="q' + n + '"]:checked');
-          if (!sel) miss++;
           var ok = sel && +sel.value === questions[f.i].a;
           el.classList.remove('ok', 'bad'); el.classList.add(ok ? 'ok' : 'bad');
           el.querySelectorAll('label').forEach(function (lb) { if (+lb.querySelector('input').value === questions[f.i].a) lb.classList.add('right'); });
           if (ok) right++; else wrong.push(f.i);
         });
-        if (miss && !confirm('Есть вопросы без ответа (' + miss + '). Проверить всё равно?')) { box.querySelectorAll('.qq').forEach(function (e) { e.classList.remove('ok', 'bad'); e.querySelectorAll('label').forEach(function (l) { l.classList.remove('right'); }); }); return; }
         var pct = Math.round(right / forms.length * 100);
         var passed = onlyIdx ? wrong.length === 0 : pct >= K.passPct;
         var prev = (t && quiz(t, qid)) || { best: 0, attempts: 0, passed: false };
@@ -466,6 +608,7 @@
         res.innerHTML = '<div class="result">' + (onlyIdx ? 'Исправлено ' + right + ' из ' + forms.length : 'Результат: ' + pct + '%') + '</div>' +
           (passed ? '<p><span class="pill ok">Тест засчитан</span></p>' : '<p><span class="pill bad">Пока не засчитан</span> Порог — ' + K.passPct + '%.</p>') +
           '<div class="actions" style="margin-top:8px">' + (!passed && wrong.length ? '<button class="btn acc" id="retry">Перерешать ошибки</button>' : '') + '<button class="btn ghost" id="full">Пройти заново целиком</button>' + (passed ? '<a class="btn ghost" href="#/' + nextAfter(qid) + '">Дальше →</a>' : '') + '</div>';
+        res.scrollIntoView({block:'nearest'});
         var rt = document.getElementById('retry'); if (rt) rt.onclick = function () { startQuiz(qid, questions, wrong); window.scrollTo(0, document.getElementById('qbox').offsetTop - 70); };
         document.getElementById('full').onclick = function () { startQuiz(qid, questions, null, true); window.scrollTo(0, document.getElementById('qbox').offsetTop - 70); };
         var sm = document.querySelector('#qbox > p'); if (sm && MODE === 'trainee') sm.outerHTML = quizSummary(quiz(ME, qid));
@@ -503,48 +646,143 @@
 
   /* ---------- кабинет наставника ---------- */
   function link(tid, token) { return location.origin + location.pathname + '?t=' + tid + '&a=' + token; }
+  var traineeFilters = { search: '', role: '', status: '' };
+  function accessDate(profile) {
+    var issued = Date.parse(profile.created || profile.registeredAt || profile.start || '');
+    return Number.isFinite(issued) ? issued + 30 * 86400000 : 0;
+  }
+  function localDate(ms) {
+    return new Date(ms).toLocaleDateString('ru-RU', { timeZone: 'Asia/Almaty' });
+  }
+  function accessLabel(p) {
+    if (p.closed) return 'Доступ закрыт';
+    if (p.appEmail) return 'Через App';
+    if (Date.now() >= accessDate(p)) return 'Срок ссылки истёк';
+    return 'До ' + localDate(accessDate(p));
+  }
+  function avatar(name) {
+    var initials = (name || '').trim().split(/\s+/).slice(0, 2).map(function (part) { return part[0] || ''; }).join('').toUpperCase();
+    return '<span class="avatar" aria-hidden="true">' + esc(initials || '·') + '</span>';
+  }
+  function accessStatus(p, s) {
+    if (p.closed) return ['closed', 'Закрыт'];
+    if (!p.appEmail && Date.now() >= accessDate(p)) return ['expired', 'Срок истёк'];
+    if (p.registrationPending) return ['pending', 'Ждёт регистрации'];
+    if (s.fin && s.fin.passed) return ['done', 'Курс пройден'];
+    return ['active', 'В обучении'];
+  }
+  function inviteResult(target, url) {
+    target.innerHTML = '<label class="field">Личная ссылка<input class="linkbox" type="text" readonly value="' + esc(url) +
+      '"></label><button class="btn ghost" type="button">Копировать ссылку</button>';
+    var input = target.querySelector('input');
+    input.onclick = function () { input.select(); };
+    var button = target.querySelector('button');
+    button.onclick = function () { void copyFor(button, url, input); };
+    input.focus();
+    input.select();
+  }
+  async function copyFor(button, url, input) {
+    try {
+      await navigator.clipboard.writeText(url);
+      var caption = button.textContent;
+      button.textContent = 'Скопировано';
+      setTimeout(function () { button.textContent = caption; }, 1600);
+    } catch {
+      if (input) { input.focus(); input.select(); }
+      else {
+        var box = document.createElement('div');
+        box.className = 'copy-fallback';
+        button.insertAdjacentElement('afterend', box);
+        inviteResult(box, url);
+        button.disabled = true;
+      }
+    }
+  }
+  function bindCopyLinks() {
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+      button.onclick = function () {
+        var p = prof(button.dataset.copy);
+        var url = Date.now() < accessDate(p) ? link(button.dataset.copy, p.token) : location.origin + appCourseUrl();
+        void copyFor(button, url);
+      };
+    });
+  }
   function mentorPage() {
     var list = profiles(false);
-    var rows = list.map(function (p) {
-      var s = stats(p.tid);
-      var pills = K.days.map(function (d) { var q = quiz(p.tid, d.id); return '<span class="pill ' + (q && q.passed ? 'ok' : (q ? 'bad' : '')) + '" title="День ' + d.n + (q ? ': ' + q.best + '%' : '') + '">' + d.n + '</span>'; }).join(' ') +
-        ' <span class="pill ' + (s.fin && s.fin.passed ? 'ok' : '') + '">Итог</span>';
-      return '<tr><td><a href="#/t/' + p.tid + '"><b>' + esc(p.name || 'Приглашение без имени') + '</b></a><div class="muted" style="font-size:12px">' + esc(K.roles[p.role] || '') + '</div></td>' +
-        '<td class="hide-m">' + esc(p.mentor || '—') + '<div class="muted" style="font-size:12px">старт ' + fmtD(p.start) + '</div></td>' +
-        '<td><div class="bar" style="width:90px"><i style="width:' + s.pct + '%"></i></div><span style="font-size:12px">' + s.pct + '% · уроков ' + s.lessons + '/' + s.lessonsTotal + '</span></td>' +
-        '<td class="hide-m">' + pills + '</td><td>' + (p.registrationPending ? 'Ожидает регистрации' : esc(s.stuck)) + '<div class="muted" style="font-size:12px">активность ' + fmt(s.last) + '</div></td>' +
-        '<td><button class="btn ghost sm" data-copy="' + p.tid + '">Ссылка</button></td></tr>';
-    }).join('');
-    var body = '<div class="crumbs">Кабинет супер-администратора</div><h1 class="t">Стажёры</h1>' +
-      '<div class="box"><h2>Пригласить стажёра</h2><p class="muted">Создайте отдельную ссылку для каждого стажёра. При первом входе он укажет имя и фамилию.</p><div class="form">' +
-      '<select id="fRole"><option value="lead">Лидоруб · лид-менеджер</option><option value="host">Клоузер · Zoom и договоры</option><option value="both" selected>Обе роли</option></select>' +
-      '<input id="fMentor" placeholder="Наставник">' +
-      '<input id="fStart" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
-      '<div class="actions" style="margin-top:12px;padding-top:0;border:0"><button class="btn acc" id="add">Создать личную ссылку</button><a class="btn ghost" href="#/home">Посмотреть курс глазами стажёра</a><button class="btn ghost" id="refresh-report">Обновить отчёт</button></div><div id="newlink"></div></div>' +
-      (list.length ? '<table class="grid-t"><tr><th>Стажёр</th><th class="hide-m">Наставник</th><th>Прогресс</th><th class="hide-m">Тесты по дням</th><th>Где сейчас</th><th></th></tr>' + rows + '</table>' : '<p class="muted">Стажёров пока нет. Добавьте первого — он получит личную ссылку на курс.</p>') +
-      '<p class="muted" style="font-size:13px;margin-top:14px">Стажёр по личной ссылке видит уроки, проходит тесты и сохраняет свой прогресс. Кнопка «Ссылка» копирует его приглашение.</p>' + editorPanel();
-    frame(side(null, ''), body);
-    bindEditors();
-    var add = document.getElementById('add');
-    add.onclick = async function () {
+    var paused = Boolean(P['settings.closed']);
+    var today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Almaty' }).format(new Date());
+    var body = adminTabs('trainees') + '<div class="page-head"><div><h1 class="t">Стажёры</h1><p class="muted">Приглашения, доступ и прогресс обучения.</p></div>' +
+      '<button class="btn ghost" id="refresh-report">Обновить</button></div>' +
+      '<div class="course-access"><div><b>' + (paused ? 'Обучение приостановлено' : 'Курс открыт') +
+      '</b><div class="muted">' + (paused ? 'Стажёры увидят уведомление при входе.' : 'Стажёры входят по действующей ссылке или через App.') +
+      '</div></div><button class="btn ghost" id="pause-course">' + (paused ? 'Открыть курс' : 'Приостановить курс') + '</button></div>' +
+      '<details class="box invite-panel" id="invite-panel"><summary>Пригласить стажёра</summary><p class="muted">Ссылка действует 30 дней. Стажёр укажет имя и фамилию при входе.</p>' +
+      '<form id="invite-form" class="invite-form"><label class="field">Роль<select id="fRole">' +
+      Object.entries(K.roles).map(function (pair) { return '<option value="' + pair[0] + '"' + (pair[0] === 'both' ? ' selected' : '') + '>' + esc(pair[1]) + '</option>'; }).join('') +
+      '</select></label><label class="field">Наставник<input id="fMentor" maxlength="80" placeholder="По желанию"></label>' +
+      '<label class="field">Дата старта<input id="fStart" type="date" value="' + today + '"></label>' +
+      '<button class="btn acc" id="add">Создать ссылку на 30 дней</button></form><div id="newlink" class="invite-result" aria-live="polite"></div></details>' +
+      '<section class="box directory"><div class="page-head"><h2>Список стажёров</h2><span class="muted" id="trainee-count" aria-live="polite"></span></div>' +
+      '<div class="directory-filters"><label class="field">Поиск<input type="search" id="trainee-search" placeholder="Имя, наставник или почта"></label>' +
+      '<label class="field">Роль<select id="trainee-role"><option value="">Все роли</option>' +
+      Object.entries(K.roles).map(function (pair) { return '<option value="' + pair[0] + '">' + esc(pair[1]) + '</option>'; }).join('') +
+      '</select></label><label class="field">Статус<select id="trainee-status"><option value="">Все статусы</option><option value="pending">Ждёт регистрации</option>' +
+      '<option value="active">В обучении</option><option value="done">Курс пройден</option><option value="expired">Срок ссылки истёк</option><option value="closed">Доступ закрыт</option></select></label>' +
+      '<button class="btn ghost" id="reset-trainees" hidden>Сбросить</button></div><div id="trainee-rows"></div></section>';
+    frame(null, body);
+    var people = list.map(function (p) { return { p: p, s: stats(p.tid) }; });
+    var search = document.getElementById('trainee-search'), role = document.getElementById('trainee-role'), state = document.getElementById('trainee-status');
+    var reset = document.getElementById('reset-trainees');
+    search.value = traineeFilters.search;
+    role.value = traineeFilters.role;
+    state.value = traineeFilters.status;
+    function drawRows() {
+      traineeFilters = { search: search.value, role: role.value, status: state.value };
+      var text = search.value.trim().toLowerCase();
+      var result = people.filter(function (row) {
+        var p = row.p;
+        return (!role.value || reportRole(p.tid) === role.value) && (!state.value || accessStatus(p, row.s)[0] === state.value) &&
+          (!text || [p.name || 'Приглашение без имени', p.mentor, p.appEmail].join(' ').toLowerCase().includes(text));
+      });
+      reset.hidden = !search.value && !role.value && !state.value;
+      document.getElementById('trainee-count').textContent = result.length + ' из ' + people.length;
+      document.getElementById('trainee-rows').innerHTML = result.length ? result.map(function (row) {
+        var p = row.p, s = row.s, info = accessStatus(p, s);
+        return '<article class="person-row"><div class="person-name">' + avatar(p.name) + '<div><a href="#/t/' + p.tid + '">' +
+          esc(p.name || 'Приглашение без имени') + '</a><div class="muted">' + esc(K.roles[reportRole(p.tid)]) +
+          (p.mentor ? ' · ' + esc(p.mentor) : '') +
+          '</div></div></div><div class="person-progress"><b>' + s.pct + '%</b><progress max="100" value="' + s.pct +
+          '" aria-label="Прогресс"></progress><small>Уроки ' + s.lessons + '/' + s.lessonsTotal + ' · тесты ' + s.qp + '/' + K.days.length + '</small></div><div>' +
+          '<span class="pill state-' + info[0] + '">' + info[1] + '</span><div class="muted">' + esc(accessLabel(p)) +
+          '</div>' + (info[0] === 'active' ? '<div class="muted" title="' + esc(s.stuck) + '">' + esc(s.stuck) + '</div>' : '') +
+          '</div><div class="person-actions"><a class="btn ghost sm" href="#/t/' + p.tid + '">Открыть</a>' +
+          (!p.closed && (p.appEmail || Date.now() < accessDate(p)) ? '<button class="btn ghost sm" data-copy="' + p.tid + '">Копировать ссылку</button>' : '') +
+          '</div></article>';
+      }).join('') : '<p class="empty">' + (list.length ? 'По этим фильтрам стажёры не найдены.' : 'Пригласите первого стажёра.') + '</p>';
+      bindCopyLinks();
+    }
+    search.oninput = role.onchange = state.onchange = drawRows;
+    reset.onclick = function () { search.value = role.value = state.value = ''; drawRows(); search.focus(); };
+    drawRows();
+    document.getElementById('invite-form').onsubmit = async function (event) {
+      event.preventDefault();
+      var add = document.getElementById('add'), result = document.getElementById('newlink');
       add.disabled = true;
       var tid = rid(4), token = rid(16);
-      var p = { name: '', registrationPending: true, role: document.getElementById('fRole').value, mentor: document.getElementById('fMentor').value.trim().slice(0, 80), start: document.getElementById('fStart').value, token: token, created: new Date().toISOString() };
-      var key = 't.' + tid + '.p', patch = {};
-      patch[key] = p;
+      var p = { name: '', registrationPending: true, role: document.getElementById('fRole').value,
+        mentor: document.getElementById('fMentor').value.trim(), start: document.getElementById('fStart').value,
+        token: token, created: new Date().toISOString() };
+      var key = 't.' + tid + '.p', patch = { [key]: p };
       try {
         await courseRequest(access, 'progress', patch);
         P[key] = p;
         if (!add.isConnected) return;
-        mentorPage();
-        var invite = link(tid, token);
-        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0">Личная ссылка для стажёра</p><div class="linkbox">' + esc(invite) + '</div>';
-        copy(invite);
+        people.unshift({p: Object.assign({tid: tid}, p), s: stats(tid)});
+        drawRows();
+        inviteResult(result, link(tid, token));
       } catch (e) {
-        if (!add.isConnected) return;
-        document.getElementById('newlink').textContent = 'Ссылка не создана. ' + e.message;
-        add.disabled = false;
-      }
+        result.textContent = 'Ссылка не создана. ' + e.message;
+      } finally { add.disabled = false; }
     };
     document.getElementById('refresh-report').onclick = async function (event) {
       var button = event.currentTarget;
@@ -553,60 +791,66 @@
         var data = await courseRequest(access, 'read');
         P = data.progress;
         C = data.content;
-        if (button.isConnected) mentorPage();
+        if (button.isConnected) { mentorPage(); status('Список обновлён', 'ok'); }
       } catch (e) {
         if (button.isConnected) { status(e.message, 'err'); button.disabled = false; }
       }
     };
-    document.querySelectorAll('[data-copy]').forEach(function (b) {
-      b.onclick = function () { var p = prof(b.dataset.copy); copy(link(b.dataset.copy, p.token)); b.textContent = 'Скопировано'; setTimeout(function () { b.textContent = 'Ссылка'; }, 1500); };
-    });
+    document.getElementById('pause-course').onclick = async function (event) {
+      if (!paused && !confirm('Приостановить обучение для всех стажёров? Прогресс сохранится.')) return;
+      var button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await courseRequest(access, 'progress', {'settings.closed': !paused});
+        P['settings.closed'] = !paused;
+        if (button.isConnected) mentorPage();
+      } catch (e) { status(e.message, 'err'); button.disabled = false; }
+    };
   }
-  function editorPanel() {
+  function editorsPage() {
     var rows = profiles(true).map(function (p) {
-      return '<li><b>' + esc(p.name) + '</b> <button class="btn ghost sm" data-copy="' + p.tid +
-        '">Ссылка</button> <button class="btn ghost sm" data-revoke-editor="' + p.tid + '">Отозвать</button></li>';
+      return '<article class="person-row editor-row"><div class="person-name">' + avatar(p.name) + '<div><b>' +
+        esc(p.name) + '</b><div class="muted">' + esc(p.appEmail || accessLabel(p)) + '</div></div></div>' +
+        '<div class="person-actions">' + (p.appEmail || Date.now() < accessDate(p) ? '<button class="btn ghost sm" data-copy="' + p.tid +
+        '">Копировать ссылку</button>' : '') + '<button class="btn ghost sm" data-revoke-editor="' + p.tid + '">Отозвать доступ</button></div></article>';
     });
-    return '<section class="box"><h2>Администраторы курса</h2><p>Именная ссылка открывает обе роли и позволяет редактировать уроки.</p>' +
-      '<form id="editor-form" class="form"><input name="editorName" aria-label="Имя администратора" placeholder="Имя администратора" maxlength="80" required>' +
-      '<button class="btn acc" type="submit">Создать ссылку администратора</button></form><div id="editor-result" role="status"></div>' +
-      (rows.length ? '<ul class="editor-list">' + rows.join('') + '</ul>' : '') +
-      '<p><a href="#/audit">Журнал правок →</a></p></section>';
-  }
-  function bindEditors() {
-    var form = document.getElementById('editor-form');
-    var result = document.getElementById('editor-result');
+    frame(null, adminTabs('editors') + '<div class="page-head"><div><h1 class="t">Администраторы</h1><p class="muted">Редакторы видят обе роли и могут править уроки.</p></div></div>' +
+      '<section class="box"><h2>Добавить администратора</h2><form id="editor-form" class="invite-form">' +
+      '<label class="field">Имя администратора<input name="editorName" maxlength="80" required></label>' +
+      '<label class="field">Почта в App<input name="editorEmail" type="email" maxlength="254" placeholder="Для постоянного доступа"></label>' +
+      '<button class="btn acc" type="submit">Создать ссылку администратора</button></form><p class="muted">Ссылка действует 30 дней. Для постоянного входа укажите почту аккаунта с доступом к курсу в App.</p>' +
+      '<div id="editor-result" class="invite-result" aria-live="polite"></div></section>' +
+      '<section class="box directory"><h2>Редакторы курса</h2>' + (rows.length ? rows.join('') : '<p class="empty">Редакторов пока нет.</p>') + '</section>');
+    bindCopyLinks();
+    var form = document.getElementById('editor-form'), result = document.getElementById('editor-result');
     form.onsubmit = async function (event) {
       event.preventDefault();
       var name = form.elements.namedItem('editorName').value.trim();
       if (!name) return;
       var button = form.querySelector('button'), tid = rid(4), token = rid(16);
-      var key = 't.' + tid + '.p', patch = {};
-      patch[key] = {name: name, role:'editor', token: token, created: new Date().toISOString()};
+      var key = 't.' + tid + '.p';
+      var patch = { [key]: {name: name, role:'editor', token: token, created: new Date().toISOString(),
+        appEmail: form.elements.namedItem('editorEmail').value.trim().toLowerCase()} };
       button.disabled = true;
       try {
         await courseRequest(access, 'progress', patch);
         P[key] = patch[key];
         if (!form.isConnected) return;
-        mentorPage();
-        var invite = link(tid, token);
-        var box = document.getElementById('editor-result');
-        box.className = 'linkbox';
-        box.textContent = invite;
-        copy(invite);
+        editorsPage();
+        inviteResult(document.getElementById('editor-result'), link(tid, token));
       } catch (e) { result.textContent = e.message; button.disabled = false; }
     };
     document.querySelectorAll('[data-revoke-editor]').forEach(function (button) {
       button.onclick = async function () {
-        var id = button.dataset.revokeEditor, p = prof(id), key = 't.' + id + '.p', patch = {};
-        if (!confirm('Отозвать ссылку администратора «' + p.name + '»?')) return;
-        patch[key] = Object.assign({}, p, {removed: new Date().toISOString()});
+        var id = button.dataset.revokeEditor, p = prof(id), key = 't.' + id + '.p';
+        if (!confirm('Отозвать доступ администратора «' + p.name + '»?')) return;
+        var patch = { [key]: Object.assign({}, p, {removed: new Date().toISOString()}) };
         button.disabled = true;
         try {
           await courseRequest(access, 'progress', patch);
           P[key] = patch[key];
-          if (button.isConnected) mentorPage();
-        } catch (e) { result.textContent = e.message; button.disabled = false; }
+          if (button.isConnected) editorsPage();
+        } catch (e) { status(e.message, 'err'); button.disabled = false; }
       };
     });
   }
@@ -627,7 +871,7 @@
     return doc.body.textContent.trim() || 'Пустой текст';
   }
   function auditPage() {
-    frame(side(null, ''), '<div class="crumbs"><a href="#/mentor">Кабинет супер-администратора</a></div><h1 class="t">Журнал правок</h1>' +
+    frame(null, adminTabs('audit') + '<h1 class="t">Журнал правок</h1>' +
       '<p class="muted">Автор, время и изменения в уроках. Записи появляются после сохранения.</p><div id="audit-list" aria-live="polite"></div><button class="btn ghost" id="audit-more" hidden>Показать более ранние правки</button>');
     var list = document.getElementById('audit-list'), more = document.getElementById('audit-more');
     async function load(cursor) {
@@ -657,32 +901,54 @@
     }
     void load();
   }
-  function copy(s) { try { var pr = navigator.clipboard && navigator.clipboard.writeText(s); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
   function traineePage(tid) {
-    var p = prof(tid); if (!p) { location.hash = '#/mentor'; return; }
-    var s = stats(tid);
-    var body = '<div class="crumbs"><a href="#/mentor">Кабинет наставника</a> / стажёр</div><h1 class="t">' + esc(p.name || 'Приглашение без имени') + '</h1>' +
-      '<div class="box"><table class="tbl" style="margin:0"><tr><td>Роль</td><td>' + esc(K.roles[p.role] || '') + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Прогресс</td><td><b>' + s.pct + '%</b> · уроков ' + s.lessons + ' из ' + s.lessonsTotal + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr><tr><td>Последняя активность</td><td>' + fmt(s.last) + '</td></tr><tr><td>Личная ссылка</td><td><div class="linkbox" style="margin:0">' + esc(link(tid, p.token)) + '</div></td></tr></table></div>';
+    var p = prof(tid); if (!p || p.removed || p.role === 'editor') { location.hash = '#/mentor'; return; }
+    var s = stats(tid), valid = Date.now() < accessDate(p);
+    var body = adminTabs('trainees') + '<div class="crumbs"><a href="#/mentor">← Все стажёры</a></div><div class="page-head"><div><h1 class="t">' +
+      esc(p.name || 'Приглашение без имени') + '</h1><p class="muted">' + esc(K.roles[reportRole(tid)]) + '</p></div></div>' +
+      '<section class="box report-overview"><div><h2>Прогресс</h2><b>' + s.pct + '%</b><progress max="100" value="' + s.pct +
+      '" aria-label="Прогресс стажёра"></progress><p>уроков ' + s.lessons + ' из ' + s.lessonsTotal + ' · тесты ' + s.qp + ' из ' + K.days.length +
+      '</p><p>' + esc(s.stuck) + '</p><small class="muted">Последняя активность ' + fmt(s.last) + '</small></div>' +
+      '<div><h2>Стажировка</h2><dl class="gl"><dt>Наставник</dt><dd>' + esc(p.mentor || 'Не назначен') +
+      '</dd><dt>Старт</dt><dd>' + fmtD(p.start) + '</dd></dl></div></section>' +
+      '<section class="box"><h2>Доступ к курсу</h2><p><b>' + esc(accessLabel(p)) + '</b></p><div class="person-actions">' +
+      (valid && !p.closed ? '<button class="btn ghost sm" data-temp-link>Копировать временную ссылку · до ' + localDate(accessDate(p)) + '</button>' : '') +
+      (p.appEmail && !p.closed ? '<button class="btn ghost sm" data-app-link>Копировать ссылку для App</button>' : '') +
+      '<button class="btn ghost sm" id="rm">' + (p.closed ? 'Снять блокировку' : 'Закрыть доступ') + '</button></div>' +
+      '<form class="invite-form" id="bind-app"><label class="field">Почта аккаунта App<input name="email" type="email" maxlength="254" value="' +
+      esc(p.appEmail || '') + '" placeholder="name@company.kz"></label><button class="btn acc sm">Сохранить</button></form>' +
+      '<p class="muted">Постоянный вход работает для этой почты с правом «Курс продаж» в App. Чтобы убрать привязку, очистите поле и сохраните.</p></section>' +
+      '<h2 class="section-title">Отчёт по дням</h2>';
     K.days.concat([{ id: 'final', n: 'Итог', title: 'Итоговая аттестация', lessons: [], tasks: K.finalTasks }]).forEach(function (d) {
       var q = quiz(tid, d.id), tk = tasks(tid, d.id);
-      body += '<div class="box"><h2>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(DT(d))) + '</h2>';
+      body += '<details class="box report-day"><summary>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(DT(d))) +
+        '<span class="pill ' + (q?.passed ? 'ok' : '') + '">' + (q?.passed ? 'Сдан' : q ? q.best + '%' : 'Не начат') + '</span></summary>';
       if (d.lessons.length) body += '<table class="tbl">' + d.lessons.filter(function (l) { return inRole(l, p.role); }).map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
       body += '<p style="margin:6px 0"><b>Задания:</b> ' + d.tasks.map(function (x, i) { if (!inRole(x, p.role)) return ''; return (tk[i] ? '<span class="pill ok">✓</span> ' : '<span class="pill">○</span> ') + esc(taskText(x)); }).filter(Boolean).join('<br>') + '</p>';
-      body += '<p style="margin:6px 0"><b>Тест:</b> ' + (q ? (q.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + ' лучший ' + q.best + '%, попыток ' + q.attempts + (q.viaRetry ? ', засчитан через повтор ошибок' : '') + ', ' + fmt(q.at) : '<span class="pill">не начат</span>') + '</p></div>';
+      body += '<p style="margin:6px 0"><b>Тест:</b> ' + (q ? (q.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + ' лучший ' + q.best + '%, попыток ' + q.attempts + (q.viaRetry ? ', засчитан через повтор ошибок' : '') + ', ' + fmt(q.at) : '<span class="pill">не начат</span>') + '</p></details>';
     });
-    body += '<div class="actions"><button class="btn ghost" id="rm">Убрать стажёра из списка</button></div>';
-    frame(side(tid, ''), body);
-    document.getElementById('rm').onclick = async function (event) {
-      if (!confirm('Убрать ' + (p.name || 'приглашение') + ' из списка? Его ссылка перестанет работать.')) return;
-      var np = Object.assign({}, p, { removed: new Date().toISOString() });
-      var button = event.currentTarget, key = 't.' + tid + '.p', patch = {};
-      patch[key] = np; button.disabled = true;
+    frame(null, body);
+    var temp = document.querySelector('[data-temp-link]'), permanent = document.querySelector('[data-app-link]');
+    if (temp) temp.onclick = function () { void copyFor(temp, link(tid, p.token)); };
+    if (permanent) permanent.onclick = function () { void copyFor(permanent, location.origin + appCourseUrl()); };
+    var key = 't.' + tid + '.p';
+    async function update(button, change) {
+      button.disabled = true;
+      var profile = Object.assign({}, p, change);
       try {
-        await courseRequest(access, 'progress', patch);
-        P[key] = np; location.hash = '#/mentor';
-      } catch (e) {
-        button.disabled = false; status(e.message, 'err');
-      }
+        await courseRequest(access, 'progress', { [key]: profile });
+        P[key] = profile;
+        if (button.isConnected) { traineePage(tid); status('Доступ обновлён', 'ok'); }
+      } catch (e) { button.disabled = false; status(e.message, 'err'); }
+    }
+    document.getElementById('bind-app').onsubmit = function (event) {
+      event.preventDefault();
+      var form = event.currentTarget;
+      void update(form.querySelector('button'), { appEmail: form.elements.namedItem('email').value.trim().toLowerCase() });
+    };
+    document.getElementById('rm').onclick = function (event) {
+      if (!p.closed && !confirm('Закрыть доступ к курсу? Прогресс и результаты сохранятся.')) return;
+      void update(event.currentTarget, { closed: !p.closed });
     };
   }
 

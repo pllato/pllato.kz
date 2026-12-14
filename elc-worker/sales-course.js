@@ -1,6 +1,8 @@
 import { salesCourse } from './sales-course-data.js';
 
 const records = { progress: 'u941c8b68f8d5', content: 'u8b87871efd43' };
+const accessKey = 'settings.closed';
+const invitationDuration = 30 * 86400000;
 const profileKey = /^t\.[a-f0-9]{8}\.p$/;
 const defaultFields = new Map(salesCourse.days.flatMap(day => [
   ['cd.' + day.id, day.title],
@@ -37,6 +39,15 @@ function canUseInvitation(answers, id, token) {
       typeof token !== 'string' || !/^[a-f0-9]{16,32}$/.test(token)) return false;
   const profile = answers['t.' + id + '.p'];
   return Boolean(profile && !profile.removed && profile.token === token);
+}
+
+function emailKey(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function invitationDeadline(profile) {
+  const issued = Date.parse(profile.created || profile.registeredAt || profile.start || '');
+  return Number.isFinite(issued) ? issued + invitationDuration : 0;
 }
 
 const auditPrefix = 'sales-course:edit:';
@@ -100,7 +111,7 @@ async function getAudit(env, cursor) {
   return { entries: page.map(row => JSON.parse(row.v)), next: results.length > 20 ? page.at(-1).k : null };
 }
 
-export async function handleSalesCourse(request, env, json) {
+export async function handleSalesCourse(request, env, json, verifyApp) {
   function reply(value, status = 200) {
     const response = json(value, status, request);
     response.headers.set('Cache-Control', 'no-store');
@@ -124,8 +135,14 @@ export async function handleSalesCourse(request, env, json) {
       return admin ? reply({ ok: true, ...await getAudit(env, body.cursor) })
         : reply({ error: 'Журнал доступен супер-администратору' }, 403);
     }
-    const { id, token } = body;
-    const prefix = 't.' + id + '.';
+    const { token } = body;
+    const appToken = !admin && request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+    let appEmail = '';
+    if (appToken) {
+      try { appEmail = emailKey((await verifyApp(appToken, env, 'kurs_prodazhi')).email); }
+      catch { return reply({ error: 'Войдите в App с доступом к курсу Pllato' }, 403); }
+      if (!appEmail) return reply({ error: 'Не удалось подтвердить аккаунт App' }, 403);
+    }
     const read = body.action === 'read';
     const register = body.action === 'register';
     const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
@@ -139,17 +156,38 @@ export async function handleSalesCourse(request, env, json) {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length > 400) {
         return reply({ error: 'Некорректные изменения' }, 400);
       }
-      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key)
-        : key.startsWith(prefix) && traineeProgressKey.test(key.slice(prefix.length));
+      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key) || key === accessKey
+        : /^t\.[a-f0-9]{8}\./.test(key) && traineeProgressKey.test(key.slice(11));
       if (!Object.keys(patch).every(allowed) || (editContent && Object.values(patch).some(value => value !== null && typeof value !== 'string'))) return reply({ error: 'Нет доступа к этим изменениям' }, 403);
     }
 
     for (let attempt = 0; attempt < 4; attempt++) {
       const progress = !editContent || !admin ? await loadRecord(env, 'progress') : null;
       const answers = progress?.value.answers || {};
-      const valid = admin || canUseInvitation(answers, id, token);
-      const profile = valid ? answers[prefix + 'p'] : null;
+      const appKey = appEmail ? Object.keys(answers).find(key => profileKey.test(key) &&
+        !answers[key]?.removed && emailKey(answers[key]?.appEmail) === appEmail) : null;
+      const id = appEmail ? appKey?.split('.')[1] : body.id;
+      const prefix = 't.' + id + '.';
+      const valid = admin || (appEmail ? Boolean(appKey) : canUseInvitation(answers, id, token));
+      const profile = valid && !admin ? answers[prefix + 'p'] : null;
       const editor = profile?.role === 'editor';
+      if (!valid && appEmail) return reply({ error: 'Для вашей почты ещё не настроен постоянный доступ к курсу' }, 403);
+      if (profile && (profile.closed || (answers[accessKey] && !editor))) {
+        return reply({ error: 'Доступ к курсу закрыт' }, 403);
+      }
+      if (profile && !appEmail && Date.now() >= invitationDeadline(profile)) {
+        return reply({ error: 'Срок ссылки истёк. Если у вас есть постоянный доступ, войдите через App' }, 410);
+      }
+      if (!admin && !read && !register && !editContent && Object.keys(patch).some(key => !key.startsWith(prefix))) {
+        return reply({ error: 'Нет доступа к этим изменениям' }, 403);
+      }
+      if (admin && !read && !editContent) {
+        const profiles = { ...answers, ...patch };
+        const emails = Object.entries(profiles).filter(([key, value]) => profileKey.test(key) && value && !value.removed && value.appEmail)
+          .map(([, value]) => emailKey(value.appEmail));
+        if (new Set(emails).size !== emails.length) return reply({ error: 'Эта почта уже привязана к другому участнику курса' }, 409);
+        if (Object.hasOwn(patch, accessKey) && typeof patch[accessKey] !== 'boolean') return reply({ error: 'Некорректный режим доступа' }, 400);
+      }
       const role = profile?.role === 'lead' || profile?.role === 'host' ? profile.role : 'both';
       if (editContent && !(admin || editor)) return reply({ error: 'Редактирование доступно администраторам' }, 403);
       if (!valid) return reply({ error: 'Ссылка недействительна или отозвана' }, 401);
@@ -165,11 +203,12 @@ export async function handleSalesCourse(request, env, json) {
         const content = (await loadRecord(env, 'content')).value.answers || {};
         const course = courseFor(admin || editor ? 'both' : role);
         if (admin) return reply({ ok: true, mode: 'mentor', course, progress: answers, content });
-        if (editor) return reply({ ok: true, mode: 'editor', name: profile.name, course, content, progress: {} });
+        const expiresAt = appEmail ? null : invitationDeadline(profile);
+        if (editor) return reply({ ok: true, mode: 'editor', id, expiresAt, name: profile.name, course, content, progress: {} });
         const own = Object.fromEntries(Object.entries(answers).filter(([key]) => key.startsWith(prefix)));
-        const { token: _token, ...learner } = profile;
+        const { token: _token, appEmail: _appEmail, ...learner } = profile;
         own[prefix + 'p'] = learner;
-        return reply({ ok: true, mode: 'trainee', course, progress: own, content: selectedContent(course, content) });
+        return reply({ ok: true, mode: 'trainee', id, expiresAt, course, progress: own, content: selectedContent(course, content) });
       }
       if (!admin && !editor && !register && Object.keys(patch).some(key => {
         const [kind, lessonId] = key.slice(prefix.length).split('.');
