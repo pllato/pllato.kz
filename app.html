@@ -6734,15 +6734,14 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
         <span class="tool-badge new">Для сотрудников</span>
       </div>
 
-      <div class="tool-card" data-app-id="kurs_prodazhi" data-created="2026-12-12" data-updated="2026-12-12">
+      <div class="tool-card" data-app-id="kurs_prodazhi" data-share-disabled data-created="2026-12-12" data-updated="2026-12-12">
         <div class="tool-icon" style="background:#2f6f5e;color:#fff;font-size:12px;font-weight:800;letter-spacing:.04em">КУРС</div>
         <h3>Шляпа менеджера по продажам Pllato · стажировка 5 дней</h3>
-        <p>Онбординг лид-менеджера и ведущего встреч: 33 урока по дням (ввод в должность, продукт, скрипт и встреча, возражения и дожимы, CRM/App/WhatsApp), практические задания, тест каждого дня с порогом 80% и повтором ошибок, итоговая аттестация. Наставник создаёт стажёра и отправляет ему личную ссылку; прогресс, тесты и «где застрял» видны в кабинете наставника. Уроки редактируются прямо на странице. Вход наставника — по паролю HR.</p>
-        <a class="tool-cta as-link" href="app/kurs-prodazhi.html" target="_blank" rel="noopener">Открыть курс →</a>
+        <p>Курс для лид-менеджеров и клоузеров. Уроки, практические задания, тесты по дням и итоговая аттестация.</p>
+        <a class="tool-cta as-link" href="app/kurs-prodazhi.html?mode=app" target="_blank" rel="noopener">Открыть курс →</a>
         <details class="tool-dd"><summary>Материалы</summary><div class="tool-dd-menu">
-          <a href="app/kurs-prodazhi.html#/mentor" target="_blank" rel="noopener"><span class="dot"></span>Кабинет наставника · стажёры и прогресс</a>
-          <a href="app/kurs-prodazhi.html#/home" target="_blank" rel="noopener"><span class="dot"></span>Курс глазами стажёра</a>
-          <a href="app/kurs-prodazhi.html#/final" target="_blank" rel="noopener"><span class="dot"></span>Итоговая аттестация</a>
+          <a data-course-admin hidden href="app/kurs-prodazhi.html?mode=admin#/mentor" target="_blank" rel="noopener"><span class="dot"></span>Управление курсом</a>
+          <a href="app/kurs-prodazhi.html?mode=app#/final" target="_blank" rel="noopener"><span class="dot"></span>Итоговая аттестация</a>
           <a href="app/strategiya-pllato.html" target="_blank" rel="noopener"><span class="dot"></span>Стратегический документ</a>
         </div></details>
         <span class="tool-badge new">Обучение</span>
@@ -7233,6 +7232,7 @@ const APPS_CATALOG = [
   { id: "contact_center",   label: "Контакт-центр" },
   { id: "pllato_meet",      label: "Видеовстречи" },
   { id: "dogovor_gen",      label: "Договор-генератор — разработка + NDA (типовой договор)" },
+  { id: "kurs_prodazhi",    label: "Курс продаж Pllato" },
   { id: "sdr_training",     label: "Тренажёр лид-менеджера · первые встречи" },
   { id: "closer_training",  label: "Тренажёр клоузера · первый зум по паттерну Pllato" },
   { id: "hr_personality", label: "Личностный тест · реестр" },
@@ -7871,6 +7871,8 @@ async function syncAdminEmailsRegistry(users) {
 function applyPermissionsAndAdminUI() {
   if (!CURRENT) return;
   syncCurrentAccessToSession();
+  const courseAdminLink = document.querySelector('[data-course-admin]');
+  if (courseAdminLink) courseAdminLink.hidden = !CURRENT.isSuperAdmin;
   initProjectGroups();
   syncProjectMoneyVisibility();
   initProjectPayouts({api:apiFetch,current:()=>CURRENT});
@@ -8109,7 +8111,7 @@ function initProjectGroups(){
   });
   // кнопка «выдать доступ» на каждой плашке — временная ссылка без захода в генератор
   document.querySelectorAll('.tool-card[data-app-id]').forEach(card => {
-    if (card.querySelector('.lnk-btn')) return;
+    if (card.hasAttribute('data-share-disabled') || card.querySelector('.lnk-btn')) return;
     const href = card.dataset.shareHref || (card.matches('a[href]') ? card.getAttribute('href') : card.querySelector('a.tool-cta')?.getAttribute('href'));
     if (!href || href === '#' || href.startsWith('javascript:')) return;
     const btn = document.createElement('button');
@@ -12332,6 +12334,10 @@ async function saveCalendarTileAccess() {
 
 // Плашки, у которых доступ настраивается прямо с карточки, без захода в админку.
 const TILE_ACCESS_APPS = {
+  kurs_prodazhi: {
+    title: 'Доступ к курсу продаж Pllato',
+    note: 'Выберите сотрудников, которым нужна плашка курса. Для постоянного входа привяжите ту же почту в управлении курсом.',
+  },
   sdr_training: {
     title: 'Доступ к тренажёру лид-менеджера',
     note: 'Отметьте сотрудников, которым видна плашка и открыт вход в тренажёр. Администраторы имеют доступ всегда.',
