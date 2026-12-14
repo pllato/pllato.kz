@@ -84,6 +84,13 @@
           <td>${count(row.clients)}</td><td>${count(row.projects)}</td>
         </tr>`;
       }).join('');
+      const creatives = (data.creativeRows || []).map(row => {
+        const context = [row.campaign, row.account, row.label.includes(row.adId) ? '' : `ID ${row.adId}`].filter(Boolean).join(' · ');
+        return `<tr>
+          <th scope="row"><div>${esc(row.label)}</div>${context ? `<small>${esc(context)}</small>` : ''}</th>
+          <td>${count(row.clients)}</td><td>${count(row.projects)}</td>
+        </tr>`;
+      }).join('');
       root.innerHTML = `<div class="paid-head"><div><h2>Клиенты по рекламным кампаниям</h2>
         <p>Проект попадает в сводку после первого полученного платежа. Клиенты считаются один раз по компании или контакту в CRM.</p></div>
         <div class="switch" role="group" aria-label="Период сводки по оплатам">
@@ -98,7 +105,9 @@
         <div class="metric"><div class="label">Проекты без связи с CRM</div><div class="value">${count(data.paidProjects - data.linkedProjects)}</div></div>
       </div>
       ${groups ? `<table class="paid-table"><thead><tr><th scope="col">Кампания / источник</th><th scope="col">Новые клиенты</th><th scope="col">Проекты</th></tr></thead><tbody>${groups}</tbody></table>`
-        : '<p class="message">За этот период нет проектов с первым платежом.</p>'}`;
+        : '<p class="message">За этот период нет проектов с первым платежом.</p>'}
+      ${creatives ? `<h3 class="section-title">Объявления, которые привели покупателей</h3>
+        <table class="paid-table"><thead><tr><th scope="col">Объявление</th><th scope="col">Новые клиенты</th><th scope="col">Проекты</th></tr></thead><tbody>${creatives}</tbody></table>` : ''}`;
     }
 
     function paint(data){const totals=data.totals||{},conversion=Math.max(0,Math.min(100,Number(totals.conversion)||0));$('#rangeLabel').textContent=data.range?`${dateLabel(data.range.start)} — ${dateLabel(data.range.end-1)}`:range().label;const channels=(data.channels||[]).map(channel=>`<div class="channel"><div class="name">${esc(channel.label)}</div><div class="numbers"><span>${Number(channel.leads)||0} лидов · ${Number(channel.kep)||0} КЭП</span><strong>${Number(channel.conversion)||0}%</strong></div></div>`).join('');const gap=data.mainGap&&Number(data.mainGap.lost)>0?`<div class="alert"><strong>Главная потеря:</strong> ${esc(data.mainGap.label)} — ${Number(data.mainGap.lost)} из ${Number(data.mainGap.leads)} лидов пока не дошли до КЭП.</div>`:'';const other=Array.isArray(data.otherSources)?data.otherSources:(data.sources||[]).filter(source=>!source.isMeta);const otherBlock=other.length?`<div class="section-title">Другие источники</div><div class="table"><div class="table-head"><span>Источник</span><span>Лиды</span><span>КЭП</span><span>Конверсия</span></div>${sourceRows(other)}</div>`:'';state.paidProjects=data.paidProjects;$('#content').innerHTML=`<div class="body"><section id="paidProjects" class="paid-card" aria-label="Клиенты по рекламным кампаниям"></section><div class="summary"><div class="metric"><div class="label">Всего лидов</div><div class="value">${Number(totals.leads)||0}</div></div><div class="metric good"><div class="label">Дошли до КЭП</div><div class="value">${Number(totals.kep)||0}</div></div><div class="metric warn"><div class="label">Не дошли</div><div class="value">${Number(totals.notReached)||0}</div></div><div class="metric"><div class="label">Конверсия в КЭП</div><div class="value">${conversion}%</div></div></div><div class="funnel"><div class="bar"><span style="width:${conversion}%"></span></div><div class="bar-copy"><span>${Number(totals.leads)||0} лидов</span><span>${Number(totals.kep)||0} дошли до КЭП</span></div></div>${gap}<div class="section-title">По каналам</div><div class="channels">${channels||'<div class="message">Нет данных по каналам.</div>'}</div><div class="section-title">Meta: таргетологи → кабинеты → кампании → креативы</div><div class="marketing">${marketingRows(data.marketing||[])}</div>${otherBlock}</div>`;renderPaidProjects()}

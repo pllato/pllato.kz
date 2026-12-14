@@ -10764,7 +10764,7 @@ function leadAnalyticsMetaAdDetail(payload) {
 // сохраняется в D1, поэтому последующие отчёты не зависят от ответа Meta.
 async function getLeadAnalyticsMetaAdDetails(env, rows) {
   const adIds = [...new Set((rows || [])
-    .filter((row) => ['META_AD', 'META_LEAD_AD'].includes(String(row.source_id || '').toUpperCase()))
+    .filter((row) => ['META_AD', 'META_LEAD_AD', 'PLLATO_SITE'].includes(String(row.source_id || '').toUpperCase()))
     .map((row) => String(row.meta_ad_id || '').trim())
     .filter(Boolean))].slice(0, 200);
   const details = new Map();
@@ -10834,12 +10834,14 @@ function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null, { strictMar
   const custom = leadAnalyticsObject(row.custom_fields);
   const website = leadAnalyticsObject(custom.attribution);
   const enriched = enrichedMetaAd || {};
+  const websiteCampaign = leadAnalyticsText(website.utm_campaign, website.utmCampaign);
+  const instagramWebsite = leadAnalyticsText(website.utm_source, website.utmSource).toLowerCase();
   const sourceId = leadAnalyticsText(row.source_id).toUpperCase();
   const sourceDescription = leadAnalyticsText(row.source_description);
   const adId = leadAnalyticsText(row.meta_ad_id, meta.adId, custom.adId, custom.ad_id);
   const campaign = leadAnalyticsText(
     enriched.campaignName, meta.campaignName, custom.campaignName, custom.campaign_name,
-    website.utm_campaign, website.utmCampaign,
+    websiteCampaign,
   );
   const adName = leadAnalyticsText(
     enriched.adName, custom.adName, custom.ad_name, meta.description, meta.title,
@@ -10862,6 +10864,9 @@ function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null, { strictMar
   if (sourceId === 'META_LEAD_AD' || /facebook.*лид|lead ads?/i.test(sourceDescription)) {
     channelKey = 'facebook_lead_ads';
     channelLabel = 'Facebook Lead Ads';
+  } else if (sourceId === 'PLLATO_SITE' && ['ig', 'instagram'].includes(instagramWebsite)) {
+    channelKey = 'instagram_website';
+    channelLabel = 'Instagram → сайт';
   } else if (sourceId === 'META_AD' || /instagram/i.test(sourceDescription) || (adId && meta.adId)) {
     channelKey = 'instagram_whatsapp';
     channelLabel = 'Instagram -> WhatsApp';
@@ -10910,7 +10915,8 @@ function resolveLeadAnalyticsAttribution(row, enrichedMetaAd = null, { strictMar
     sourceKey,
     sourceLabel,
     campaign: cleanCampaign,
-    campaignId: leadAnalyticsText(enriched.campaignId, meta.campaignId, custom.campaignId, custom.campaign_id),
+    campaignId: leadAnalyticsText(enriched.campaignId, meta.campaignId, custom.campaignId, custom.campaign_id,
+      /^\d+$/.test(websiteCampaign) ? websiteCampaign : ''),
     adName: cleanAdName,
     adset: leadAnalyticsLabel(adset, 120),
     adsetId: leadAnalyticsText(enriched.adsetId, custom.adsetId, custom.adset_id),

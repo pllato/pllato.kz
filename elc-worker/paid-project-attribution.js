@@ -6,11 +6,38 @@ const historicalLinks = new Map([
   ['skala_crm', 'deal_wa_mqdzi2p80kqw'],
   ['magister_crm_azat', 'deal_local_28sn4cdv'],
   ['kunduzay_clinic', 'deal_site_af32c141-de8e-486e-8cce-59cb571a1c21'],
+  ['fourtech_flow', 'deal_meta_1621733552818793'],
+  ['timur_bubnovsky', 'deal_meta_1627052528922923'],
+  ['imghub', 'deal_local_c6w46zcw'],
+  ['imghub_shop', 'deal_local_c6w46zcw'],
+  ['stroy_planfakt', 'deal_local_6odc39xl'],
+  ['rl_fondy', 'deal_wa_mq1q65g1zzb9'],
+  ['rl_consulting', 'deal_wa_mq1q65g1zzb9'],
+  ['pllato_crm', 'deal_wa_mpy4a75lzzj5'],
+  ['rustem_tucino', 'deal_site_39f942af-9b73-4a41-95dc-7c0494716a0f'],
+  ['kanaly_daulet', 'deal_site_1def7b8b-489b-46d0-89d7-b16c5d1bd243'],
+  ['magistral_rail', 'deal_local_kb6oary1'],
+  ['azam_zavod', 'deal_local_v2swn1x2'],
+]);
+
+// Confirmed answers about acquisition. The CRM may record a later contact channel.
+const confirmedSources = new Map([
+  ['imghub', 'SEO сайт'],
+  ['imghub_shop', 'SEO сайт'],
+  ['stroy_planfakt', 'Екатерина · база'],
+  ['rl_fondy', 'Екатерина · база'],
+  ['rl_consulting', 'Екатерина · база'],
+  ['pllato_crm', 'Екатерина · база'],
+  ['nedvizhimost_crm', 'Поиск · Google или Яндекс'],
+  ['nedvizhimost_tasks', 'Поиск · Google или Яндекс'],
+  ['polisterol_beton', 'Знакомство или исходящий контакт'],
+  ['kanaly_daulet', 'Знакомство или исходящий контакт'],
 ]);
 
 const publicChannels = new Map([
   ['facebook_lead_ads', 'Facebook Lead Ads'],
   ['instagram_whatsapp', 'Instagram → WhatsApp'],
+  ['instagram_website', 'Instagram → сайт'],
   ['website', 'Сайт Pllato'],
   ['whatsapp', 'WhatsApp'],
   ['youtube', 'YouTube'],
@@ -83,7 +110,10 @@ export async function loadPaidProjectAttribution(env, pipelineId) {
   return { projects, deals };
 }
 
-function attributionGroup(attribution, hasDeal) {
+function attributionGroup(attribution, hasDeal, confirmedSource) {
+  if (confirmedSource) return {
+    key: `confirmed:${confirmedSource}`, label: confirmedSource, kind: 'channel',
+  };
   if (!hasDeal) return { key: 'unlinked', label: 'Без связи со сделкой', kind: 'unlinked' };
   const channelKey = attribution?.channelKey;
   const channel = publicChannels.get(channelKey) || (channelKey?.startsWith('source:') ? 'Другой источник CRM' : '');
@@ -95,7 +125,7 @@ function attributionGroup(attribution, hasDeal) {
   if (campaign || campaignId) return {
     key: campaignId ? JSON.stringify(['campaign', account, campaignId])
       : JSON.stringify(['name', account, channelKey, campaign.toLocaleLowerCase('ru')]),
-    label: campaign || `Кампания ${campaignId}`, channel, account, manager, kind: 'campaign',
+    label: campaign && campaign !== campaignId ? campaign : `Кампания ${campaignId}`, channel, account, manager, kind: 'campaign',
   };
   if (channel || account) return {
     key: JSON.stringify(['channel', channelKey, account]),
@@ -119,6 +149,7 @@ export function summarizePaidProjects({ projects, deals }, resolveAttribution, s
 
   function summarize(inRange) {
     const groups = new Map();
+    const creatives = new Map();
     let paidProjects = 0;
     let identifiedClients = 0;
     let linkedProjects = 0;
@@ -128,10 +159,13 @@ export function summarizePaidProjects({ projects, deals }, resolveAttribution, s
       if (!inRange(entry.firstPaidAt)) continue;
       const acquisition = firstByCustomer.get(entry.customerKey) || entry;
       const attribution = acquisition.deal ? resolveAttribution(acquisition.deal) : null;
-      const { key, ...labels } = attributionGroup(attribution, Boolean(acquisition.deal));
+      const confirmedSource = confirmedSources.get(acquisition.id) || confirmedSources.get(entry.id);
+      const { key, ...labels } = attributionGroup(attribution, Boolean(acquisition.deal), confirmedSource);
       if (!groups.has(key)) groups.set(key, { ...labels, projects: 0, clients: 0 });
       const group = groups.get(key);
-      if (group.label.startsWith('Кампания ') && attribution?.campaign) group.label = attribution.campaign;
+      if (group.label.startsWith('Кампания ') && attribution?.campaign && attribution.campaign !== attribution.campaignId) {
+        group.label = attribution.campaign;
+      }
       group.projects++;
       paidProjects++;
       if (entry.customerKey && acquisition === entry) {
@@ -140,13 +174,26 @@ export function summarizePaidProjects({ projects, deals }, resolveAttribution, s
       }
       if (entry.deal) linkedProjects++;
       if (group.kind === 'campaign') projectsWithCampaign++;
+      if (!confirmedSource && attribution?.adId) {
+        const { adId, adName, campaign, marketingAccount } = attribution;
+        if (!creatives.has(adId)) creatives.set(adId, {
+          adId, label: adName && adName !== adId ? adName : `Объявление ${adId}`,
+          campaign: campaign || '', account: marketingAccount || '', projects: 0, clients: 0,
+        });
+        const creative = creatives.get(adId);
+        creative.projects++;
+        if (entry.customerKey && acquisition === entry) creative.clients++;
+      }
     }
 
     const rows = [...groups.values()].sort((a, b) => (
       Number(b.kind === 'campaign') - Number(a.kind === 'campaign') ||
       b.clients - a.clients || b.projects - a.projects || a.label.localeCompare(b.label, 'ru')
     ));
-    return { paidProjects, identifiedClients, linkedProjects, projectsWithCampaign, rows };
+    const creativeRows = [...creatives.values()].sort((a, b) => (
+      b.clients - a.clients || b.projects - a.projects || a.label.localeCompare(b.label, 'ru')
+    ));
+    return { paidProjects, identifiedClients, linkedProjects, projectsWithCampaign, rows, creativeRows };
   }
 
   return {
