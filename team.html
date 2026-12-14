@@ -3490,12 +3490,14 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 
 <!-- Firebase SDK -->
 <link rel="stylesheet" href="/app/elc/astana.css?v=4">
+<link rel="stylesheet" href="/app/elc/arrivals.css?v=20261214">
 <script type="module">
 import {compactAstanaCard,fitAstanaBoard} from '/app/astana-kanban.js?v=20261127';
 import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel} from '/app/deal-wa-meta.js?v=1';
 import {bindDealWaTools,messageToolsHtml} from '/app/deal-wa-tools.js?v=20261130-composer';
 let astanaCompact=true;try{astanaCompact=localStorage.getItem('pllato:astana-density')!=='comfortable';}catch{}
 import {createAstana,ASTANA} from '/app/elc/astana.js?v=4';
+import {createArrivalsReport} from '/app/elc/arrivals.js?v=20261214';
 import {stagePalette} from '/app/elc/stage-colors.js';
 import {CALLBACK_PIPELINE,CALLBACK_MARK,callbackEvents} from '/app/elc/callbacks.js';
 function dealStageColor(stage,pipelineId=dealsState.activePipelineId){return pipelineId===ASTANA?stagePalette(stage).color:stage?.semantics==='S'?'#3fd88e':stage?.semantics==='F'?'#f05975':'#a87fff';}
@@ -10360,7 +10362,23 @@ async function archivePipelineFromTab(pipelineId, pipelineName) {
   }
 }
 
+let astanaArrivalsReport;
+function openAstanaArrivals() {
+  if (!astanaArrivalsReport) astanaArrivalsReport = createArrivalsReport({
+    load: async (query, signal) => {
+      const token = await fbAuth.currentUser.getIdToken();
+      const response = await fetch(WORKER_BASE_URL + '/api/astana/arrivals?' + query, {headers:{Authorization:'Bearer ' + token}, signal});
+      const report = await response.json();
+      if (!response.ok) throw Error(report.error || 'Не удалось загрузить заявки');
+      return report;
+    },
+    stageName:id => getStagesSorted().find(stage => stage.statusId === id)?.name || '',
+    openItem:item => openDealCard(item.id),
+  });
+  astanaArrivalsReport.open();
+}
 function attachPipelineTabHandlers(el) {
+  el.querySelectorAll('[data-astana-arrivals]').forEach(button => {button.onclick = openAstanaArrivals;});
   el.querySelectorAll('[data-astana-access]').forEach(button=>{button.onclick=()=>openAstanaPipelineSettings(button);});
   el.querySelectorAll('.pipe-tab[data-pipeline-id]').forEach(b => {
     b.addEventListener('click', (e) => {
@@ -10451,6 +10469,7 @@ function renderDealsLayoutPaged(el) {
 
     <div class="tb">
       ${astanaPipelineAccessButton()}
+      ${dealsState.activePipelineId===ASTANA ? '<button type="button" class="tb-select" data-astana-arrivals>Поступления по дням</button>' : ''}
       <input class="tb-search" id="deal-search" placeholder="🔍 Поиск по названию (Enter)" value="${escapeHtml(dealsState.search)}">
       <select class="tb-select" id="stage-filter">
         <option value="">Все стадии</option>
@@ -10810,6 +10829,7 @@ function renderDealsLayout(el) {
 
     <div class="tb">
       ${astanaPipelineAccessButton()}
+      ${dealsState.activePipelineId===ASTANA ? '<button type="button" class="tb-select" data-astana-arrivals>Поступления по дням</button>' : ''}
       <input class="tb-search" id="deal-search" placeholder="🔍 Поиск по названию..." value="${escapeHtml(dealsState.search)}">
       <select class="tb-select" id="stage-filter">
         <option value="">Все стадии</option>

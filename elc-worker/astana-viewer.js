@@ -1,3 +1,4 @@
+import {astanaArrivals} from './astana-arrivals.js';
 import {astanaAssignees} from './astana-assignees.js';
 import {ASTANA_PIPELINE} from './astana-admissions.js';
 export const VIEWER_CONFIG_KEY='security:restrictedViewers';
@@ -24,7 +25,9 @@ export async function handleAstanaViewer(request,env,claims,profile,json){
  const user=await env.DB.prepare('SELECT uid,email,name,active FROM users WHERE uid=? AND lower(email)=?').bind(profile.uid,String(claims.email||'').toLowerCase()).first();
  if(!user||user.active!==1)return json({error:'Доступ приостановлен'},403,request);
  if(new URL(request.url).pathname==='/api/me')return json({ok:true,isLinked:true,role:'viewer',readOnly:true,viewerUrl:'/astana-view.html',canonicalUid:user.uid,email:user.email,needsPhone:false,profile:{uid:user.uid,name:user.name},orgPerms:{pipelineIds:[ASTANA_PIPELINE],dealScope:'all',viewAllPipelineIds:[ASTANA_PIPELINE]}},200,request);
- const url=new URL(request.url),q=(url.searchParams.get('q')||'').trim().slice(0,200),stage=(url.searchParams.get('stage')||'').slice(0,100);
+ const url=new URL(request.url);
+ if(url.searchParams.get('report')==='arrivals')return astanaArrivals(request,env,json,ASTANA_PIPELINE);
+ const q=(url.searchParams.get('q')||'').trim().slice(0,200),stage=(url.searchParams.get('stage')||'').slice(0,100);
  const offset=Math.max(0,Math.min(50000,parseInt(url.searchParams.get('offset'),10)||0));
  const pipeline=await env.DB.prepare('SELECT id,name,stages FROM pipelines WHERE id=?').bind(ASTANA_PIPELINE).first();
  const where=['d.pipeline_id=?',"COALESCE(d.stage_id,'')!='__ARCHIVED__'"],args=[ASTANA_PIPELINE];
