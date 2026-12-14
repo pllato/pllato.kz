@@ -100,7 +100,7 @@ body.edit .content[contenteditable="true"]{outline:2px dashed #b9cfc6;outline-of
 .edit-hint{background:var(--accL);border:1px solid #cfe2da;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 @media (max-width:860px){
  .wrap{grid-template-columns:1fr;gap:0}
- nav.side{display:none;position:fixed;top:56px;left:0;right:0;bottom:0;z-index:30;background:var(--paper);max-height:none;padding:16px 18px 60px;border-top:1px solid var(--line)}
+ nav.side{display:none;position:fixed;top:56px;left:0;right:0;bottom:0;z-index:30;background:var(--paper);align-self:stretch;max-height:none;overscroll-behavior:contain;padding:16px 18px 60px;border-top:1px solid var(--line)}
  body.navopen nav.side{display:block}
  .menu-btn{display:inline-block}
  h1.t{font-size:26px}
@@ -114,6 +114,6 @@ body.edit .content[contenteditable="true"]{outline:2px dashed #b9cfc6;outline-of
 <body>
 <div id="root"><div class="lock"><div class="mark">P</div><h1>Курс продаж</h1><p class="muted">Загрузка…</p></div></div>
 <script src="kurs-prodazhi-data.js?v=20261214-materials"></script>
-<script src="kurs-prodazhi.js?v=20261214-registration"></script>
+<script src="kurs-prodazhi.js?v=20261214-menu-scroll"></script>
 </body>
 </html>

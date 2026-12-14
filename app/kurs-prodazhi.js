@@ -15,6 +15,7 @@
   var access = null, queueKey = null;
   var queue = {};           // неотправленные изменения прогресса
   var timer = null, srv = null, editing = false;
+  var menuScrollTop = 0;
 
   /* ---------- утилиты ---------- */
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]; }); };
@@ -206,6 +207,8 @@
 
   /* ---------- каркас ---------- */
   function frame(sideHtml, mainHtml) {
+    var previousMenu = document.getElementById('side');
+    if (previousMenu && previousMenu.clientHeight) menuScrollTop = previousMenu.scrollTop;
     var who = MODE === 'trainee' ? esc((prof(ME) || {}).name || 'Стажёр') + ' · ' + esc(K.roles[(prof(ME) || {}).role] || '') : 'Наставник' + (VIEW ? ' · смотрит: ' + esc((prof(VIEW) || {}).name || '') : '');
     root.innerHTML = '<div class="top"><div class="top-in">' +
       '<button class="btn ghost sm menu-btn" id="menu">Меню</button>' +
@@ -214,9 +217,26 @@
       (MODE === 'mentor' ? '<a class="btn ghost sm" href="#/mentor">Кабинет наставника</a>' : '') +
       (MODE === 'mentor' ? '<button class="btn ghost sm" id="logout">Выйти</button>' : '') +
       '</div></div><div class="wrap"><nav class="side" id="side">' + sideHtml + '</nav><main id="main">' + mainHtml + '</main></div>';
-    var m = document.getElementById('menu'); if (m) m.onclick = function () { var h = document.querySelector('.top').getBoundingClientRect().bottom; document.getElementById('side').style.top = Math.max(0, Math.round(h)) + 'px'; document.body.classList.toggle('navopen'); m.textContent = document.body.classList.contains('navopen') ? 'Закрыть' : 'Меню'; };
+    var menu = document.getElementById('side');
+    var toggle = document.getElementById('menu');
+    menu.scrollTop = menuScrollTop;
+    toggle.onclick = function () {
+      if (document.body.classList.contains('navopen')) menuScrollTop = menu.scrollTop;
+      menu.style.top = Math.max(0, Math.round(document.querySelector('.top').getBoundingClientRect().bottom)) + 'px';
+      var open = document.body.classList.toggle('navopen');
+      toggle.textContent = open ? 'Закрыть' : 'Меню';
+      if (open) menu.scrollTop = menuScrollTop;
+    };
     var lo = document.getElementById('logout'); if (lo) lo.onclick = function () { try { sessionStorage.removeItem('kurs_admin_pw'); } catch (e) {} location.hash = ''; location.reload(); };
-    document.querySelectorAll('#side a').forEach(function (a) { a.addEventListener('click', function () { document.body.classList.remove('navopen'); }); });
+    menu.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        menuScrollTop = menu.scrollTop;
+        if (document.body.classList.contains('navopen')) {
+          document.body.classList.remove('navopen');
+          toggle.textContent = 'Меню';
+        }
+      });
+    });
     window.scrollTo(0, 0);
   }
   function side(t, cur) {
