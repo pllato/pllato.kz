@@ -15,37 +15,38 @@ function fixture(t) {
   db.exec('CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
   const insert = db.prepare('INSERT INTO kv VALUES (?,?)');
   insert.run(progress, JSON.stringify({answers:{
-    ['t.'+trainee.id+'.p']: {name:'Ученик', token:trainee.token},
+    ['t.'+trainee.id+'.p']: {name:'Ученик', token:trainee.token, role:'lead'},
     ['t.'+other.id+'.p']: {name:'Другой', token:other.token},
-    ['t.'+other.id+'.l.d1']: 'previous-progress',
+    ['t.'+other.id+'.l.d1-welcome']: 'previous-progress',
   }}));
-  insert.run(content,JSON.stringify({answers:{'c.d1':'existing-edit'}}));
+  insert.run(content,JSON.stringify({answers:{'c.d1-welcome':'existing-edit'}}));
   const env = {
     DB:{prepare(sql){ return {bind(...args){return {
       async first(){return db.prepare(sql).get(...args);},
+      async all(){return {results:db.prepare(sql).all(...args)};},
       async run(){return {meta:db.prepare(sql).run(...args)};},
-    };}};}},
+    };}};},async batch(stmts){return Promise.all(stmts.map(stmt=>stmt.run()));}},
     SALES_COURSE_HR:{async fetch(_url,init){const valid=JSON.parse(init.body).password===admin.password;
       return Response.json({ok:valid},{status:valid?200:401});
     }},
   };
-  const call = (auth,action,patch,name) => handleSalesCourse(new Request('https://course.test/api/sales-course',{
-    method:'POST',body:JSON.stringify({...auth,action,patch,name}),
+  const call = (auth,action,patch,name,cursor) => handleSalesCourse(new Request('https://course.test/api/sales-course',{
+    method:'POST',body:JSON.stringify({...auth,action,patch,name,cursor}),
   }),env,(value,status)=>Response.json(value,{status}));
   return {call};
 }
 
 test('A trainee can only read and update their own progress and cannot edit course content',async t=>{
   const {call}=fixture(t);
-  const p = 't.'+trainee.id+'.p', l = 't.'+trainee.id+'.l.d1';
+  const p = 't.'+trainee.id+'.p', l = 't.'+trainee.id+'.l.d1-welcome';
   const existing=await (await call(trainee,'read')).json();
-  assert.deepEqual(existing.progress,{[p]:{name:'Ученик'}});
-  assert.equal(existing.content['c.d1'],'existing-edit');
+  assert.deepEqual(existing.progress,{[p]:{name:'Ученик', role:'lead'}});
+  assert.equal(existing.content['c.d1-welcome'],'existing-edit');
   assert.equal((await call({},'read')).status,401);
   assert.equal((await call({...trainee,token:other.token},'read')).status,401);
-  assert.equal((await call(trainee,'content',{'c.d1':'modified'})).status,403);
+  assert.equal((await call(trainee,'content',{'c.d1-welcome':'modified'})).status,403);
   assert.equal((await call(trainee,'progress',{[p]:null})).status,403);
-  assert.equal((await call(trainee,'progress',{['t.'+other.id+'.l.d1']:null,[l]:'spoof'})).status,403);
+  assert.equal((await call(trainee,'progress',{['t.'+other.id+'.l.d1-welcome']:null,[l]:'spoof'})).status,403);
   assert.equal((await call(trainee,'progress',{[l]:'completed'})).status,200);
   assert.equal((await (await call(trainee,'read')).json()).progress[l],'completed');
 });
@@ -57,11 +58,11 @@ test('An HR admin can create and revoke invitations and edit original saved cont
   assert.equal((await call(admin,'progress',{[p]:{name:'Новый',token}})).status,200);
   assert.equal((await call({id,token},'read')).status,200);
   const edits=await Promise.all([
-    call(admin,'content',{'c.d1':'updated'}),
-    call(admin,'content',{'ct.d2':'title'}),
+    call(admin,'content',{'c.d1-welcome':'updated'}),
+    call(admin,'content',{'ct.d2-product':'title'}),
   ]);
   assert.deepEqual(edits.map(res=>res.status),[200,200]);
-  assert.deepEqual((await (await call(admin,'read')).json()).content,{'c.d1':'updated','ct.d2':'title'});
+  assert.deepEqual((await (await call(admin,'read')).json()).content,{'c.d1-welcome':'updated','ct.d2-product':'title'});
   assert.equal((await call(admin,'progress',{[p]:{name:'Новый',token,removed:'now'}})).status,200);
   assert.equal((await call({id,token},'read')).status,401);
   assert.ok(isSalesCourseRecord(progress.slice(6)));
@@ -72,7 +73,7 @@ test('An HR admin can create and revoke invitations and edit original saved cont
 
 test('A blank invitation is registered once and the resulting name and progress are visible to the admin',async t=>{
   const {call}=fixture(t);
-  const id='0000000c',token='c'.repeat(32),key='t.'+id+'.p',lesson='t.'+id+'.l.d1';
+  const id='0000000c',token='c'.repeat(32),key='t.'+id+'.p',lesson='t.'+id+'.l.d1-welcome';
   const invite={id,token};
   assert.equal((await call(admin,'progress',{[key]:{name:'',role:'both',registrationPending:true,token}})).status,200);
   assert.deepEqual(await (await call(invite,'read')).json(),{ok:true,registrationPending:true});
@@ -91,4 +92,53 @@ test('A blank invitation is registered once and the resulting name and progress 
   const report=(await (await call(admin,'read')).json()).progress;
   assert.equal(report[key].name,registered.name);
   assert.equal(report[lesson],'completed');
+});
+
+
+test('Roles filter lessons, tasks, quiz questions and edited content while preserving question positions',async t=>{
+  const {call}=fixture(t);
+  const host={id:'0000000c',token:'c'.repeat(32)}, both={id:'0000000d',token:'d'.repeat(32)};
+  await call(admin,'progress',{
+    ['t.'+host.id+'.p']:{name:'Host',token:host.token,role:'host'},
+    ['t.'+both.id+'.p']:{name:'Both',token:both.token,role:'both'},
+  });
+  await call(admin,'content',{'c.d3-zoom':'host edit','c.d3-script':'lead edit'});
+  const leadData=await (await call(trainee,'read')).json();
+  const hostData=await (await call(host,'read')).json();
+  const bothData=await (await call(both,'read')).json();
+  const dayThree=data=>data.course.days.find(d=>d.id==='d3');
+  assert.equal(dayThree(leadData).quiz[1],null);
+  assert.equal(dayThree(hostData).quiz[2],null);
+  assert.equal(dayThree(hostData).tasks[0],null);
+  const lessonIds=data=>dayThree(data).lessons.map(l=>l.id);
+  assert.ok(lessonIds(leadData).includes('d3-script'));
+  assert.ok(!lessonIds(leadData).includes('d3-zoom'));
+  assert.ok(!lessonIds(hostData).includes('d3-script'));
+  assert.ok(lessonIds(hostData).includes('d3-zoom'));
+  assert.ok(['d3-zoom','d3-script'].every(id=>lessonIds(bothData).includes(id)));
+  assert.equal(leadData.content['c.d3-zoom'],undefined);
+  assert.equal(hostData.content['c.d3-zoom'],'host edit');
+  assert.equal((await call(trainee,'progress',{['t.'+trainee.id+'.l.d3-zoom']:'now'})).status,403);
+});
+
+test('Named editors can edit both roles, lack trainee access, and produce a super-admin-only audit',async t=>{
+  const {call}=fixture(t);
+  const editor={id:'0000000e',token:'e'.repeat(32)}, key='t.'+editor.id+'.p';
+  const profile={name:'Ирина',role:'editor',token:editor.token};
+  assert.equal((await call(admin,'progress',{[key]:profile})).status,200);
+  const data=await (await call(editor,'read')).json();
+  assert.equal(data.mode,'editor');
+  assert.deepEqual(data.progress,{});
+  assert.ok(data.course.days[2].lessons.some(l=>l.id==='d3-zoom'));
+  assert.ok(data.course.days[2].lessons.some(l=>l.id==='d3-script'));
+  assert.equal((await call(editor,'audit')).status,403);
+  assert.equal((await call(editor,'progress',{[key]:null})).status,403);
+  assert.equal((await call(editor,'content',{'c.d1-welcome':'new text'})).status,200);
+  assert.equal((await call(editor,'content',{'c.d1-welcome':'new text'})).status,200);
+  const audit=await (await call(admin,'audit')).json();
+  assert.equal(audit.entries.length,1);
+  assert.deepEqual(audit.entries[0].actor,{id:editor.id,name:'Ирина',role:'editor'});
+  assert.deepEqual(audit.entries[0].changes,[{field:'c.d1-welcome',before:'existing-edit',after:'new text'}]);
+  assert.equal((await call(admin,'progress',{[key]:{...profile,removed:'now'}})).status,200);
+  assert.equal((await call(editor,'content',{'c.d1-welcome':'revoked'})).status,403);
 });
