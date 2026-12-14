@@ -29,10 +29,10 @@
   function status(t, cls) { var s = document.getElementById('st'); if (s) { s.textContent = t; s.className = 'st ' + (cls || ''); } }
 
   /* ---------- сервер ---------- */
-  async function courseRequest(auth, action, patch) {
+  async function courseRequest(auth, action, patch, name) {
     var response = await fetch(API, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ action: action, patch: patch }, auth)),
+      body: JSON.stringify(Object.assign({ action: action, patch: patch, name: name }, auth)),
     });
     var data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка доступа к курсу'), { status: response.status });
@@ -160,6 +160,26 @@
       lockScreen(silent && e.status === 401 ? '' : e.message);
     }
   }
+  function registerTrainee(auth) {
+    root.innerHTML = '<form class="lock" id="register"><div class="mark">P</div><h1>Курс продаж Pllato</h1>' +
+      '<p>Укажите имя и фамилию. Наставник увидит их в отчёте об обучении.</p>' +
+      '<label for="full-name">Имя и фамилия</label><input id="full-name" name="name" autocomplete="name" maxlength="80" required>' +
+      '<button type="submit" class="btn">Начать обучение</button><p class="err" role="status"></p></form>';
+    var form = document.getElementById('register');
+    form.onsubmit = async function (event) {
+      event.preventDefault();
+      var button = form.querySelector('button'), error = form.querySelector('.err');
+      button.disabled = true;
+      error.textContent = '';
+      try {
+        await courseRequest(auth, 'register', undefined, form.elements.namedItem("name").value);
+        openCourse(auth, 'trainee', await courseRequest(auth, 'read'));
+      } catch (e) {
+        error.textContent = e.message;
+        button.disabled = false;
+      }
+    };
+  }
   async function boot() {
     var qs = new URLSearchParams(location.search);
     var t = qs.get('t'), a = qs.get('a');
@@ -173,7 +193,8 @@
     if (me && me.t && me.a) {
       try {
         var auth = { id: me.t, token: me.a };
-        return openCourse(auth, 'trainee', await courseRequest(auth, 'read'));
+        var data = await courseRequest(auth, 'read');
+        return data.registrationPending ? registerTrainee(auth) : openCourse(auth, 'trainee', data);
       } catch (e) {
         if (e.status === 401) lsSet('me', null);
         return lockScreen(e.message);
@@ -401,28 +422,26 @@
       var s = stats(p.tid);
       var pills = K.days.map(function (d) { var q = quiz(p.tid, d.id); return '<span class="pill ' + (q && q.passed ? 'ok' : (q ? 'bad' : '')) + '" title="День ' + d.n + (q ? ': ' + q.best + '%' : '') + '">' + d.n + '</span>'; }).join(' ') +
         ' <span class="pill ' + (s.fin && s.fin.passed ? 'ok' : '') + '">Итог</span>';
-      return '<tr><td><a href="#/t/' + p.tid + '"><b>' + esc(p.name) + '</b></a><div class="muted" style="font-size:12px">' + esc(K.roles[p.role] || '') + '</div></td>' +
+      return '<tr><td><a href="#/t/' + p.tid + '"><b>' + esc(p.name || 'Приглашение без имени') + '</b></a><div class="muted" style="font-size:12px">' + esc(K.roles[p.role] || '') + '</div></td>' +
         '<td class="hide-m">' + esc(p.mentor || '—') + '<div class="muted" style="font-size:12px">старт ' + fmtD(p.start) + '</div></td>' +
         '<td><div class="bar" style="width:90px"><i style="width:' + s.pct + '%"></i></div><span style="font-size:12px">' + s.pct + '% · уроков ' + s.lessons + '/' + s.lessonsTotal + '</span></td>' +
-        '<td class="hide-m">' + pills + '</td><td>' + esc(s.stuck) + '<div class="muted" style="font-size:12px">активность ' + fmt(s.last) + '</div></td>' +
+        '<td class="hide-m">' + pills + '</td><td>' + (p.registrationPending ? 'Ожидает регистрации' : esc(s.stuck)) + '<div class="muted" style="font-size:12px">активность ' + fmt(s.last) + '</div></td>' +
         '<td><button class="btn ghost sm" data-copy="' + p.tid + '">Ссылка</button></td></tr>';
     }).join('');
     var body = '<div class="crumbs">Кабинет наставника</div><h1 class="t">Стажёры</h1>' +
-      '<div class="box"><h2>Добавить стажёра</h2><div class="form">' +
-      '<input id="fName" aria-label="Имя и фамилия" placeholder="Имя и фамилия">' +
-      '<select id="fRole"><option value="lead">Лид-менеджер</option><option value="host">Ведущий встреч (хантер)</option><option value="both">Обе роли</option></select>' +
+      '<div class="box"><h2>Пригласить стажёра</h2><p class="muted">Создайте отдельную ссылку для каждого стажёра. При первом входе он укажет имя и фамилию.</p><div class="form">' +
+      '<select id="fRole"><option value="lead">Лид-менеджер</option><option value="host">Ведущий встреч (хантер)</option><option value="both" selected>Обе роли</option></select>' +
       '<input id="fMentor" placeholder="Наставник">' +
       '<input id="fStart" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
-      '<div class="actions" style="margin-top:12px;padding-top:0;border:0"><button class="btn acc" id="add">Создать и получить ссылку</button><a class="btn ghost" href="#/home">Посмотреть курс глазами стажёра</a></div><div id="newlink"></div></div>' +
+      '<div class="actions" style="margin-top:12px;padding-top:0;border:0"><button class="btn acc" id="add">Создать личную ссылку</button><a class="btn ghost" href="#/home">Посмотреть курс глазами стажёра</a><button class="btn ghost" id="refresh-report">Обновить отчёт</button></div><div id="newlink"></div></div>' +
       (list.length ? '<table class="grid-t"><tr><th>Стажёр</th><th class="hide-m">Наставник</th><th>Прогресс</th><th class="hide-m">Тесты по дням</th><th>Где сейчас</th><th></th></tr>' + rows + '</table>' : '<p class="muted">Стажёров пока нет. Добавьте первого — он получит личную ссылку на курс.</p>') +
       '<p class="muted" style="font-size:13px;margin-top:14px">Стажёр по личной ссылке видит уроки, проходит тесты и сохраняет свой прогресс. Кнопка «Ссылка» копирует его приглашение.</p>';
     frame(side(null, ''), body);
     var add = document.getElementById('add');
     add.onclick = async function () {
-      var name = document.getElementById('fName').value.trim(); if (!name) { document.getElementById('fName').focus(); return; }
       add.disabled = true;
       var tid = rid(4), token = rid(16);
-      var p = { name: name.slice(0, 80), role: document.getElementById('fRole').value, mentor: document.getElementById('fMentor').value.trim().slice(0, 80), start: document.getElementById('fStart').value, token: token, created: new Date().toISOString() };
+      var p = { name: '', registrationPending: true, role: document.getElementById('fRole').value, mentor: document.getElementById('fMentor').value.trim().slice(0, 80), start: document.getElementById('fStart').value, token: token, created: new Date().toISOString() };
       var key = 't.' + tid + '.p', patch = {};
       patch[key] = p;
       try {
@@ -431,12 +450,24 @@
         if (!add.isConnected) return;
         mentorPage();
         var invite = link(tid, token);
-        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0"><b>' + esc(name) + '</b> добавлен(а). Ссылка для стажёра</p><div class="linkbox">' + esc(invite) + '</div>';
+        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0">Личная ссылка для стажёра</p><div class="linkbox">' + esc(invite) + '</div>';
         copy(invite);
       } catch (e) {
         if (!add.isConnected) return;
         document.getElementById('newlink').textContent = 'Ссылка не создана. ' + e.message;
         add.disabled = false;
+      }
+    };
+    document.getElementById('refresh-report').onclick = async function (event) {
+      var button = event.currentTarget;
+      button.disabled = true;
+      try {
+        var data = await courseRequest(access, 'read');
+        P = data.progress;
+        C = data.content;
+        if (button.isConnected) mentorPage();
+      } catch (e) {
+        if (button.isConnected) { status(e.message, 'err'); button.disabled = false; }
       }
     };
     document.querySelectorAll('[data-copy]').forEach(function (b) {
@@ -447,7 +478,7 @@
   function traineePage(tid) {
     var p = prof(tid); if (!p) { location.hash = '#/mentor'; return; }
     var s = stats(tid);
-    var body = '<div class="crumbs"><a href="#/mentor">Кабинет наставника</a> / стажёр</div><h1 class="t">' + esc(p.name) + '</h1>' +
+    var body = '<div class="crumbs"><a href="#/mentor">Кабинет наставника</a> / стажёр</div><h1 class="t">' + esc(p.name || 'Приглашение без имени') + '</h1>' +
       '<div class="box"><table class="tbl" style="margin:0"><tr><td>Роль</td><td>' + esc(K.roles[p.role] || '') + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Прогресс</td><td><b>' + s.pct + '%</b> · уроков ' + s.lessons + ' из ' + s.lessonsTotal + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr><tr><td>Последняя активность</td><td>' + fmt(s.last) + '</td></tr><tr><td>Личная ссылка</td><td><div class="linkbox" style="margin:0">' + esc(link(tid, p.token)) + '</div></td></tr></table></div>';
     K.days.concat([{ id: 'final', n: 'Итог', title: 'Итоговая аттестация', lessons: [], tasks: K.finalTasks }]).forEach(function (d) {
       var q = quiz(tid, d.id), tk = tasks(tid, d.id);
@@ -459,7 +490,7 @@
     body += '<div class="actions"><button class="btn ghost" id="rm">Убрать стажёра из списка</button></div>';
     frame(side(tid, ''), body);
     document.getElementById('rm').onclick = async function (event) {
-      if (!confirm('Убрать ' + p.name + ' из списка? Его ссылка перестанет работать.')) return;
+      if (!confirm('Убрать ' + (p.name || 'приглашение') + ' из списка? Его ссылка перестанет работать.')) return;
       var np = Object.assign({}, p, { removed: new Date().toISOString() });
       var button = event.currentTarget, key = 't.' + tid + '.p', patch = {};
       patch[key] = np; button.disabled = true;
