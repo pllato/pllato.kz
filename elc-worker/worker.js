@@ -179,7 +179,9 @@ async function verifySupportedToken(token, env) {
 const VERIFIED_REQUEST_CLAIMS = new WeakMap();
 async function requestClaims(request,token,env){
   if(VERIFIED_REQUEST_CLAIMS.has(request))return VERIFIED_REQUEST_CLAIMS.get(request);
-  const claims=await verifySupportedToken(token,env);
+  const claims = new URL(request.url).pathname === '/api/sales-course'
+    ? await verifyPllatoAppToken(token, env, 'kurs_prodazhi')
+    : await verifySupportedToken(token, env);
   VERIFIED_REQUEST_CLAIMS.set(request,claims);return claims;
 }
 
@@ -12685,7 +12687,7 @@ export default {
       return handlePublicPllatoLead(request, env);
     }
 
-    if (path === '/api/sales-course') return handleSalesCourse(request, env, json, verifyPllatoAppToken);
+    if (path === '/api/sales-course') return handleSalesCourse(request, env, json, (token) => requestClaims(request, token, env));
     // Анкеты клиентов для ТЗ (app/brief-*.html): без логина, доступ по секретному
     // ключу из ссылки; в коде хранится только SHA-256 ключа (PUBLIC_BRIEFS).
     const publicBriefMatch = path.match(/^\/api\/public\/brief\/([a-z0-9_-]{3,40})$/);
