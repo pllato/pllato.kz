@@ -66,6 +66,14 @@ td.draft{padding:8px 10px}
 .video{position:relative;padding-top:56.25%;margin:10px 0 14px;border-radius:10px;overflow:hidden;background:#000}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .rolebadge{display:inline-block;font:600 12px 'Golos Text',sans-serif;color:var(--gold);border:1px solid #e3d6b3;border-radius:5px;padding:2px 7px;margin-bottom:10px}
+.role-legend{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.rolebadge{margin:0 0 8px}.rolebadge.role-lead{color:#22584b;background:#ecf6f1;border-color:#c5e0d5}.rolebadge.role-host{color:#3d477d;background:#eef0fa;border-color:#d4d9ee}
+.role-legend .rolebadge,.side .rolebadge,.task .rolebadge,.qt .rolebadge{margin:0 0 0 6px;font-size:10px;vertical-align:middle}
+.role-legend .rolebadge{margin:0}
+.editor-list{padding-left:20px}.editor-list li{margin:8px 0}
+.audit-diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.audit-diff pre{font:inherit;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#f6f7f6;padding:10px;border-radius:6px}
+@media(max-width:650px){.audit-diff{grid-template-columns:minmax(0,1fr)}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 16px}
 .box h2{font:700 20px 'PT Serif',serif;margin:0 0 10px}
@@ -113,7 +121,6 @@ body.edit .content[contenteditable="true"]{outline:2px dashed #b9cfc6;outline-of
 </head>
 <body>
 <div id="root"><div class="lock"><div class="mark">P</div><h1>Курс продаж</h1><p class="muted">Загрузка…</p></div></div>
-<script src="kurs-prodazhi-data.js?v=20261214-materials"></script>
-<script src="kurs-prodazhi.js?v=20261214-menu-scroll"></script>
+<script src="kurs-prodazhi.js?v=20261214-roles"></script>
 </body>
 </html>
