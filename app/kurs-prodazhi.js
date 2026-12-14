@@ -101,7 +101,7 @@
     for (var i = 0; i < K.days.length && !stuck; i++) {
       var d = K.days[i];
       var nl = d.lessons.filter(function (l) { return !done(t, l.id); })[0];
-      if (nl) { stuck = 'День ' + d.n + ': «' + nl.title + '»'; break; }
+      if (nl) { stuck = 'День ' + d.n + ': «' + LT(nl) + '»'; break; }
       var q = quiz(t, d.id);
       if (!q || !q.passed) stuck = 'День ' + d.n + ': тест' + (q ? ' (лучший ' + q.best + '%, попыток ' + q.attempts + ')' : '');
     }
@@ -129,6 +129,9 @@
     })(doc.body.firstChild);
     return doc.body.firstChild.innerHTML;
   }
+  function txtVal(k, def) { var v = C[k]; return typeof v === 'string' && v.trim() ? v.trim() : def; }
+  function LT(l) { return txtVal('ct.' + l.id, l.title); }
+  function DT(d) { return txtVal('cd.' + d.id, d.title); }
   function lessonHtml(l) { var v = C['c.' + l.id]; return typeof v === 'string' && v.trim() ? clean(v) : l.html; }
 
   /* ---------- вход ---------- */
@@ -192,9 +195,9 @@
     }
     h += '<a class="it' + (cur === 'home' ? ' cur' : '') + '" href="#/home"><span class="dot' + '"></span>Начало курса</a>';
     K.days.forEach(function (d) {
-      h += '<div class="day"><span>День ' + d.n + ' · ' + esc(d.title) + '</span></div>';
+      h += '<div class="day"><span>День ' + d.n + ' · ' + esc(DT(d)) + '</span></div>';
       d.lessons.forEach(function (l) {
-        h += '<a class="it' + (cur === l.id ? ' cur' : '') + '" href="#/l/' + l.id + '"><span class="dot' + (t && done(t, l.id) ? ' done' : '') + '"></span>' + esc(l.title) + '</a>';
+        h += '<a class="it' + (cur === l.id ? ' cur' : '') + '" href="#/l/' + l.id + '"><span class="dot' + (t && done(t, l.id) ? ' done' : '') + '"></span>' + esc(LT(l)) + '</a>';
       });
       var q = t && quiz(t, d.id);
       h += '<a class="it' + (cur === 'd:' + d.id ? ' cur' : '') + '" href="#/d/' + d.id + '"><span class="dot q' + (q && q.passed ? ' done' : '') + '"></span>Задания и тест дня</a>';
@@ -229,7 +232,7 @@
       body += '<p class="edit-hint">Режим наставника: вы видите курс как стажёр, прогресс не сохраняется. Уроки можно редактировать кнопкой «Редактировать урок».</p>';
     }
     body += '<p class="lead">Пять дней стажировки для лид-менеджера и ведущего встреч. Каждый день: уроки → практические задания → тест (порог ' + K.passPct + '%). После пятого дня — итоговая аттестация.</p>';
-    body += '<table class="tbl"><tr><th>День</th><th>Тема</th><th>Цель</th></tr>' + K.days.map(function (d) { return '<tr><td>' + d.n + '</td><td><a href="#/l/' + d.lessons[0].id + '">' + esc(d.title) + '</a></td><td>' + esc(d.goal) + '</td></tr>'; }).join('') + '</table>';
+    body += '<table class="tbl"><tr><th>День</th><th>Тема</th><th>Цель</th></tr>' + K.days.map(function (d) { return '<tr><td>' + d.n + '</td><td><a href="#/l/' + d.lessons[0].id + '">' + esc(DT(d)) + '</a></td><td>' + esc(d.goal) + '</td></tr>'; }).join('') + '</table>';
     body += '<div class="actions"><a class="btn acc" href="#/l/' + firstOpen(t) + '">' + (t && stats(t).lessons ? 'Продолжить' : 'Начать с первого урока') + '</a></div></div>';
     frame(side(t, 'home'), body);
   }
@@ -241,38 +244,42 @@
     var next = all[idx + 1], nextHref = next && next.d.id === x.d.id ? '#/l/' + next.l.id : '#/d/' + x.d.id;
     var isDone = t && done(t, id);
     var role = x.l.role ? '<span class="rolebadge">Для роли: ' + esc(K.roles[x.l.role]) + '</span>' : '';
-    var body = '<div class="crumbs">День ' + x.d.n + ' · ' + esc(x.d.title) + '</div><h1 class="t">' + esc(x.l.title) + '</h1>' + role +
+    var body = '<div class="crumbs">День ' + x.d.n + ' · <span id="dtitle">' + esc(DT(x.d)) + '</span></div><h1 class="t" id="ltitle">' + esc(LT(x.l)) + '</h1>' + role +
       (MODE === 'mentor' ? '<div class="edit-hint" id="ehint" style="display:none">Режим правки: пишите прямо в тексте. Сохраняется автоматически, правку увидят все стажёры. Чтобы вернуть исходный текст, нажмите «Вернуть исходный».</div>' : '') +
       '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div><div class="actions">';
     if (MODE === 'trainee') body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<button class="btn acc" id="learned">Изучил(а)</button>';
     if (MODE === 'mentor' && VIEW) body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<span class="pill">Ещё не изучено</span>';
     body += '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a>';
-    if (MODE === 'mentor') body += '<button class="btn ghost" id="edit">Редактировать урок</button>' + (C['c.' + id] ? '<button class="btn ghost" id="reset">Вернуть исходный</button><span class="muted" style="font-size:13px">урок изменён наставником</span>' : '');
+    if (MODE === 'mentor') body += '<button class="btn ghost" id="edit">Редактировать урок</button>' + ((C['c.' + id] || C['ct.' + id] || C['cd.' + x.d.id]) ? '<button class="btn ghost" id="reset">Вернуть исходный</button><span class="muted" style="font-size:13px">урок изменён наставником</span>' : '');
     body += '</div>';
     frame(side(t, id), body);
     var b = document.getElementById('learned');
     if (b) b.onclick = function () { setP('t.' + ME + '.l.' + id, new Date().toISOString()); location.hash = nextHref; };
     var e = document.getElementById('edit');
-    if (e) e.onclick = function () { toggleEdit(id, e); };
+    if (e) e.onclick = function () { toggleEdit(id, e, x.d.id); };
     var r = document.getElementById('reset');
-    if (r) r.onclick = function () { if (!confirm('Вернуть исходный текст урока? Правка наставника будет удалена.')) return; saveContent(id, null).then(render); };
+    if (r) r.onclick = function () { if (!confirm('Вернуть исходный текст урока? Правка наставника будет удалена.')) return; var pr = {}; pr['ct.' + id] = null; pr['cd.' + x.d.id] = null; delete C['ct.' + id]; delete C['cd.' + x.d.id]; saveContent(id, null, pr).then(render); };
   }
   var ctimer = null;
-  function toggleEdit(id, btn) {
-    var el = document.getElementById('lesson');
+  function toggleEdit(id, btn, did) {
+    var el = document.getElementById('lesson'), lt = document.getElementById('ltitle'), dt = document.getElementById('dtitle');
     editing = !editing;
     document.body.classList.toggle('edit', editing);
-    el.contentEditable = editing ? 'true' : 'false';
+    [el, lt, dt].forEach(function (n) { if (n) { n.contentEditable = editing ? 'true' : 'false'; n.classList.toggle('editable', editing); } });
     document.getElementById('ehint').style.display = editing ? 'block' : 'none';
     btn.textContent = editing ? 'Готово' : 'Редактировать урок';
+    function plain(n) { return (n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160); }
+    function patchAll() { var pr = {}; pr['ct.' + id] = plain(lt); if (dt && did) pr['cd.' + did] = plain(dt); C['ct.' + id] = pr['ct.' + id]; if (dt && did) C['cd.' + did] = pr['cd.' + did]; return pr; }
+    function later() { status('есть изменения…'); clearTimeout(ctimer); ctimer = setTimeout(function () { saveContent(id, clean(el.innerHTML), patchAll()); }, 1000); }
+    function noPasteFormat(ev) { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text/plain')); }
     if (editing) {
-      el.focus();
-      el.oninput = function () { status('есть изменения…'); clearTimeout(ctimer); ctimer = setTimeout(function () { saveContent(id, clean(el.innerHTML)); }, 1000); };
-      el.onpaste = function (ev) { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text/plain')); };
-    } else { clearTimeout(ctimer); saveContent(id, clean(el.innerHTML)); }
+      lt.focus();
+      [el, lt, dt].forEach(function (n) { if (n) { n.oninput = later; n.onpaste = noPasteFormat; } });
+      [lt, dt].forEach(function (n) { if (n) n.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); n.blur(); } }; });
+    } else { clearTimeout(ctimer); saveContent(id, clean(el.innerHTML), patchAll()); render(); }
   }
-  async function saveContent(id, html) {
-    var patch = {}; patch['c.' + id] = html;
+  async function saveContent(id, html, extra) {
+    var patch = Object.assign({}, extra || {}); patch['c.' + id] = html;
     if (html === null) delete C['c.' + id]; else C['c.' + id] = html;
     lsSet('C', C);
     try { await postRec(REC.c, patch, { lastBy: 'наставник' }); status('урок сохранён', 'ok'); }
@@ -285,8 +292,8 @@
     var d = findDay(did); if (!d) return homePage();
     var t = ctx(), q = t && quiz(t, did), tk = t ? tasks(t, did) : [];
     var undone = t ? d.lessons.filter(function (l) { return !done(t, l.id); }) : [];
-    var body = '<div class="crumbs">День ' + d.n + ' · ' + esc(d.title) + '</div><h1 class="t">Задания и тест дня</h1><div class="content">';
-    if (MODE === 'trainee' && undone.length) body += '<p class="draft">Не отмечены уроки: ' + undone.map(function (l) { return '<a href="#/l/' + l.id + '">' + esc(l.title) + '</a>'; }).join(', ') + '. Тест можно пройти, но сначала лучше дочитать.</p>';
+    var body = '<div class="crumbs">День ' + d.n + ' · ' + esc(DT(d)) + '</div><h1 class="t">Задания и тест дня</h1><div class="content">';
+    if (MODE === 'trainee' && undone.length) body += '<p class="draft">Не отмечены уроки: ' + undone.map(function (l) { return '<a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a>'; }).join(', ') + '. Тест можно пройти, но сначала лучше дочитать.</p>';
     body += '<div class="box"><h2>Практические задания</h2>' + d.tasks.map(function (s, i) {
       return '<label class="task"><input type="checkbox" data-i="' + i + '"' + (tk[i] ? ' checked' : '') + (MODE !== 'trainee' ? ' disabled' : '') + '><span>' + esc(s) + '</span></label>';
     }).join('') + '<p class="muted" style="font-size:13px;margin:8px 0 0">Отмечайте, когда выполнили. Записи и материалы отправляйте наставнику в WhatsApp.</p></div>';
@@ -420,8 +427,8 @@
       '<div class="box"><table class="tbl" style="margin:0"><tr><td>Роль</td><td>' + esc(K.roles[p.role] || '') + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Прогресс</td><td><b>' + s.pct + '%</b> · уроков ' + s.lessons + ' из ' + s.lessonsTotal + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr><tr><td>Последняя активность</td><td>' + fmt(s.last) + '</td></tr><tr><td>Личная ссылка</td><td><div class="linkbox" style="margin:0">' + esc(link(tid, p.token)) + '</div></td></tr></table></div>';
     K.days.concat([{ id: 'final', n: 'Итог', title: 'Итоговая аттестация', lessons: [], tasks: K.finalTasks }]).forEach(function (d) {
       var q = quiz(tid, d.id), tk = tasks(tid, d.id);
-      body += '<div class="box"><h2>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(d.title)) + '</h2>';
-      if (d.lessons.length) body += '<table class="tbl">' + d.lessons.map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(l.title) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
+      body += '<div class="box"><h2>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(DT(d))) + '</h2>';
+      if (d.lessons.length) body += '<table class="tbl">' + d.lessons.map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
       body += '<p style="margin:6px 0"><b>Задания:</b> ' + d.tasks.map(function (x, i) { return (tk[i] ? '<span class="pill ok">✓</span> ' : '<span class="pill">○</span> ') + esc(x); }).join('<br>') + '</p>';
       body += '<p style="margin:6px 0"><b>Тест:</b> ' + (q ? (q.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + ' лучший ' + q.best + '%, попыток ' + q.attempts + (q.viaRetry ? ', засчитан через повтор ошибок' : '') + ', ' + fmt(q.at) : '<span class="pill">не начат</span>') + '</p></div>';
     });
