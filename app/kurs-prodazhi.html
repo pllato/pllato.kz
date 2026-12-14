@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Курс продаж · Pllato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16202a;--ink2:#3c4752;--mute:#6b7680;--line:#dfe3e6;--paper:#fbfaf7;--card:#fff;--acc:#2f6f5e;--accL:#e7f1ed;--warn:#b5502f;--warnL:#f8ebe5;--gold:#9a7b2f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 'Golos Text',system-ui,sans-serif}
+a{color:var(--acc)}
+button{font-family:inherit}
+.btn{font:600 14px 'Golos Text',sans-serif;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:7px;padding:9px 14px;cursor:pointer;line-height:1.2}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.acc{background:var(--acc);border-color:var(--acc)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.muted{color:var(--mute)}
+/* lock */
+.lock{max-width:420px;margin:10vh auto;padding:28px 24px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:center}
+.mark{width:52px;height:52px;border-radius:12px;background:var(--ink);color:#e9efe9;display:grid;place-items:center;font:700 26px 'PT Serif',serif;margin:0 auto 12px}
+.lock h1{font:700 24px 'PT Serif',serif;margin:4px 0 6px}
+.lock input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:16px;margin:10px 0}
+.lock .btn{width:100%}
+.err{color:var(--warn);font-size:14px;min-height:20px;margin-top:8px}
+/* top */
+.top{position:sticky;top:0;z-index:40;background:rgba(251,250,247,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font:700 18px 'PT Serif',serif;flex:1;min-width:200px}
+.brand small{display:block;font:500 12px 'Golos Text',sans-serif;color:var(--mute)}
+.st{font-size:12px;color:var(--mute)}.st.ok{color:var(--acc)}.st.err{color:var(--warn)}
+.menu-btn{display:none}
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px;display:grid;grid-template-columns:290px 1fr;gap:28px}
+nav.side{position:sticky;top:62px;align-self:start;max-height:calc(100vh - 70px);overflow:auto;padding:18px 0 40px}
+.prog{margin-bottom:16px}
+.bar{height:8px;background:#e8ebe9;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+.prog .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.day{margin:14px 0 4px;font:700 13px 'Golos Text',sans-serif;color:var(--ink2);display:flex;justify-content:space-between;align-items:center;letter-spacing:.02em}
+.day .n{font:700 12px 'Golos Text',sans-serif;color:var(--mute);font-variant-numeric:tabular-nums}
+.side a.it{display:flex;gap:9px;align-items:flex-start;padding:6px 8px;border-radius:7px;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35}
+.side a.it:hover{background:#eef1ef}
+.side a.it.cur{background:var(--accL);font-weight:600}
+.dot{flex:0 0 14px;height:14px;margin-top:2px;border-radius:50%;border:2px solid #b9c2bf;background:#fff}
+.dot.done{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 2px #fff}
+.dot.q{border-radius:3px}
+.dot.locked{border-style:dashed}
+main{padding:26px 0 90px;min-width:0}
+.crumbs{font-size:13px;color:var(--mute);margin-bottom:6px}
+h1.t{font:700 32px/1.18 'PT Serif',serif;margin:0 0 14px}
+.content{max-width:760px}
+.content h3{font:600 18px/1.3 'Golos Text',sans-serif;margin:22px 0 8px}
+.content p{margin:0 0 12px}.content ul,.content ol{margin:0 0 14px;padding-left:22px}.content li{margin:5px 0}
+.content .lead{font-size:17px}
+.tbl{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid #eef0f2;vertical-align:top}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);background:#f6f7f6}
+dl.gl{margin:0 0 14px}dl.gl dt{font-weight:700;margin-top:10px}dl.gl dd{margin:2px 0 0 0;color:var(--ink2)}
+.tpl{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:7px;padding:10px 12px;white-space:normal}
+.draft{background:var(--warnL);color:#7a3a1f;border-radius:6px;padding:6px 10px;font-size:14px}
+td.draft{padding:8px 10px}
+.btn-link{display:inline-block;font-weight:600}
+.video{position:relative;padding-top:56.25%;margin:10px 0 14px;border-radius:10px;overflow:hidden;background:#000}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rolebadge{display:inline-block;font:600 12px 'Golos Text',sans-serif;color:var(--gold);border:1px solid #e3d6b3;border-radius:5px;padding:2px 7px;margin-bottom:10px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 16px}
+.box h2{font:700 20px 'PT Serif',serif;margin:0 0 10px}
+.task{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f0f2f1;font-size:15px}
+.task:last-child{border-bottom:0}
+.task input{width:18px;height:18px;margin-top:3px;accent-color:var(--acc)}
+.qq{padding:12px 0;border-bottom:1px solid #f0f2f1}
+.qq:last-child{border-bottom:0}
+.qq .qt{font-weight:600;margin-bottom:6px}
+.qq label{display:flex;gap:9px;align-items:flex-start;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:15px}
+.qq label:hover{background:#f4f6f5}
+.qq input{margin-top:4px;accent-color:var(--acc)}
+.qq.ok .qt::after{content:' — верно';color:var(--acc);font-weight:600}
+.qq.bad .qt::after{content:' — неверно';color:var(--warn);font-weight:600}
+.qq label.right{background:var(--accL)}
+.result{font:700 22px 'PT Serif',serif;margin:6px 0}
+.pill{display:inline-block;font:600 12px 'Golos Text',sans-serif;border-radius:5px;padding:2px 8px;background:#eef1ef;color:var(--ink2)}
+.pill.ok{background:var(--accL);color:var(--acc)}.pill.bad{background:var(--warnL);color:var(--warn)}
+/* mentor */
+.grid-t{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums}
+.grid-t th,.grid-t td{padding:9px 10px;border-bottom:1px solid #eef0f2;text-align:left;vertical-align:middle}
+.grid-t th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;background:#f6f7f6}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.form input,.form select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font:15px 'Golos Text',sans-serif;background:#fff}
+.linkbox{word-break:break-all;background:#f6f7f6;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;margin-top:8px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;font:600 13px 'Golos Text',sans-serif;cursor:pointer;color:var(--ink2)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* edit */
+body.edit .content[contenteditable="true"]{outline:2px dashed #b9cfc6;outline-offset:8px;border-radius:6px;background:#fff}
+.edit-hint{background:var(--accL);border:1px solid #cfe2da;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
+@media (max-width:860px){
+ .wrap{grid-template-columns:1fr;gap:0}
+ nav.side{display:none;position:fixed;top:56px;left:0;right:0;bottom:0;z-index:30;background:var(--paper);max-height:none;padding:16px 18px 60px;border-top:1px solid var(--line)}
+ body.navopen nav.side{display:block}
+ .menu-btn{display:inline-block}
+ h1.t{font-size:26px}
+ .form{grid-template-columns:1fr 1fr}
+ .grid-t .hide-m{display:none}
+}
+@media (max-width:480px){.form{grid-template-columns:1fr}.top-in{padding:8px 14px}.brand{font-size:16px}}
+@media print{.top,nav.side,.actions{display:none!important}.wrap{display:block}}
+</style>
+<script src="/app/hr/hr-config.js"></script>
+</head>
+<body>
+<div id="root"><div class="lock"><div class="mark">P</div><h1>Курс продаж</h1><p class="muted">Загрузка…</p></div></div>
+<script src="kurs-prodazhi-data.js"></script>
+<script src="kurs-prodazhi.js"></script>
+</body>
+</html>

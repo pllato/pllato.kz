@@ -1,0 +1,438 @@
+/* Курс продаж Pllato — движок.
+   Доступ: наставник — по паролю HR (как панель найма); стажёр — по личной ссылке ?t=<id>&a=<код>.
+   Хранение: публичные brief-записи воркера Pllato (прогресс и правки контента), запасная копия — localStorage. */
+(function () {
+  'use strict';
+  var K = window.KURS;
+  var API = 'https://pllato-elc-worker.uurraa.workers.dev/api/public/brief/';
+  var REC = { p: { id: 'u941c8b68f8d5', key: '897073acd8decc5a41ac30e170955e9b' }, c: { id: 'u8b87871efd43', key: '3721eadd95ffe19416d53adab81ce3f3' } };
+  var HRW = ((window.HR_CONFIG || {}).workerUrl || '').replace(/\/$/, '');
+  var LS = 'kurs_prodazhi';
+  var root = document.getElementById('root');
+
+  var MODE = null;          // 'mentor' | 'trainee'
+  var ME = null;            // id стажёра (в режиме стажёра)
+  var VIEW = null;          // id стажёра, которого смотрит наставник
+  var P = {}, C = {};       // ответы: прогресс и правки контента
+  var queue = {};           // неотправленные изменения прогресса
+  var timer = null, srv = null, editing = false;
+
+  /* ---------- утилиты ---------- */
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]; }); };
+  function lsGet(k, d) { try { var v = localStorage.getItem(LS + ':' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(LS + ':' + k, JSON.stringify(v)); } catch (e) {} }
+  function rid(n) { var a = new Uint8Array(n); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function fmt(iso) { if (!iso) return '—'; var d = new Date(iso); return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+  function fmtD(s) { if (!s) return '—'; var d = new Date(s); return isNaN(d) ? esc(s) : d.toLocaleDateString('ru-RU'); }
+  function allLessons() { var a = []; K.days.forEach(function (d) { d.lessons.forEach(function (l) { a.push({ d: d, l: l }); }); }); return a; }
+  function findLesson(id) { var r = null; allLessons().forEach(function (x) { if (x.l.id === id) r = x; }); return r; }
+  function findDay(id) { var r = null; K.days.forEach(function (d) { if (d.id === id) r = d; }); return r; }
+  function status(t, cls) { var s = document.getElementById('st'); if (s) { s.textContent = t; s.className = 'st ' + (cls || ''); } }
+
+  /* ---------- сервер ---------- */
+  async function getRec(r) {
+    var res = await fetch(API + r.id + '?key=' + encodeURIComponent(r.key));
+    if (!res.ok) throw new Error(res.status);
+    return (await res.json()).answers || {};
+  }
+  async function postRec(r, answers, meta) {
+    var res = await fetch(API + r.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: r.key, answers: answers, meta: meta || {} }) });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+  async function loadAll() {
+    queue = lsGet('queue', {});
+    try {
+      var pr = await Promise.all([getRec(REC.p), getRec(REC.c)]);
+      P = pr[0]; C = pr[1]; srv = true;
+      lsSet('P', P); lsSet('C', C);
+    } catch (e) {
+      srv = false; P = lsGet('P', {}); C = lsGet('C', {});
+    }
+    Object.keys(queue).forEach(function (k) { if (queue[k] === null) delete P[k]; else P[k] = queue[k]; });
+    if (Object.keys(queue).length) push();
+  }
+  function setP(k, v) {
+    if (MODE !== 'trainee' && k.indexOf('.p') !== k.length - 2) return; // наставник меняет только профили
+    if (v === null) delete P[k]; else P[k] = v;
+    queue[k] = v; lsSet('queue', queue); lsSet('P', P);
+    clearTimeout(timer); timer = setTimeout(push, 700); status('сохраняю…');
+  }
+  async function push() {
+    var patch = queue, keys = Object.keys(patch);
+    if (!keys.length) return;
+    queue = {}; lsSet('queue', queue);
+    try {
+      for (var i = 0; i < keys.length; i += 400) {
+        var part = {}; keys.slice(i, i + 400).forEach(function (k) { part[k] = patch[k]; });
+        await postRec(REC.p, part, { lastBy: MODE === 'trainee' ? (prof(ME) || {}).name || ME : 'наставник' });
+      }
+      srv = true; status('сохранено', 'ok');
+    } catch (e) {
+      Object.keys(patch).forEach(function (k) { if (!(k in queue)) queue[k] = patch[k]; });
+      lsSet('queue', queue); srv = false;
+      status('нет связи — сохранено на устройстве, отправлю позже', 'err');
+      clearTimeout(timer); timer = setTimeout(push, 8000);
+    }
+  }
+
+  /* ---------- данные стажёра ---------- */
+  function prof(t) { return P['t.' + t + '.p'] || null; }
+  function trainees() {
+    return Object.keys(P).filter(function (k) { return /^t\.[a-z0-9]+\.p$/.test(k) && P[k] && !P[k].removed; })
+      .map(function (k) { var t = k.split('.')[1]; return Object.assign({ tid: t }, P[k]); })
+      .sort(function (a, b) { return String(b.created || '').localeCompare(String(a.created || '')); });
+  }
+  function done(t, lid) { return !!P['t.' + t + '.l.' + lid]; }
+  function quiz(t, did) { return P['t.' + t + '.q.' + did] || null; }
+  function tasks(t, did) { return P['t.' + t + '.k.' + did] || []; }
+  function stats(t) {
+    var all = allLessons(), n = all.filter(function (x) { return done(t, x.l.id); }).length;
+    var qp = K.days.filter(function (d) { var q = quiz(t, d.id); return q && q.passed; }).length;
+    var fin = quiz(t, 'final');
+    var total = all.length + K.days.length + 1, got = n + qp + (fin && fin.passed ? 1 : 0);
+    var last = null;
+    Object.keys(P).forEach(function (k) {
+      if (k.indexOf('t.' + t + '.') !== 0) return;
+      var v = P[k], at = typeof v === 'string' ? v : (v && !Array.isArray(v) ? v.at || v.created : null);
+      if (at && !isNaN(Date.parse(at)) && (!last || at > last)) last = at;
+    });
+    var stuck = '';
+    for (var i = 0; i < K.days.length && !stuck; i++) {
+      var d = K.days[i];
+      var nl = d.lessons.filter(function (l) { return !done(t, l.id); })[0];
+      if (nl) { stuck = 'День ' + d.n + ': «' + nl.title + '»'; break; }
+      var q = quiz(t, d.id);
+      if (!q || !q.passed) stuck = 'День ' + d.n + ': тест' + (q ? ' (лучший ' + q.best + '%, попыток ' + q.attempts + ')' : '');
+    }
+    if (!stuck) stuck = fin && fin.passed ? 'Курс пройден' : 'Итоговая аттестация';
+    return { lessons: n, lessonsTotal: all.length, pct: Math.round(got / total * 100), last: last, stuck: stuck, qp: qp, fin: fin };
+  }
+
+  /* ---------- контент ---------- */
+  var OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, P: 1, UL: 1, OL: 1, LI: 1, H3: 1, H4: 1, BLOCKQUOTE: 1, TABLE: 1, TBODY: 1, THEAD: 1, TR: 1, TD: 1, TH: 1, DIV: 1, SPAN: 1, A: 1, DL: 1, DT: 1, DD: 1, IFRAME: 1 };
+  function clean(html) {
+    var doc = new DOMParser().parseFromString('<div>' + String(html || '') + '</div>', 'text/html');
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (ch) {
+        if (ch.nodeType === 1) {
+          var tag = ch.tagName;
+          var ytOk = tag === 'IFRAME' && /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(ch.getAttribute('src') || '');
+          if (!OK[tag] || (tag === 'IFRAME' && !ytOk)) { while (ch.firstChild) node.insertBefore(ch.firstChild, ch); node.removeChild(ch); return walk(node); }
+          Array.prototype.slice.call(ch.attributes).forEach(function (a) {
+            var keep = a.name === 'class' || (tag === 'A' && (a.name === 'href' && /^(https?:|\/|[a-z0-9-]+\.html)/i.test(a.value) || a.name === 'target' || a.name === 'rel')) || (tag === 'IFRAME' && /^(src|title|loading|allowfullscreen)$/.test(a.name));
+            if (!keep) ch.removeAttribute(a.name);
+          });
+          walk(ch);
+        } else if (ch.nodeType !== 3) node.removeChild(ch);
+      });
+    })(doc.body.firstChild);
+    return doc.body.firstChild.innerHTML;
+  }
+  function lessonHtml(l) { var v = C['c.' + l.id]; return typeof v === 'string' && v.trim() ? clean(v) : l.html; }
+
+  /* ---------- вход ---------- */
+  function lockScreen(msg) {
+    root.innerHTML = '<div class="lock"><div class="mark">P</div><h1>Курс продаж Pllato</h1>' +
+      '<p class="muted">Стажёры открывают курс по личной ссылке от наставника. Наставник и руководитель входят по паролю HR-панели.</p>' +
+      '<input type="password" id="pw" placeholder="пароль HR" autocomplete="current-password"><button class="btn" id="go">Войти как наставник</button>' +
+      '<div class="err" id="err">' + esc(msg || '') + '</div></div>';
+    var go = function () { var pw = document.getElementById('pw').value; if (!pw) return; document.getElementById('err').textContent = 'Проверяю…'; checkHr(pw, false); };
+    document.getElementById('go').onclick = go;
+    document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
+  function checkHr(pw, silent) {
+    return fetch(HRW + '/api/hr/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+      .then(function (r) {
+        if (r.ok) { try { localStorage.setItem('hr_team_pw', pw); } catch (e) {} MODE = 'mentor'; start(); }
+        else { try { localStorage.removeItem('hr_team_pw'); } catch (e) {} lockScreen(silent ? '' : 'Неверный пароль'); }
+      }).catch(function () { lockScreen('Сервер недоступен, попробуйте ещё раз'); });
+  }
+  async function boot() {
+    var qs = new URLSearchParams(location.search);
+    var t = qs.get('t'), a = qs.get('a');
+    if (t && a) { lsSet('me', { t: t, a: a }); history.replaceState(null, '', location.pathname + location.hash); }
+    var me = lsGet('me', null);
+    if (me && me.t && me.a) {
+      await loadAll();
+      var p = prof(me.t);
+      if (p && p.token === me.a && !p.removed) { MODE = 'trainee'; ME = me.t; return start(true); }
+      if (!p && srv === false) { MODE = 'trainee'; ME = me.t; return start(true); }
+      lsSet('me', null);
+    }
+    var saved = ''; try { saved = localStorage.getItem('hr_team_pw') || ''; } catch (e) {}
+    if (saved) checkHr(saved, true); else lockScreen('');
+  }
+  async function start(loaded) {
+    if (!loaded) await loadAll();
+    window.addEventListener('hashchange', render);
+    render();
+  }
+
+  /* ---------- каркас ---------- */
+  function frame(sideHtml, mainHtml) {
+    var who = MODE === 'trainee' ? esc((prof(ME) || {}).name || 'Стажёр') + ' · ' + esc(K.roles[(prof(ME) || {}).role] || '') : 'Наставник' + (VIEW ? ' · смотрит: ' + esc((prof(VIEW) || {}).name || '') : '');
+    root.innerHTML = '<div class="top"><div class="top-in">' +
+      '<button class="btn ghost sm menu-btn" id="menu">Меню</button>' +
+      '<div class="brand">' + esc(K.title) + '<small>' + who + '</small></div>' +
+      '<span class="st" id="st">' + (srv === false ? 'нет связи с сервером — работаем на устройстве' : '') + '</span>' +
+      (MODE === 'mentor' ? '<a class="btn ghost sm" href="#/mentor">Кабинет наставника</a>' : '') +
+      (MODE === 'mentor' ? '<button class="btn ghost sm" id="logout">Выйти</button>' : '') +
+      '</div></div><div class="wrap"><nav class="side" id="side">' + sideHtml + '</nav><main id="main">' + mainHtml + '</main></div>';
+    var m = document.getElementById('menu'); if (m) m.onclick = function () { var h = document.querySelector('.top').getBoundingClientRect().bottom; document.getElementById('side').style.top = Math.max(0, Math.round(h)) + 'px'; document.body.classList.toggle('navopen'); m.textContent = document.body.classList.contains('navopen') ? 'Закрыть' : 'Меню'; };
+    var lo = document.getElementById('logout'); if (lo) lo.onclick = function () { try { localStorage.removeItem('hr_team_pw'); } catch (e) {} location.hash = ''; location.reload(); };
+    document.querySelectorAll('#side a').forEach(function (a) { a.addEventListener('click', function () { document.body.classList.remove('navopen'); }); });
+    window.scrollTo(0, 0);
+  }
+  function side(t, cur) {
+    var h = '';
+    if (t) {
+      var s = stats(t);
+      h += '<div class="prog"><div class="lbl"><span>Прогресс</span><b>' + s.pct + '%</b></div><div class="bar"><i style="width:' + s.pct + '%"></i></div></div>';
+    }
+    h += '<a class="it' + (cur === 'home' ? ' cur' : '') + '" href="#/home"><span class="dot' + '"></span>Начало курса</a>';
+    K.days.forEach(function (d) {
+      h += '<div class="day"><span>День ' + d.n + ' · ' + esc(d.title) + '</span></div>';
+      d.lessons.forEach(function (l) {
+        h += '<a class="it' + (cur === l.id ? ' cur' : '') + '" href="#/l/' + l.id + '"><span class="dot' + (t && done(t, l.id) ? ' done' : '') + '"></span>' + esc(l.title) + '</a>';
+      });
+      var q = t && quiz(t, d.id);
+      h += '<a class="it' + (cur === 'd:' + d.id ? ' cur' : '') + '" href="#/d/' + d.id + '"><span class="dot q' + (q && q.passed ? ' done' : '') + '"></span>Задания и тест дня</a>';
+    });
+    var fin = t && quiz(t, 'final');
+    h += '<div class="day"><span>Итог</span></div><a class="it' + (cur === 'final' ? ' cur' : '') + '" href="#/final"><span class="dot q' + (fin && fin.passed ? ' done' : (t && !allDaysPassed(t) ? ' locked' : '')) + '"></span>Итоговая аттестация</a>';
+    return h;
+  }
+  function allDaysPassed(t) { return K.days.every(function (d) { var q = quiz(t, d.id); return q && q.passed; }); }
+  function ctx() { return MODE === 'trainee' ? ME : VIEW; }
+
+  /* ---------- маршрутизация ---------- */
+  function render() {
+    editing = false; document.body.classList.remove('edit');
+    var h = location.hash.replace(/^#\/?/, '').split('/');
+    if (MODE === 'mentor' && (h[0] === '' || h[0] === 'mentor')) { VIEW = null; return mentorPage(); }
+    if (MODE === 'mentor' && h[0] === 't' && h[1]) { VIEW = h[1]; return traineePage(h[1]); }
+    if (h[0] === 'l' && h[1]) return lessonPage(h[1]);
+    if (h[0] === 'd' && h[1]) return dayPage(h[1]);
+    if (h[0] === 'final') return finalPage();
+    return homePage();
+  }
+
+  /* ---------- страницы курса ---------- */
+  function homePage() {
+    var t = ctx(), p = t && prof(t);
+    var body = '<div class="crumbs">Курс</div><h1 class="t">' + esc(K.title) + '</h1><div class="content">';
+    if (p) {
+      var s = stats(t);
+      body += '<div class="box"><h2>Карточка стажёра</h2><table class="tbl" style="margin:0"><tr><td>Стажёр</td><td><b>' + esc(p.name) + '</b></td></tr><tr><td>Роль</td><td>' + esc(K.roles[p.role] || p.role) + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт стажировки</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr></table></div>';
+    } else if (MODE === 'mentor') {
+      body += '<p class="edit-hint">Режим наставника: вы видите курс как стажёр, прогресс не сохраняется. Уроки можно редактировать кнопкой «Редактировать урок».</p>';
+    }
+    body += '<p class="lead">Пять дней стажировки для лид-менеджера и ведущего встреч. Каждый день: уроки → практические задания → тест (порог ' + K.passPct + '%). После пятого дня — итоговая аттестация.</p>';
+    body += '<table class="tbl"><tr><th>День</th><th>Тема</th><th>Цель</th></tr>' + K.days.map(function (d) { return '<tr><td>' + d.n + '</td><td><a href="#/l/' + d.lessons[0].id + '">' + esc(d.title) + '</a></td><td>' + esc(d.goal) + '</td></tr>'; }).join('') + '</table>';
+    body += '<div class="actions"><a class="btn acc" href="#/l/' + firstOpen(t) + '">' + (t && stats(t).lessons ? 'Продолжить' : 'Начать с первого урока') + '</a></div></div>';
+    frame(side(t, 'home'), body);
+  }
+  function firstOpen(t) { var a = allLessons(); if (!t) return a[0].l.id; for (var i = 0; i < a.length; i++) if (!done(t, a[i].l.id)) return a[i].l.id; return a[a.length - 1].l.id; }
+
+  function lessonPage(id) {
+    var x = findLesson(id); if (!x) return homePage();
+    var t = ctx(), all = allLessons(), idx = all.findIndex(function (y) { return y.l.id === id; });
+    var next = all[idx + 1], nextHref = next && next.d.id === x.d.id ? '#/l/' + next.l.id : '#/d/' + x.d.id;
+    var isDone = t && done(t, id);
+    var role = x.l.role ? '<span class="rolebadge">Для роли: ' + esc(K.roles[x.l.role]) + '</span>' : '';
+    var body = '<div class="crumbs">День ' + x.d.n + ' · ' + esc(x.d.title) + '</div><h1 class="t">' + esc(x.l.title) + '</h1>' + role +
+      (MODE === 'mentor' ? '<div class="edit-hint" id="ehint" style="display:none">Режим правки: пишите прямо в тексте. Сохраняется автоматически, правку увидят все стажёры. Чтобы вернуть исходный текст, нажмите «Вернуть исходный».</div>' : '') +
+      '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div><div class="actions">';
+    if (MODE === 'trainee') body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<button class="btn acc" id="learned">Изучил(а)</button>';
+    if (MODE === 'mentor' && VIEW) body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<span class="pill">Ещё не изучено</span>';
+    body += '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a>';
+    if (MODE === 'mentor') body += '<button class="btn ghost" id="edit">Редактировать урок</button>' + (C['c.' + id] ? '<button class="btn ghost" id="reset">Вернуть исходный</button><span class="muted" style="font-size:13px">урок изменён наставником</span>' : '');
+    body += '</div>';
+    frame(side(t, id), body);
+    var b = document.getElementById('learned');
+    if (b) b.onclick = function () { setP('t.' + ME + '.l.' + id, new Date().toISOString()); location.hash = nextHref; };
+    var e = document.getElementById('edit');
+    if (e) e.onclick = function () { toggleEdit(id, e); };
+    var r = document.getElementById('reset');
+    if (r) r.onclick = function () { if (!confirm('Вернуть исходный текст урока? Правка наставника будет удалена.')) return; saveContent(id, null).then(render); };
+  }
+  var ctimer = null;
+  function toggleEdit(id, btn) {
+    var el = document.getElementById('lesson');
+    editing = !editing;
+    document.body.classList.toggle('edit', editing);
+    el.contentEditable = editing ? 'true' : 'false';
+    document.getElementById('ehint').style.display = editing ? 'block' : 'none';
+    btn.textContent = editing ? 'Готово' : 'Редактировать урок';
+    if (editing) {
+      el.focus();
+      el.oninput = function () { status('есть изменения…'); clearTimeout(ctimer); ctimer = setTimeout(function () { saveContent(id, clean(el.innerHTML)); }, 1000); };
+      el.onpaste = function (ev) { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text/plain')); };
+    } else { clearTimeout(ctimer); saveContent(id, clean(el.innerHTML)); }
+  }
+  async function saveContent(id, html) {
+    var patch = {}; patch['c.' + id] = html;
+    if (html === null) delete C['c.' + id]; else C['c.' + id] = html;
+    lsSet('C', C);
+    try { await postRec(REC.c, patch, { lastBy: 'наставник' }); status('урок сохранён', 'ok'); }
+    catch (e) { status('не удалось сохранить урок — проверьте связь', 'err'); }
+  }
+
+  /* ---------- задания и тест дня ---------- */
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function dayPage(did) {
+    var d = findDay(did); if (!d) return homePage();
+    var t = ctx(), q = t && quiz(t, did), tk = t ? tasks(t, did) : [];
+    var undone = t ? d.lessons.filter(function (l) { return !done(t, l.id); }) : [];
+    var body = '<div class="crumbs">День ' + d.n + ' · ' + esc(d.title) + '</div><h1 class="t">Задания и тест дня</h1><div class="content">';
+    if (MODE === 'trainee' && undone.length) body += '<p class="draft">Не отмечены уроки: ' + undone.map(function (l) { return '<a href="#/l/' + l.id + '">' + esc(l.title) + '</a>'; }).join(', ') + '. Тест можно пройти, но сначала лучше дочитать.</p>';
+    body += '<div class="box"><h2>Практические задания</h2>' + d.tasks.map(function (s, i) {
+      return '<label class="task"><input type="checkbox" data-i="' + i + '"' + (tk[i] ? ' checked' : '') + (MODE !== 'trainee' ? ' disabled' : '') + '><span>' + esc(s) + '</span></label>';
+    }).join('') + '<p class="muted" style="font-size:13px;margin:8px 0 0">Отмечайте, когда выполнили. Записи и материалы отправляйте наставнику в WhatsApp.</p></div>';
+    body += '<div class="box" id="qbox"><h2>Тест дня ' + d.n + '</h2>' + quizSummary(q) + '<div id="quiz"></div></div></div>';
+    frame(side(t, 'd:' + did), body);
+    document.querySelectorAll('.task input').forEach(function (cb) {
+      cb.onchange = function () { var arr = tasks(ME, did).slice(); arr[+cb.dataset.i] = cb.checked; for (var i = 0; i < d.tasks.length; i++) arr[i] = !!arr[i]; setP('t.' + ME + '.k.' + did, arr); };
+    });
+    startQuiz(did, d.quiz, null);
+  }
+  function quizSummary(q) {
+    if (!q) return '<p class="muted">Ещё не проходили. Порог — ' + K.passPct + '%.</p>';
+    return '<p>' + (q.passed ? '<span class="pill ok">Сдан</span>' : '<span class="pill bad">Не сдан</span>') + ' &nbsp;Лучший результат: <b>' + q.best + '%</b> · попыток: ' + q.attempts + ' · ' + fmt(q.at) + '</p>';
+  }
+  function startQuiz(qid, questions, onlyIdx, force) {
+    var box = document.getElementById('quiz'); if (!box) return;
+    var t = ctx(), q = t && quiz(t, qid);
+    if (MODE === 'mentor' && VIEW) { box.innerHTML = q && q.wrong && q.wrong.length ? '<p class="muted">Ошибки в последней попытке: ' + q.wrong.map(function (i) { return esc(questions[i] ? questions[i].q : ''); }).join(' · ') + '</p>' : ''; return; }
+    if (MODE === 'trainee' && q && q.passed && !onlyIdx && !force) {
+      box.innerHTML = '<button class="btn ghost" id="again">Пройти тест ещё раз</button>';
+      document.getElementById('again').onclick = function () { run(); }; return;
+    }
+    run();
+    function run() {
+      var idxs = onlyIdx || questions.map(function (_, i) { return i; });
+      var forms = idxs.map(function (i) { var o = shuffle(questions[i].o.map(function (text, j) { return { text: text, j: j }; })); return { i: i, o: o }; });
+      box.innerHTML = (onlyIdx ? '<p class="draft">Повтор ошибок: ответьте верно на все — и тест будет засчитан.</p>' : '') +
+        forms.map(function (f, n) {
+          return '<div class="qq" data-n="' + n + '"><div class="qt">' + (n + 1) + '. ' + esc(questions[f.i].q) + '</div>' +
+            f.o.map(function (o) { return '<label><input type="radio" name="q' + n + '" value="' + o.j + '"><span>' + esc(o.text) + '</span></label>'; }).join('') + '</div>';
+        }).join('') + '<div class="actions" style="margin-top:12px"><button class="btn acc" id="check">Проверить</button>' + (MODE === 'mentor' ? '<span class="muted" style="font-size:13px">режим наставника — результат не сохраняется</span>' : '') + '</div><div id="res"></div>';
+      document.getElementById('check').onclick = function () {
+        var right = 0, wrong = [], miss = 0;
+        forms.forEach(function (f, n) {
+          var el = box.querySelector('.qq[data-n="' + n + '"]'), sel = box.querySelector('input[name="q' + n + '"]:checked');
+          if (!sel) miss++;
+          var ok = sel && +sel.value === questions[f.i].a;
+          el.classList.remove('ok', 'bad'); el.classList.add(ok ? 'ok' : 'bad');
+          el.querySelectorAll('label').forEach(function (lb) { if (+lb.querySelector('input').value === questions[f.i].a) lb.classList.add('right'); });
+          if (ok) right++; else wrong.push(f.i);
+        });
+        if (miss && !confirm('Есть вопросы без ответа (' + miss + '). Проверить всё равно?')) { box.querySelectorAll('.qq').forEach(function (e) { e.classList.remove('ok', 'bad'); e.querySelectorAll('label').forEach(function (l) { l.classList.remove('right'); }); }); return; }
+        var pct = Math.round(right / forms.length * 100);
+        var passed = onlyIdx ? wrong.length === 0 : pct >= K.passPct;
+        var prev = (t && quiz(t, qid)) || { best: 0, attempts: 0, passed: false };
+        var full = onlyIdx ? prev.best : pct;
+        var rec = { best: Math.max(prev.best || 0, full), attempts: (prev.attempts || 0) + 1, passed: prev.passed || passed, at: new Date().toISOString(), wrong: onlyIdx ? wrong : wrong, last: onlyIdx ? prev.last : pct };
+        if (onlyIdx && passed) rec.viaRetry = true;
+        if (MODE === 'trainee') setP('t.' + ME + '.q.' + qid, rec);
+        var res = document.getElementById('res');
+        res.innerHTML = '<div class="result">' + (onlyIdx ? 'Исправлено ' + right + ' из ' + forms.length : 'Результат: ' + pct + '%') + '</div>' +
+          (passed ? '<p><span class="pill ok">Тест засчитан</span></p>' : '<p><span class="pill bad">Пока не засчитан</span> Порог — ' + K.passPct + '%.</p>') +
+          '<div class="actions" style="margin-top:8px">' + (!passed && wrong.length ? '<button class="btn acc" id="retry">Перерешать ошибки</button>' : '') + '<button class="btn ghost" id="full">Пройти заново целиком</button>' + (passed ? '<a class="btn ghost" href="#/' + nextAfter(qid) + '">Дальше →</a>' : '') + '</div>';
+        var rt = document.getElementById('retry'); if (rt) rt.onclick = function () { startQuiz(qid, questions, wrong); window.scrollTo(0, document.getElementById('qbox').offsetTop - 70); };
+        document.getElementById('full').onclick = function () { startQuiz(qid, questions, null, true); window.scrollTo(0, document.getElementById('qbox').offsetTop - 70); };
+        var sm = document.querySelector('#qbox > p'); if (sm && MODE === 'trainee') sm.outerHTML = quizSummary(quiz(ME, qid));
+      };
+    }
+  }
+  function nextAfter(qid) { var i = K.days.findIndex(function (d) { return d.id === qid; }); return i >= 0 && K.days[i + 1] ? 'l/' + K.days[i + 1].lessons[0].id : 'final'; }
+
+  function finalQuestions() {
+    var pool = []; K.days.forEach(function (d) { d.quiz.forEach(function (q) { pool.push(q); }); });
+    var stored = MODE === 'trainee' && P['t.' + ME + '.fq'];
+    if (stored && stored.length) return stored.map(function (i) { return pool[i]; }).filter(Boolean);
+    var idx = shuffle(pool.map(function (_, i) { return i; })).slice(0, K.finalCount);
+    if (MODE === 'trainee') setP('t.' + ME + '.fq', idx);
+    return idx.map(function (i) { return pool[i]; });
+  }
+  function finalPage() {
+    var t = ctx(), q = t && quiz(t, 'final'), ok = !t || allDaysPassed(t) || MODE === 'mentor';
+    var tk = t ? tasks(t, 'final') : [];
+    var body = '<div class="crumbs">Итог</div><h1 class="t">Итоговая аттестация</h1><div class="content">';
+    if (!ok) {
+      body += '<p class="draft">Откроется, когда будут сданы тесты всех пяти дней.</p><table class="tbl"><tr><th>День</th><th>Тест</th></tr>' + K.days.map(function (d) { var qq = quiz(t, d.id); return '<tr><td><a href="#/d/' + d.id + '">День ' + d.n + '</a></td><td>' + (qq && qq.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + '</td></tr>'; }).join('') + '</table></div>';
+      return frame(side(t, 'final'), body);
+    }
+    body += '<p>' + K.finalCount + ' вопросов из всех дней курса. Порог — ' + K.passPct + '%. Потом — устная аттестация и ролевая игра с наставником.</p>';
+    body += '<div class="box"><h2>С наставником</h2>' + K.finalTasks.map(function (s, i) { return '<label class="task"><input type="checkbox" data-i="' + i + '"' + (tk[i] ? ' checked' : '') + (MODE !== 'trainee' ? ' disabled' : '') + '><span>' + esc(s) + '</span></label>'; }).join('') + '</div>';
+    body += '<div class="box" id="qbox"><h2>Тест</h2>' + quizSummary(q) + '<div id="quiz"></div></div></div>';
+    frame(side(t, 'final'), body);
+    document.querySelectorAll('.task input').forEach(function (cb) {
+      cb.onchange = function () { var arr = tasks(ME, 'final').slice(); arr[+cb.dataset.i] = cb.checked; for (var i = 0; i < K.finalTasks.length; i++) arr[i] = !!arr[i]; setP('t.' + ME + '.k.final', arr); };
+    });
+    startQuiz('final', finalQuestions(), null);
+  }
+
+  /* ---------- кабинет наставника ---------- */
+  function link(tid, token) { return location.origin + location.pathname + '?t=' + tid + '&a=' + token; }
+  function mentorPage() {
+    var list = trainees();
+    var rows = list.map(function (p) {
+      var s = stats(p.tid);
+      var pills = K.days.map(function (d) { var q = quiz(p.tid, d.id); return '<span class="pill ' + (q && q.passed ? 'ok' : (q ? 'bad' : '')) + '" title="День ' + d.n + (q ? ': ' + q.best + '%' : '') + '">' + d.n + '</span>'; }).join(' ') +
+        ' <span class="pill ' + (s.fin && s.fin.passed ? 'ok' : '') + '">Итог</span>';
+      return '<tr><td><a href="#/t/' + p.tid + '"><b>' + esc(p.name) + '</b></a><div class="muted" style="font-size:12px">' + esc(K.roles[p.role] || '') + '</div></td>' +
+        '<td class="hide-m">' + esc(p.mentor || '—') + '<div class="muted" style="font-size:12px">старт ' + fmtD(p.start) + '</div></td>' +
+        '<td><div class="bar" style="width:90px"><i style="width:' + s.pct + '%"></i></div><span style="font-size:12px">' + s.pct + '% · уроков ' + s.lessons + '/' + s.lessonsTotal + '</span></td>' +
+        '<td class="hide-m">' + pills + '</td><td>' + esc(s.stuck) + '<div class="muted" style="font-size:12px">активность ' + fmt(s.last) + '</div></td>' +
+        '<td><button class="btn ghost sm" data-copy="' + p.tid + '">Ссылка</button></td></tr>';
+    }).join('');
+    var body = '<div class="crumbs">Кабинет наставника</div><h1 class="t">Стажёры</h1>' +
+      '<div class="box"><h2>Добавить стажёра</h2><div class="form">' +
+      '<input id="fName" placeholder="Имя и фамилия">' +
+      '<select id="fRole"><option value="lead">Лид-менеджер</option><option value="host">Ведущий встреч (хантер)</option><option value="both">Обе роли</option></select>' +
+      '<input id="fMentor" placeholder="Наставник">' +
+      '<input id="fStart" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+      '<div class="actions" style="margin-top:12px;padding-top:0;border:0"><button class="btn acc" id="add">Создать и получить ссылку</button><a class="btn ghost" href="#/home">Посмотреть курс глазами стажёра</a></div><div id="newlink"></div></div>' +
+      (list.length ? '<table class="grid-t"><tr><th>Стажёр</th><th class="hide-m">Наставник</th><th>Прогресс</th><th class="hide-m">Тесты по дням</th><th>Где сейчас</th><th></th></tr>' + rows + '</table>' : '<p class="muted">Стажёров пока нет. Добавьте первого — он получит личную ссылку на курс.</p>') +
+      '<p class="muted" style="font-size:13px;margin-top:14px">Стажёр открывает курс по личной ссылке, пароль HR ему не нужен. Ссылку можно скопировать повторно кнопкой «Ссылка».</p>';
+    frame(side(null, ''), body);
+    document.getElementById('add').onclick = function () {
+      var name = document.getElementById('fName').value.trim(); if (!name) { document.getElementById('fName').focus(); return; }
+      var tid = rid(4), token = rid(8);
+      var p = { name: name.slice(0, 80), role: document.getElementById('fRole').value, mentor: document.getElementById('fMentor').value.trim().slice(0, 80), start: document.getElementById('fStart').value, token: token, created: new Date().toISOString() };
+      P['t.' + tid + '.p'] = p; queue['t.' + tid + '.p'] = p; lsSet('queue', queue); push().then(function () {
+        mentorPage();
+        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0"><b>' + esc(name) + '</b> добавлен(а). Отправьте ссылку стажёру:</p><div class="linkbox">' + esc(link(tid, token)) + '</div>';
+        copy(link(tid, token));
+      });
+    };
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.onclick = function () { var p = prof(b.dataset.copy); copy(link(b.dataset.copy, p.token)); b.textContent = 'Скопировано'; setTimeout(function () { b.textContent = 'Ссылка'; }, 1500); };
+    });
+  }
+  function copy(s) { try { var pr = navigator.clipboard && navigator.clipboard.writeText(s); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+  function traineePage(tid) {
+    var p = prof(tid); if (!p) { location.hash = '#/mentor'; return; }
+    var s = stats(tid);
+    var body = '<div class="crumbs"><a href="#/mentor">Кабинет наставника</a> / стажёр</div><h1 class="t">' + esc(p.name) + '</h1>' +
+      '<div class="box"><table class="tbl" style="margin:0"><tr><td>Роль</td><td>' + esc(K.roles[p.role] || '') + '</td></tr><tr><td>Наставник</td><td>' + esc(p.mentor || '—') + '</td></tr><tr><td>Старт</td><td>' + fmtD(p.start) + '</td></tr><tr><td>Прогресс</td><td><b>' + s.pct + '%</b> · уроков ' + s.lessons + ' из ' + s.lessonsTotal + '</td></tr><tr><td>Где сейчас</td><td>' + esc(s.stuck) + '</td></tr><tr><td>Последняя активность</td><td>' + fmt(s.last) + '</td></tr><tr><td>Личная ссылка</td><td><div class="linkbox" style="margin:0">' + esc(link(tid, p.token)) + '</div></td></tr></table></div>';
+    K.days.concat([{ id: 'final', n: 'Итог', title: 'Итоговая аттестация', lessons: [], tasks: K.finalTasks }]).forEach(function (d) {
+      var q = quiz(tid, d.id), tk = tasks(tid, d.id);
+      body += '<div class="box"><h2>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(d.title)) + '</h2>';
+      if (d.lessons.length) body += '<table class="tbl">' + d.lessons.map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(l.title) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
+      body += '<p style="margin:6px 0"><b>Задания:</b> ' + d.tasks.map(function (x, i) { return (tk[i] ? '<span class="pill ok">✓</span> ' : '<span class="pill">○</span> ') + esc(x); }).join('<br>') + '</p>';
+      body += '<p style="margin:6px 0"><b>Тест:</b> ' + (q ? (q.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + ' лучший ' + q.best + '%, попыток ' + q.attempts + (q.viaRetry ? ', засчитан через повтор ошибок' : '') + ', ' + fmt(q.at) : '<span class="pill">не начат</span>') + '</p></div>';
+    });
+    body += '<div class="actions"><button class="btn ghost" id="rm">Убрать стажёра из списка</button></div>';
+    frame(side(tid, ''), body);
+    document.getElementById('rm').onclick = function () {
+      if (!confirm('Убрать ' + p.name + ' из списка? Его ссылка перестанет работать.')) return;
+      var np = Object.assign({}, p, { removed: new Date().toISOString() });
+      P['t.' + tid + '.p'] = np; queue['t.' + tid + '.p'] = np; lsSet('queue', queue); push().then(function () { location.hash = '#/mentor'; });
+    };
+  }
+
+  boot();
+})();
