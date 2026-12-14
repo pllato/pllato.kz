@@ -58,7 +58,7 @@ export async function handleSalesCourse(request, env, json) {
   if (raw.length > 400000) return reply({ error: 'Слишком большой запрос' }, 413);
   let body;
   try { body = JSON.parse(raw); } catch { return reply({ error: 'Некорректный запрос' }, 400); }
-  if (!body || !['read','progress','content'].includes(body.action)) return reply({ error: 'Некорректный запрос' }, 400);
+  if (!body || !['read','register','progress','content'].includes(body.action)) return reply({ error: 'Некорректный запрос' }, 400);
 
   try {
     const admin = body.password !== undefined;
@@ -66,11 +66,16 @@ export async function handleSalesCourse(request, env, json) {
     const { id, token } = body;
     const prefix = 't.' + id + '.';
     const read = body.action === 'read';
+    const register = body.action === 'register';
+    const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+    if (register && (admin || name.length > 80 || !/\p{L}.*\s.*\p{L}/u.test(name))) {
+      return reply({ error: 'Укажите имя и фамилию' }, 400);
+    }
     const editContent = body.action === 'content';
     if (editContent && !admin) return reply({ error: 'Редактирование доступно администраторам' }, 403);
 
     const patch = body.patch;
-    if (!read) {
+    if (!read && !register) {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length > 400) {
         return reply({ error: 'Некорректные изменения' }, 400);
       }
@@ -83,6 +88,14 @@ export async function handleSalesCourse(request, env, json) {
       const record = await loadRecord(env, editContent ? 'content' : 'progress');
       const answers = record.value.answers || {};
       if (!admin && !canUseInvitation(answers, id, token)) return reply({ error: 'Ссылка стажёра недействительна' }, 401);
+      const profile = answers[prefix + 'p'];
+      if (register && !profile.registrationPending) {
+        return profile.name === name ? reply({ ok: true }) : reply({ error: 'По этой ссылке стажёр уже зарегистрирован' }, 409);
+      }
+      if (!admin && !register && profile.registrationPending) {
+        return read ? reply({ ok: true, registrationPending: true })
+          : reply({ error: 'Сначала укажите имя и фамилию' }, 403);
+      }
       if (read) {
         const content = (await loadRecord(env, 'content')).value.answers || {};
         if (admin) return reply({ ok: true, progress: answers, content });
@@ -91,7 +104,10 @@ export async function handleSalesCourse(request, env, json) {
         own[prefix + 'p'] = profile;
         return reply({ ok: true, progress: own, content });
       }
-      const result = await saveRecord(env, record, patch);
+      const updates = register ? { [prefix + 'p']: {
+        ...profile, name, registrationPending: false, registeredAt: new Date().toISOString(),
+      } } : patch;
+      const result = await saveRecord(env, record, updates);
       if (result === 'saved') return reply({ ok: true });
       if (result === 'too large') return reply({ error: 'Слишком большой объём данных' }, 413);
     }

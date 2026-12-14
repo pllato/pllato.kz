@@ -29,8 +29,8 @@ function fixture(t) {
       return Response.json({ok:valid},{status:valid?200:401});
     }},
   };
-  const call = (auth,action,patch) => handleSalesCourse(new Request('https://course.test/api/sales-course',{
-    method:'POST',body:JSON.stringify({...auth,action,patch}),
+  const call = (auth,action,patch,name) => handleSalesCourse(new Request('https://course.test/api/sales-course',{
+    method:'POST',body:JSON.stringify({...auth,action,patch,name}),
   }),env,(value,status)=>Response.json(value,{status}));
   return {call};
 }
@@ -67,4 +67,28 @@ test('An HR admin can create and revoke invitations and edit original saved cont
   assert.ok(isSalesCourseRecord(progress.slice(6)));
   assert.ok(isSalesCourseRecord(content.slice(6)));
   assert.ok(!isSalesCourseRecord('ordinary-brief'));
+});
+
+
+test('A blank invitation is registered once and the resulting name and progress are visible to the admin',async t=>{
+  const {call}=fixture(t);
+  const id='0000000c',token='c'.repeat(32),key='t.'+id+'.p',lesson='t.'+id+'.l.d1';
+  const invite={id,token};
+  assert.equal((await call(admin,'progress',{[key]:{name:'',role:'both',registrationPending:true,token}})).status,200);
+  assert.deepEqual(await (await call(invite,'read')).json(),{ok:true,registrationPending:true});
+  assert.equal((await call(invite,'progress',{[lesson]:'completed'})).status,403);
+  assert.equal((await call(invite,'register',undefined,'Анна')).status,400);
+  const competing=await Promise.all([
+    call(invite,'register',undefined,'  Анна   Иванова  '),
+    call(invite,'register',undefined,'Другое Имя'),
+  ]);
+  assert.deepEqual(competing.map(r=>r.status).sort(),[200,409]);
+  const registered=(await (await call(invite,'read')).json()).progress[key];
+  assert.equal(registered.name,competing[0].status===200?'Анна Иванова':'Другое Имя');
+  assert.equal(registered.token,undefined);
+  assert.equal((await call(invite,'register',undefined,registered.name)).status,200);
+  assert.equal((await call(invite,'progress',{[lesson]:'completed'})).status,200);
+  const report=(await (await call(admin,'read')).json()).progress;
+  assert.equal(report[key].name,registered.name);
+  assert.equal(report[lesson],'completed');
 });
