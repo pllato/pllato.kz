@@ -29,6 +29,7 @@ body.locked .bar,body.locked main{display:none}body.locked .lock{display:block}
 @media print{th,td{padding:4px 8px;font-size:12.5px}.kpis{margin:8px 0 2px}h2{margin:22px 0 8px}.call{font-size:13.5px;padding:9px 12px}body{background:#fff}main{padding-top:0}.lock{display:none!important}body.locked main{display:block!important}}
 </style>
 <script src="/app/hr/hr-config.js"></script>
+<script src="/app/hr/doc-login.js"></script>
 </head><body class="locked">
 <div class="lock" id="lock"><div class="mark" style="margin:0 auto 10px">P</div><h2>Запросы клиентов</h2><p>Внутренний отчёт Pllato. Введите пароль HR-панели.</p>
 <input type="password" id="pwInp" placeholder="пароль" autocomplete="current-password"><button class="btn" id="pwBtn" type="button" style="font:600 14px Golos Text;border:0;background:#16202a;color:#fff;border-radius:6px;padding:11px;width:100%;cursor:pointer">Открыть</button><div class="err" id="pwErr"></div></div>
@@ -93,7 +94,7 @@ body.locked .bar,body.locked main{display:none}body.locked .lock{display:block}
 <script>
 (function(){var HRW=((window.HR_CONFIG||{}).workerUrl||'').replace(/\/$/,''),PW_KEY='hr_team_pw';
 function unlock(){document.body.classList.remove('locked')}
-function check(pw,silent){return fetch(HRW+'/api/hr/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(function(r){if(r.ok){try{localStorage.setItem(PW_KEY,pw)}catch(e){}unlock()}else{try{localStorage.removeItem(PW_KEY)}catch(e){}if(!silent)document.getElementById('pwErr').textContent='Неверный пароль'}}).catch(function(){document.getElementById('pwErr').textContent='Сервер недоступен, попробуйте ещё раз'})}
+function check(pw,silent){return window.pllatoDocLogin(HRW,pw).then(function(r){if(r.ok){try{localStorage.setItem(PW_KEY,pw)}catch(e){}unlock()}else{try{localStorage.removeItem(PW_KEY)}catch(e){}if(!silent)document.getElementById('pwErr').textContent='Неверный пароль'}}).catch(function(){document.getElementById('pwErr').textContent='Сервер недоступен, попробуйте ещё раз'})}
 function go(){var pw=document.getElementById('pwInp').value;if(!pw)return;document.getElementById('pwErr').textContent='Проверяю…';check(pw,false)}
 document.getElementById('pwBtn').onclick=go;document.getElementById('pwInp').onkeydown=function(e){if(e.key==='Enter')go()};
 var s='';try{s=localStorage.getItem(PW_KEY)||''}catch(e){}if(s)check(s,true);else document.getElementById('pwInp').focus();})();

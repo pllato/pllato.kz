@@ -142,7 +142,7 @@
     document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   }
   function checkHr(pw, silent) {
-    return fetch(HRW + '/api/hr/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+    return window.pllatoDocLogin(HRW, pw)
       .then(function (r) {
         if (r.ok) { try { localStorage.setItem('hr_team_pw', pw); } catch (e) {} MODE = 'mentor'; start(); }
         else { try { localStorage.removeItem('hr_team_pw'); } catch (e) {} lockScreen(silent ? '' : 'Неверный пароль'); }

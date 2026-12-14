@@ -51,6 +51,7 @@ body.edit .edit-hint{display:block}
 body.locked .bar,body.locked main{display:none}body.locked .lock{display:block}
 </style>
 <script src="/app/hr/hr-config.js"></script>
+<script src="/app/hr/doc-login.js"></script>
 </head>
 <body class="locked">
 <div class="lock" id="lock">
@@ -211,7 +212,7 @@ body.locked .bar,body.locked main{display:none}body.locked .lock{display:block}
   var HRW = ((window.HR_CONFIG || {}).workerUrl || '').replace(/\/$/, ''), PW_KEY = 'hr_team_pw';
   function unlock(){ document.body.classList.remove('locked'); load(); }
   function check(pw, silent){
-    return fetch(HRW + '/api/hr/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({password: pw})})
+    return window.pllatoDocLogin(HRW, pw)
       .then(function(r){ if (r.ok) { try { localStorage.setItem(PW_KEY, pw); } catch(e){} unlock(); } else { try { localStorage.removeItem(PW_KEY); } catch(e){} if (!silent) document.getElementById('pwErr').textContent = 'Неверный пароль'; } })
       .catch(function(){ document.getElementById('pwErr').textContent = 'Сервер недоступен, попробуйте ещё раз'; });
   }
