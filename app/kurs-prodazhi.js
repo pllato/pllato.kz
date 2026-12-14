@@ -246,7 +246,9 @@
     var role = x.l.role ? '<span class="rolebadge">Для роли: ' + esc(K.roles[x.l.role]) + '</span>' : '';
     var body = '<div class="crumbs">День ' + x.d.n + ' · <span id="dtitle">' + esc(DT(x.d)) + '</span></div><h1 class="t" id="ltitle">' + esc(LT(x.l)) + '</h1>' + role +
       (MODE === 'mentor' ? '<div class="edit-hint" id="ehint" style="display:none">Режим правки: пишите прямо в тексте. Сохраняется автоматически, правку увидят все стажёры. Чтобы вернуть исходный текст, нажмите «Вернуть исходный».</div>' : '') +
-      '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div><div class="actions">';
+      '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div>' +
+      (x.l.materialsHtml ? '<section class="content box" aria-label="Дополнительные материалы">' + x.l.materialsHtml + '</section>' : '') +
+      '<div class="actions">';
     if (MODE === 'trainee') body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<button class="btn acc" id="learned">Изучил(а)</button>';
     if (MODE === 'mentor' && VIEW) body += isDone ? '<span class="pill ok">Изучено ' + fmt(P['t.' + t + '.l.' + id]) + '</span>' : '<span class="pill">Ещё не изучено</span>';
     body += '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a>';
