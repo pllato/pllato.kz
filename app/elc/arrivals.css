@@ -1,0 +1,26 @@
+.arrivals-report{box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 28px);padding:22px;border:1px solid #e0e2ec;border-radius:16px;background:#fff;color:#20243b;font:15px/1.45 system-ui,sans-serif}
+.arrivals-report::backdrop{background:#151c3d66}
+.arrivals-report :is(h2,h3,p){margin:0}
+.arrivals-report .arrivals-head,.arrivals-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.arrivals-report .arrivals-head{background:none;padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid #e0e2ec}
+.arrivals-report h2{font-size:22px}.arrivals-report h3{font-size:16px}.arrivals-title{margin-bottom:8px}
+.arrivals-report :is(button,input){box-sizing:border-box;font:inherit;color:inherit;border:1px solid #dce0e9;border-radius:8px;background:#fff;padding:7px 10px}
+.arrivals-report button{cursor:pointer}.arrivals-report button:hover{background:#f2f3fa}.arrivals-report button:disabled{opacity:.45;cursor:default}
+.arrivals-report button:focus-visible,.arrivals-report input:focus-visible{outline:2px solid #52469a;outline-offset:2px}
+.arrivals-filter{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.arrivals-filter label{display:grid;gap:3px;font-size:13px}.arrivals-filter small{color:#626981;width:100%;margin-top:2px}
+.arrivals-filter button[type=submit]{background:#353b80;color:#fff;border-color:#353b80}
+.arrivals-report [hidden],.arrivals-state:empty{display:none!important}
+.arrivals-report .arrivals-state,.arrivals-summary,.arrivals-items{margin-top:16px}
+.arrivals-report .arrivals-period{margin:0 0 8px;color:#626981;font-size:13px}
+.arrivals-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.arrivals-days button{display:grid;gap:4px;text-align:left;font-size:13px}
+.arrivals-days button b{font-size:18px}.arrivals-days button[aria-pressed=true]{background:#eeeeff;border-color:#5a4e9b}
+.arrivals-pages{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.arrivals-items ul{list-style:none;margin:0;padding:0;border:1px solid #e0e2ec;border-radius:9px;overflow:hidden}
+.arrivals-items li+li{border-top:1px solid #e0e2ec}
+.arrivals-items li button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;text-align:left;width:100%;border:0;border-radius:0}
+.arrivals-items li button span{overflow-wrap:anywhere}
+.arrivals-items li button small{display:block;color:#626981}
+.arrivals-items li time,.arrivals-title span{color:#626981;font-size:13px}
+@media(max-width:600px){.arrivals-report{padding:14px}.arrivals-days{grid-template-columns:repeat(4,minmax(0,1fr))}.arrivals-items li button{grid-template-columns:minmax(0,1fr);gap:2px}}

@@ -4,13 +4,15 @@ import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {restrictedViewer,viewerRequestAllowed,handleAstanaViewer} from './astana-viewer.js';
+import {handleAstanaAdmissions} from './astana-admissions.js';
 import {astanaAssignees} from './astana-assignees.js';
 const pid='pipeline_2zttlx',claims={email:'observer@example.com',email_verified:true},profile={uid:'observer',mode:'astana-readonly'};
 const json=(data,status=200)=>Response.json(data,{status});
 function fixture(){
  const db=new DatabaseSync(':memory:');db.exec(`CREATE TABLE users(uid,email,name,last_name,active);CREATE TABLE user_roles(uid,role);CREATE TABLE kv(k,v);INSERT INTO kv VALUES('org:fieldConfig','{"pipeline_2zttlx":{"accessMemberUids":["owner"]}}');INSERT INTO user_roles VALUES('observer','viewer');CREATE TABLE pipelines(id,name,stages);CREATE TABLE contacts(id,name,last_name,phones);CREATE TABLE deals(id,title,stage_id,pipeline_id,custom_fields,comments,source_description,bitrix_date_create,contact_id,responsible_uid);INSERT INTO users VALUES('observer','observer@example.com','Observer','',1),('owner','owner@example.com','Owner','',1);INSERT INTO pipelines VALUES('${pid}','ELC Astana','[{"id":"NEW","name":"Новая заявка","color":"#abcdef"}]');INSERT INTO contacts VALUES('shared','Name','Surname','[{"value":"+77770000000"}]');`);
  const insert=db.prepare('INSERT INTO deals VALUES(?,?,?,?,?,?,?,?,?,?)');insert.run('a','Astana lead','NEW',pid,JSON.stringify({astanaName:'Astana client',astanaNote:'Allowed note',astanaLevel:'Beginner'}),'','WhatsApp','2026-11-27','shared','owner');insert.run('b','SECRET OTHER LEAD','NEW','other','{}','SECRET OTHER NOTE','','2026-11-27','shared','owner');
- const sql=[];const env={DB:{prepare(s){sql.push(s);return{first:async()=>db.prepare(s).get(),bind(...args){const query=db.prepare(s);return{first:async()=>query.get(...args),all:async()=>({results:query.all(...args)})};}}}}};return{db,env,sql};
+ db.exec('ALTER TABLE deals ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;ALTER TABLE deals ADD COLUMN source_id TEXT;');
+ const sql=[];const env={DB:{async batch(queries){return Promise.all(queries.map(query=>query.all()));},prepare(s){sql.push(s);return{first:async()=>db.prepare(s).get(),bind(...args){const query=db.prepare(s);return{first:async()=>query.get(...args),all:async()=>({results:query.all(...args)})};}}}}};return{db,env,sql};
 }
 test('read allowlist denies all mutation verbs and every unrelated endpoint, including WS and query tricks',()=>{
  for(const method of ['POST','PUT','PATCH','DELETE','HEAD'])for(const path of ['/api/me','/api/astana-view','/api/astana/deal/a','/api/rtdb/deals/a.json'])assert.equal(viewerRequestAllowed(new Request('https://test'+path,{method})),false);
@@ -40,7 +42,7 @@ test('profile config cache is DB-isolated and does not query D1 per ordinary req
 });
 test('production dispatch blocks observer before any API/WS route and preserves ordinary routing',async()=>{
  const s=fs.readFileSync(new URL('./worker.js',import.meta.url),'utf8');const start=s.indexOf("    // Ограниченный наблюдатель");const end=s.indexOf('    // Чистые публичные адреса',start);assert.ok(start<s.indexOf('if (path === "/api/ws/user")'));
- const ctx=vm.createContext({URL,Response,json,restrictedViewer:async(env,email)=>email===claims.email?profile:null,viewerRequestAllowed,requestClaims:async()=>claims,handleAstanaViewer:async()=>new Response('viewer')});vm.runInContext('async function guard(request,env){const url=new URL(request.url),path=url.pathname;'+s.slice(start,end)+'return new Response("normal");}',ctx);
+ const ctx=vm.createContext({URL,Response,json,pllatoOnlyWhatsApp:()=>false,restrictedViewer:async(env,email)=>email===claims.email?profile:null,viewerRequestAllowed,requestClaims:async()=>claims,handleAstanaViewer:async()=>new Response('viewer')});vm.runInContext('async function guard(request,env){const url=new URL(request.url),path=url.pathname;'+s.slice(start,end)+'return new Response("normal");}',ctx);
  for(const path of ['/api/wa/send','/api/ws/user?token=x','/api/rtdb/pipelines.json'])assert.equal((await ctx.guard(new Request('https://test'+path,{headers:{Authorization:'Bearer signed'}}),{})).status,403);
  assert.equal(await(await ctx.guard(new Request('https://test/api/astana-view',{headers:{Authorization:'Bearer signed'}}),{})).text(),'viewer');
  ctx.requestClaims=async()=>({email:'staff@example.com'});assert.equal(await(await ctx.guard(new Request('https://test/api/me',{headers:{Authorization:'Bearer signed'}}),{})).text(),'normal');
@@ -79,4 +81,43 @@ test('list and kanban requests use the same responsible filter and preserve othe
  vm.runInContext(s.slice(s.indexOf('async function loadDealsPage('),s.indexOf('// loadDealsData (legacy)',s.indexOf('async function loadDealsPage('))),ctx);
  for(const value of ['all','mine','manager']){ctx.setAdminKanbanFilter(value);await ctx.loadDealsPage(1);const url=requests.at(-1),kanban=ctx.computeKanbanScope();assert.equal(url.searchParams.get('assignee')||'',kanban.assignee);assert.equal(url.searchParams.get('pipeline'),pid);assert.equal(url.searchParams.get('stage'),'NEW');assert.equal(url.searchParams.get('q'),'client');assert.equal(url.searchParams.get('scope'),'all');}
  ctx.dealsState.activePipelineId='other';await ctx.loadDealsPage(1);assert.equal(requests.at(-1).searchParams.get('assignee'),'stale-other-filter');assert.equal(requests.at(-1).searchParams.get('scope'),'mine');
+});
+
+test('arrival report counts Kazakhstan civil days, excludes other pipelines and opens a paginated day',async()=>{
+ const f=fixture();try{
+ const insert=f.db.prepare('INSERT INTO deals(id,title,stage_id,pipeline_id,custom_fields,comments,source_description,bitrix_date_create,contact_id,responsible_uid,archived) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+ function seed(id,stamp,pipeline=pid,archived=0){insert.run(id,id,'NEW',pipeline,'{}','','',stamp,'shared','owner',archived);}
+ seed('before','2026-12-11T18:59:59Z');
+ seed('at','2026-12-11T19:00:00Z');
+ seed('later','2026-12-12T00:02:00+05:00');
+ seed('next','2026-12-12T19:00:00Z');
+ seed('wrong-pipeline','2026-12-12T09:00:00Z','other');
+ seed('archived','2026-12-12T09:00:00Z',pid,1);
+ for(let i=0;i<50;i++)seed('page-'+i,'2026-12-12T01:00:00Z');
+ const call=(q,method='GET')=>handleAstanaViewer(new Request('https://test/api/astana-view?report=arrivals&'+q,{method}),f.env,claims,profile,json);
+ const base='from=2026-12-12&to=2026-12-13';
+ const response=await call(base+'&pipeline=other');
+ assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'private, no-store');
+ const data=await response.json();
+ assert.deepEqual(data.days,{'2026-12-12':52,'2026-12-13':1});
+ assert.equal(data.total,53);assert.equal(data.nextOffset,50);
+ assert.equal(data.items[0].id,'next');assert.equal(data.items[0].createdAt,'2026-12-12T19:00:00.000Z');
+ const last=await(await call(base+'&day=2026-12-12&offset=50&summary=0')).json();
+ assert.equal(last.days,undefined);assert.equal(last.nextOffset,null);assert.deepEqual(last.items.map(d=>d.id),['later','at']);
+ for(const invalid of ['from=2026-02-30&to=2026-03-01',base+'&day=2026-12-14',base+'&offset=-1'])assert.equal((await call(invalid)).status,400);
+ assert.equal((await call(base,'POST')).status,403);
+ f.db.exec("UPDATE users SET active=0 WHERE uid='observer'");
+ assert.equal((await call(base)).status,403);
+ }finally{f.db.close();}
+});
+
+test('staff arrivals route requires ELC Astana permission',async()=>{
+ const f=fixture();try{
+ const request=new Request('https://test/api/astana/arrivals?from=2026-11-27&to=2026-11-27&pipeline=other');
+ const deps={json,requireAuthFlexible:async()=>({claims}),resolveCanonicalUser:async()=>({role:'agent',orgPerms:{pipelineIds:[pid]}})};
+ const allowed=await handleAstanaAdmissions(request,f.env,deps);
+ assert.equal(allowed.status,200);assert.deepEqual((await allowed.json()).items.map(d=>d.id),['a']);
+ deps.resolveCanonicalUser=async()=>({role:'agent',orgPerms:{pipelineIds:['other']}});
+ assert.equal((await handleAstanaAdmissions(request,f.env,deps)).status,403);
+ }finally{f.db.close();}
 });

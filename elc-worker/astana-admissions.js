@@ -1,3 +1,4 @@
+import {astanaArrivals} from './astana-arrivals.js';
 import {astanaAssignees} from './astana-assignees.js';
 import {assignLeadManagers} from './lead-distribution.js';
 export const ASTANA_PIPELINE='pipeline_2zttlx';
@@ -32,6 +33,7 @@ export async function handleAstanaAdmissions(request,env,deps){
  const me=await resolveCanonicalUser(env,auth.claims);if(!astanaAllowed(me))return json({error:'Нет доступа к ELC Astana'},403,request);
  const url=new URL(request.url),tail=url.pathname.replace('/api/astana/',''),method=request.method;
  if(tail==='assignees'&&method==='GET')return json({ok:true,assignees:(await assigneesFor(env,me)).filter(u=>u.assignable)},200,request);
+ if(tail==='arrivals'&&method==='GET')return astanaArrivals(request,env,json,ASTANA_PIPELINE);
  const config=await configFor(env);
  try{
   if(tail==='settings'){
