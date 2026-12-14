@@ -1,3 +1,4 @@
+import { handleSalesCourse, isSalesCourseRecord } from './sales-course.js';
 import { loadPaidProjectAttribution, summarizePaidProjects } from './paid-project-attribution.js';
 import { appendSkillsAttendance, recoverSkillsAttendance } from './skills-attendance.js';
 import {ensureMessageTools,saveQuote,resolveQuote,handleEditMessage,applyMessageEdit} from './wa-message-tools.js';
@@ -9738,6 +9739,7 @@ async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 async function handlePublicBrief(request, env, id) {
+  if (isSalesCourseRecord(id)) return json({ ok: false, error: 'forbidden' }, 403, request);
   const url = new URL(request.url);
   let body = null;
   if (request.method === 'POST') {
@@ -9812,7 +9814,7 @@ async function handleBriefsList(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ ok: false, error: auth.error }, auth.status, request);
   const { results } = await env.DB.prepare("SELECT k, v FROM kv WHERE k LIKE 'brief:%' LIMIT 500").all();
-  const items = (results || []).map((row) => {
+  const items = (results || []).filter(row => !isSalesCourseRecord(row.k.slice(6))).map((row) => {
     let rec = {}; try { rec = JSON.parse(row.v || '{}'); } catch {}
     const id = row.k.slice(6), answers = rec.answers || {};
     const bySec = {};
@@ -9825,6 +9827,7 @@ async function handleBriefsList(request, env) {
 }
 // POST /api/briefs/:id/link { appId } — подшить анкету к карточке app.html (пустой appId — отвязать).
 async function handleBriefLink(request, env, id) {
+  if (isSalesCourseRecord(id)) return json({ ok: false, error: 'forbidden' }, 403, request);
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ ok: false, error: auth.error }, auth.status, request);
   let body; try { body = await request.json(); } catch { return json({ ok: false, error: 'invalid json' }, 400, request); }
@@ -12685,6 +12688,7 @@ export default {
 
     // Анкеты клиентов для ТЗ (app/brief-*.html): без логина, доступ по секретному
     // ключу из ссылки; в коде хранится только SHA-256 ключа (PUBLIC_BRIEFS).
+    if (path === '/api/sales-course') return handleSalesCourse(request, env, json);
     const publicBriefMatch = path.match(/^\/api\/public\/brief\/([a-z0-9_-]{3,40})$/);
     if (publicBriefMatch && (request.method === "GET" || request.method === "POST")) {
       return handlePublicBrief(request, env, publicBriefMatch[1]);
