@@ -1,12 +1,10 @@
 /* Курс продаж Pllato — движок.
    Доступ: наставник — по паролю HR (как панель найма); стажёр — по личной ссылке ?t=<id>&a=<код>.
-   Хранение: публичные brief-записи воркера Pllato (прогресс и правки контента), запасная копия — localStorage. */
+   Прогресс и правки хранятся на сервере. Доступ к ним проверяется для каждого запроса. */
 (function () {
   'use strict';
   var K = window.KURS;
-  var API = 'https://pllato-elc-worker.uurraa.workers.dev/api/public/brief/';
-  var REC = { p: { id: 'u941c8b68f8d5', key: '897073acd8decc5a41ac30e170955e9b' }, c: { id: 'u8b87871efd43', key: '3721eadd95ffe19416d53adab81ce3f3' } };
-  var HRW = ((window.HR_CONFIG || {}).workerUrl || '').replace(/\/$/, '');
+  var API = 'https://pllato-elc-worker.uurraa.workers.dev/api/sales-course';
   var LS = 'kurs_prodazhi';
   var root = document.getElementById('root');
 
@@ -14,6 +12,7 @@
   var ME = null;            // id стажёра (в режиме стажёра)
   var VIEW = null;          // id стажёра, которого смотрит наставник
   var P = {}, C = {};       // ответы: прогресс и правки контента
+  var access = null, queueKey = null;
   var queue = {};           // неотправленные изменения прогресса
   var timer = null, srv = null, editing = false;
 
@@ -30,49 +29,54 @@
   function status(t, cls) { var s = document.getElementById('st'); if (s) { s.textContent = t; s.className = 'st ' + (cls || ''); } }
 
   /* ---------- сервер ---------- */
-  async function getRec(r) {
-    var res = await fetch(API + r.id + '?key=' + encodeURIComponent(r.key));
-    if (!res.ok) throw new Error(res.status);
-    return (await res.json()).answers || {};
+  async function courseRequest(auth, action, patch) {
+    var response = await fetch(API, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ action: action, patch: patch }, auth)),
+    });
+    var data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.error || 'Ошибка доступа к курсу'), { status: response.status });
+    return data;
   }
-  async function postRec(r, answers, meta) {
-    var res = await fetch(API + r.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: r.key, answers: answers, meta: meta || {} }) });
-    if (!res.ok) throw new Error(res.status);
-    return res.json();
-  }
-  async function loadAll() {
-    queue = lsGet('queue', {});
-    try {
-      var pr = await Promise.all([getRec(REC.p), getRec(REC.c)]);
-      P = pr[0]; C = pr[1]; srv = true;
-      lsSet('P', P); lsSet('C', C);
-    } catch (e) {
-      srv = false; P = lsGet('P', {}); C = lsGet('C', {});
-    }
-    Object.keys(queue).forEach(function (k) { if (queue[k] === null) delete P[k]; else P[k] = queue[k]; });
-    if (Object.keys(queue).length) push();
+  function openCourse(auth, role, data) {
+    access = auth;
+    MODE = role;
+    ME = role === 'trainee' ? auth.id : null;
+    P = data.progress || {};
+    C = data.content || {};
+    srv = true;
+    queueKey = 'queue:' + (ME || 'mentor');
+    queue = lsGet(queueKey, {});
+    Object.keys(queue).forEach(function (key) { if (queue[key] === null) delete P[key]; else P[key] = queue[key]; });
+    if (Object.keys(queue).length) void push();
+    window.addEventListener('hashchange', render);
+    render();
   }
   function setP(k, v) {
     if (MODE !== 'trainee' && k.indexOf('.p') !== k.length - 2) return; // наставник меняет только профили
     if (v === null) delete P[k]; else P[k] = v;
-    queue[k] = v; lsSet('queue', queue); lsSet('P', P);
+    queue[k] = v; lsSet(queueKey, queue);
     clearTimeout(timer); timer = setTimeout(push, 700); status('сохраняю…');
   }
   async function push() {
     var patch = queue, keys = Object.keys(patch);
-    if (!keys.length) return;
-    queue = {}; lsSet('queue', queue);
+    if (!keys.length) return true;
+    queue = {}; lsSet(queueKey, queue);
     try {
       for (var i = 0; i < keys.length; i += 400) {
         var part = {}; keys.slice(i, i + 400).forEach(function (k) { part[k] = patch[k]; });
-        await postRec(REC.p, part, { lastBy: MODE === 'trainee' ? (prof(ME) || {}).name || ME : 'наставник' });
+        await courseRequest(access, 'progress', part);
       }
       srv = true; status('сохранено', 'ok');
+      return true;
     } catch (e) {
       Object.keys(patch).forEach(function (k) { if (!(k in queue)) queue[k] = patch[k]; });
-      lsSet('queue', queue); srv = false;
+      lsSet(queueKey, queue); srv = false;
       status('нет связи — сохранено на устройстве, отправлю позже', 'err');
-      clearTimeout(timer); timer = setTimeout(push, 8000);
+      clearTimeout(timer);
+      if (e.status !== 401 && e.status !== 403) timer = setTimeout(push, 8000);
+      else status(e.message, 'err');
+      return false;
     }
   }
 
@@ -137,39 +141,46 @@
   /* ---------- вход ---------- */
   function lockScreen(msg) {
     root.innerHTML = '<div class="lock"><div class="mark">P</div><h1>Курс продаж Pllato</h1>' +
-      '<p class="muted">Стажёры открывают курс по личной ссылке от наставника. Наставник и руководитель входят по паролю HR-панели.</p>' +
-      '<input type="password" id="pw" placeholder="пароль HR" autocomplete="current-password"><button class="btn" id="go">Войти как наставник</button>' +
+      '<p class="muted">Стажёры входят по личной ссылке. Создавать доступы и редактировать уроки могут администраторы с паролем HR-панели.</p>' +
+      '<input type="password" id="pw" placeholder="пароль HR" autocomplete="current-password"><button class="btn" id="go">Войти как администратор</button>' +
       '<div class="err" id="err">' + esc(msg || '') + '</div></div>';
     var go = function () { var pw = document.getElementById('pw').value; if (!pw) return; document.getElementById('err').textContent = 'Проверяю…'; checkHr(pw, false); };
     document.getElementById('go').onclick = go;
     document.getElementById('pw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
   }
-  function checkHr(pw, silent) {
-    return window.pllatoDocLogin(HRW, pw)
-      .then(function (r) {
-        if (r.ok) { try { localStorage.setItem('hr_team_pw', pw); } catch (e) {} MODE = 'mentor'; start(); }
-        else { try { localStorage.removeItem('hr_team_pw'); } catch (e) {} lockScreen(silent ? '' : 'Неверный пароль'); }
-      }).catch(function () { lockScreen('Сервер недоступен, попробуйте ещё раз'); });
+  async function checkHr(pw, silent) {
+    try {
+      var auth = { password: pw };
+      var data = await courseRequest(auth, 'read');
+      lsSet('me', null);
+      sessionStorage.setItem('kurs_admin_pw', pw);
+      openCourse(auth, 'mentor', data);
+    } catch (e) {
+      if (e.status === 401) sessionStorage.removeItem('kurs_admin_pw');
+      lockScreen(silent && e.status === 401 ? '' : e.message);
+    }
   }
   async function boot() {
     var qs = new URLSearchParams(location.search);
     var t = qs.get('t'), a = qs.get('a');
-    if (t && a) { lsSet('me', { t: t, a: a }); history.replaceState(null, '', location.pathname + location.hash); }
-    var me = lsGet('me', null);
-    if (me && me.t && me.a) {
-      await loadAll();
-      var p = prof(me.t);
-      if (p && p.token === me.a && !p.removed) { MODE = 'trainee'; ME = me.t; return start(true); }
-      if (!p && srv === false) { MODE = 'trainee'; ME = me.t; return start(true); }
-      lsSet('me', null);
+    var adminLogin = qs.get('mode') === 'admin';
+    if (t && a) {
+      lsSet('me', { t: t, a: a });
+      sessionStorage.removeItem('kurs_admin_pw');
+      history.replaceState(null, '', location.pathname + location.hash);
     }
-    var saved = ''; try { saved = localStorage.getItem('hr_team_pw') || ''; } catch (e) {}
+    var me = adminLogin ? null : lsGet('me', null);
+    if (me && me.t && me.a) {
+      try {
+        var auth = { id: me.t, token: me.a };
+        return openCourse(auth, 'trainee', await courseRequest(auth, 'read'));
+      } catch (e) {
+        if (e.status === 401) lsSet('me', null);
+        return lockScreen(e.message);
+      }
+    }
+    var saved = sessionStorage.getItem('kurs_admin_pw');
     if (saved) checkHr(saved, true); else lockScreen('');
-  }
-  async function start(loaded) {
-    if (!loaded) await loadAll();
-    window.addEventListener('hashchange', render);
-    render();
   }
 
   /* ---------- каркас ---------- */
@@ -183,7 +194,7 @@
       (MODE === 'mentor' ? '<button class="btn ghost sm" id="logout">Выйти</button>' : '') +
       '</div></div><div class="wrap"><nav class="side" id="side">' + sideHtml + '</nav><main id="main">' + mainHtml + '</main></div>';
     var m = document.getElementById('menu'); if (m) m.onclick = function () { var h = document.querySelector('.top').getBoundingClientRect().bottom; document.getElementById('side').style.top = Math.max(0, Math.round(h)) + 'px'; document.body.classList.toggle('navopen'); m.textContent = document.body.classList.contains('navopen') ? 'Закрыть' : 'Меню'; };
-    var lo = document.getElementById('logout'); if (lo) lo.onclick = function () { try { localStorage.removeItem('hr_team_pw'); } catch (e) {} location.hash = ''; location.reload(); };
+    var lo = document.getElementById('logout'); if (lo) lo.onclick = function () { try { sessionStorage.removeItem('kurs_admin_pw'); } catch (e) {} location.hash = ''; location.reload(); };
     document.querySelectorAll('#side a').forEach(function (a) { a.addEventListener('click', function () { document.body.classList.remove('navopen'); }); });
     window.scrollTo(0, 0);
   }
@@ -283,9 +294,8 @@
   async function saveContent(id, html, extra) {
     var patch = Object.assign({}, extra || {}); patch['c.' + id] = html;
     if (html === null) delete C['c.' + id]; else C['c.' + id] = html;
-    lsSet('C', C);
-    try { await postRec(REC.c, patch, { lastBy: 'наставник' }); status('урок сохранён', 'ok'); }
-    catch (e) { status('не удалось сохранить урок — проверьте связь', 'err'); }
+    try { await courseRequest(access, 'content', patch); status('урок сохранён', 'ok'); }
+    catch (e) { status('Урок не сохранён. ' + e.message, 'err'); }
   }
 
   /* ---------- задания и тест дня ---------- */
@@ -399,23 +409,35 @@
     }).join('');
     var body = '<div class="crumbs">Кабинет наставника</div><h1 class="t">Стажёры</h1>' +
       '<div class="box"><h2>Добавить стажёра</h2><div class="form">' +
-      '<input id="fName" placeholder="Имя и фамилия">' +
+      '<input id="fName" aria-label="Имя и фамилия" placeholder="Имя и фамилия">' +
       '<select id="fRole"><option value="lead">Лид-менеджер</option><option value="host">Ведущий встреч (хантер)</option><option value="both">Обе роли</option></select>' +
       '<input id="fMentor" placeholder="Наставник">' +
       '<input id="fStart" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
       '<div class="actions" style="margin-top:12px;padding-top:0;border:0"><button class="btn acc" id="add">Создать и получить ссылку</button><a class="btn ghost" href="#/home">Посмотреть курс глазами стажёра</a></div><div id="newlink"></div></div>' +
       (list.length ? '<table class="grid-t"><tr><th>Стажёр</th><th class="hide-m">Наставник</th><th>Прогресс</th><th class="hide-m">Тесты по дням</th><th>Где сейчас</th><th></th></tr>' + rows + '</table>' : '<p class="muted">Стажёров пока нет. Добавьте первого — он получит личную ссылку на курс.</p>') +
-      '<p class="muted" style="font-size:13px;margin-top:14px">Стажёр открывает курс по личной ссылке, пароль HR ему не нужен. Ссылку можно скопировать повторно кнопкой «Ссылка».</p>';
+      '<p class="muted" style="font-size:13px;margin-top:14px">Стажёр по личной ссылке видит уроки, проходит тесты и сохраняет свой прогресс. Кнопка «Ссылка» копирует его приглашение.</p>';
     frame(side(null, ''), body);
-    document.getElementById('add').onclick = function () {
+    var add = document.getElementById('add');
+    add.onclick = async function () {
       var name = document.getElementById('fName').value.trim(); if (!name) { document.getElementById('fName').focus(); return; }
-      var tid = rid(4), token = rid(8);
+      add.disabled = true;
+      var tid = rid(4), token = rid(16);
       var p = { name: name.slice(0, 80), role: document.getElementById('fRole').value, mentor: document.getElementById('fMentor').value.trim().slice(0, 80), start: document.getElementById('fStart').value, token: token, created: new Date().toISOString() };
-      P['t.' + tid + '.p'] = p; queue['t.' + tid + '.p'] = p; lsSet('queue', queue); push().then(function () {
+      var key = 't.' + tid + '.p', patch = {};
+      patch[key] = p;
+      try {
+        await courseRequest(access, 'progress', patch);
+        P[key] = p;
+        if (!add.isConnected) return;
         mentorPage();
-        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0"><b>' + esc(name) + '</b> добавлен(а). Отправьте ссылку стажёру:</p><div class="linkbox">' + esc(link(tid, token)) + '</div>';
-        copy(link(tid, token));
-      });
+        var invite = link(tid, token);
+        document.getElementById('newlink').innerHTML = '<p style="margin:12px 0 0"><b>' + esc(name) + '</b> добавлен(а). Ссылка для стажёра</p><div class="linkbox">' + esc(invite) + '</div>';
+        copy(invite);
+      } catch (e) {
+        if (!add.isConnected) return;
+        document.getElementById('newlink').textContent = 'Ссылка не создана. ' + e.message;
+        add.disabled = false;
+      }
     };
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.onclick = function () { var p = prof(b.dataset.copy); copy(link(b.dataset.copy, p.token)); b.textContent = 'Скопировано'; setTimeout(function () { b.textContent = 'Ссылка'; }, 1500); };
@@ -436,10 +458,17 @@
     });
     body += '<div class="actions"><button class="btn ghost" id="rm">Убрать стажёра из списка</button></div>';
     frame(side(tid, ''), body);
-    document.getElementById('rm').onclick = function () {
+    document.getElementById('rm').onclick = async function (event) {
       if (!confirm('Убрать ' + p.name + ' из списка? Его ссылка перестанет работать.')) return;
       var np = Object.assign({}, p, { removed: new Date().toISOString() });
-      P['t.' + tid + '.p'] = np; queue['t.' + tid + '.p'] = np; lsSet('queue', queue); push().then(function () { location.hash = '#/mentor'; });
+      var button = event.currentTarget, key = 't.' + tid + '.p', patch = {};
+      patch[key] = np; button.disabled = true;
+      try {
+        await courseRequest(access, 'progress', patch);
+        P[key] = np; location.hash = '#/mentor';
+      } catch (e) {
+        button.disabled = false; status(e.message, 'err');
+      }
     };
   }
 
