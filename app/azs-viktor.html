@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>ПетроЛайн · CRM, калькулятор КП, проекты, сервис и склад запчастей · демо</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%2318222d'/><rect x='28' y='18' width='34' height='64' fill='none' stroke='%23e08a1e' stroke-width='8'/><path d='M62 34h10v34a6 6 0 0 0 12 0V40' fill='none' stroke='%23e08a1e' stroke-width='7'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+ --ink:#18222d;--ink2:#243241;--ink3:#3c4e60;--inkl:#e6ebef;
+ --amb:#e08a1e;--ambd:#a8620b;--ambl:#fbeedb;
+ --paper:#f3f4f2;--card:#fff;--text:#18222d;--muted:#5b6874;--muted2:#9aa5ae;--line:#dce1e4;--line2:#c3cbd1;
+ --ok:#2f7a4f;--okl:#dff0e6;--bad:#b3392b;--badl:#f7dfdb;--warn:#8c5d0a;--warnl:#f7ecd2;--blu:#2c5d8f;--blul:#e1ebf5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.mono,.num{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}input,select,textarea{font:inherit}
+/* ===== вход ===== */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.3fr) 440px}
+.gate-l{background:var(--ink);color:#e8edf1;padding:48px 60px;display:flex;flex-direction:column;justify-content:center}
+.glogo{display:flex;gap:14px;align-items:center;margin-bottom:24px}
+.glogo b{display:block;font-size:21px;letter-spacing:.06em}.glogo small{display:block;font-size:12px;color:var(--amb);font-family:'IBM Plex Mono',monospace}
+.gtag{align-self:flex-start;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#aab8c4;border:1px solid var(--ink3);padding:3px 8px;margin-bottom:16px}
+.gate-l h1{font-size:33px;line-height:1.16;max-width:720px;margin-bottom:16px;font-weight:700}
+.gate-l h1 em{font-style:normal;color:var(--amb)}
+.gate-l p{max-width:660px;color:#c5d0d9;font-size:15px}
+.gpipe{display:flex;flex-wrap:wrap;margin-top:24px;font-family:'IBM Plex Mono',monospace;font-size:12px}
+.gpipe span{padding:6px 11px;border:1px solid var(--ink3);margin:0 -1px -1px 0}
+.gpipe span.a{background:var(--amb);border-color:var(--amb);color:#1b1205}
+.gstat{display:flex;gap:30px;margin-top:24px;flex-wrap:wrap}
+.gstat small{display:block;color:#8fa1b0;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.gstat b{font-size:24px;font-family:'IBM Plex Mono',monospace}
+.gate-r{display:flex;align-items:center;justify-content:center;padding:34px 24px}
+.lform{width:100%;max-width:380px}.lform h2{font-size:22px;margin-bottom:4px}.lform>p{color:var(--muted);margin-bottom:14px;font-size:13px}
+.role{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:var(--card);margin-bottom:7px;cursor:pointer}
+.role:hover{border-color:var(--amb)}
+.rav{width:36px;height:36px;display:grid;place-items:center;background:var(--inkl);color:var(--ink);font-weight:600;font-size:12px;flex:none;font-family:'IBM Plex Mono',monospace}
+.role b{display:block;font-size:14px}.role span{font-size:12px;color:var(--muted)}
+.lnote{margin-top:12px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line2);padding-top:10px}.lnote b{display:block;color:var(--text)}
+/* ===== каркас: модули сверху, экраны вторым рядом, правая рейка «сегодня» ===== */
+.hdr{background:var(--ink);color:#e8edf1;position:sticky;top:0;z-index:30}
+.hrow{display:flex;align-items:center;gap:14px;padding:8px 20px}
+.brand{display:flex;gap:9px;align-items:center;flex:none}.brand b{font-size:15px;letter-spacing:.06em}.brand small{display:block;font-size:10.5px;color:var(--amb);font-family:'IBM Plex Mono',monospace}
+.mods{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.mods a{padding:7px 11px;font-size:13px;color:#b9c6d1;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+.mods a.on{color:#fff;border-bottom-color:var(--amb);font-weight:600}
+.mods a:hover{color:#fff}
+.ib{background:var(--amb);border:0;color:#1b1205;padding:7px 12px;font-size:12px;font-weight:700;flex:none}
+.rsel{border:1px solid var(--ink3);background:var(--ink2);color:#fff;padding:6px;font-size:12px;max-width:180px}
+.me{width:32px;height:32px;display:grid;place-items:center;background:var(--amb);color:#1b1205;font-weight:700;font-size:12px;font-family:'IBM Plex Mono',monospace;flex:none}
+.subs{display:flex;gap:6px;padding:8px 20px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:48px;z-index:29}
+.subs a{padding:5px 11px;font-size:13px;border:1px solid var(--line);cursor:pointer;white-space:nowrap;color:var(--text)}
+.subs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:0;max-width:1520px;margin:0 auto}
+.wrap>*{min-width:0}
+.main{padding:20px 24px 70px}
+.rail{border-left:1px solid var(--line);padding:18px 16px;background:#eef0ee;min-height:calc(100vh - 96px)}
+.rail h4{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:4px 0 8px}
+.ri{background:var(--card);border:1px solid var(--line);padding:8px 10px;margin-bottom:7px;font-size:12.5px;cursor:pointer}
+.ri b{display:block;font-size:12.5px}.ri span{color:var(--muted);font-size:12px}
+.ri .tm{font-family:'IBM Plex Mono',monospace;color:var(--ambd);font-size:11.5px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ph1{font-size:23px;font-weight:700;margin-bottom:2px}.psub{color:var(--muted);margin-bottom:16px;max-width:920px}
+/* ===== элементы ===== */
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--line);background:var(--card);margin-bottom:16px}
+.strip>div{padding:11px 14px;border-right:1px solid var(--line)}.strip>div:last-child{border-right:0}
+.strip small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.strip b{display:block;font-size:21px;font-family:'IBM Plex Mono',monospace;font-weight:600}.strip i{font-style:normal;font-size:12px;color:var(--muted)}
+.strip .bd b{color:var(--bad)}.strip .gd b{color:var(--ok)}.strip .wr b{color:var(--warn)}
+.box{background:var(--card);border:1px solid var(--line);padding:14px 16px;margin-bottom:16px}
+.box h3{font-size:15px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.box h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g12{display:grid;grid-template-columns:1fr 2fr;gap:16px}.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.g2>*,.g3>*,.g12>*,.g21>*{min-width:0}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t tr[onclick]{cursor:pointer}.t tr[onclick]:hover td{background:var(--ambl)}
+.t .r,.t th.r{text-align:right;font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t tr.sel td{background:var(--ambl)}.t tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.tg{display:inline-block;font-size:11.5px;padding:1px 7px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.tg.ok{border-color:var(--ok);color:var(--ok)}.tg.bad{border-color:var(--bad);color:var(--bad)}.tg.wr{border-color:var(--warn);color:var(--warn)}.tg.bl{border-color:var(--blu);color:var(--blu)}.tg.am{border-color:var(--ambd);color:var(--ambd)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted2);vertical-align:1px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.wr{background:var(--warn)}.dot.bl{background:var(--blu)}.dot.am{background:var(--amb)}
+.bar{height:7px;background:var(--line);position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink3)}.bar.am i{background:var(--amb)}.bar.bad i{background:var(--bad)}.bar.ok i{background:var(--ok)}
+.bt{border:1px solid var(--line2);background:var(--card);padding:6px 11px;font-size:13px;color:var(--text)}
+.bt:hover{border-color:var(--ink)}
+.bt.p{background:var(--ink);color:#fff;border-color:var(--ink)}.bt.a{background:var(--amb);color:#1b1205;border-color:var(--amb);font-weight:600}.bt.d{color:var(--bad);border-color:var(--bad)}.bt.s{padding:3px 8px;font-size:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns.l{justify-content:flex-end}
+.hint{font-size:12.5px;color:var(--muted);border-left:3px solid var(--amb);padding:6px 10px;background:var(--card);margin-bottom:14px}.hint b{color:var(--text)}
+.said{background:var(--ambl);border-left:4px solid var(--amb);padding:9px 12px;margin-bottom:14px;font-size:13px}.said b{display:block;font-size:10.5px;letter-spacing:.08em;color:var(--ambd);font-family:'IBM Plex Mono',monospace}.said i{display:block}.said .sa{margin-top:4px;color:var(--ink);font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12px}.rt{text-align:right}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;font-size:13px}.kv span{color:var(--muted)}
+.fld{display:block;margin-bottom:9px;font-size:12.5px;color:var(--muted)}
+.fld input,.fld select,.fld textarea{display:block;width:100%;margin-top:3px;border:1px solid var(--line2);padding:7px 9px;background:#fff;color:var(--text);font-size:13.5px}
+.inl{border:1px solid var(--line2);padding:4px 6px;width:76px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;text-align:right}
+.srch{width:100%;border:2px solid var(--ink);padding:9px 11px;font-size:14px;margin-bottom:8px}
+/* воронка */
+.pipe{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:7px;overflow-x:auto;padding-bottom:6px}
+.pcol{background:#e8ebec;padding:8px;min-height:250px}
+.pcol h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;color:var(--ink)}
+.pcol .sum{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);margin-bottom:8px}
+.dc{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--ink3);padding:8px 9px;margin-bottom:7px;cursor:pointer;font-size:12.5px}
+.dc:hover{border-color:var(--amb)}.dc.hot{border-top-color:var(--amb)}.dc.late{border-top-color:var(--bad)}
+.dc b{display:block}.dc span{display:block;color:var(--muted);font-size:12px}.dc .m{font-family:'IBM Plex Mono',monospace;color:var(--ink);font-size:12.5px}
+/* этапы */
+.stages{display:flex;flex-wrap:wrap;margin:6px 0 14px}
+.stages div{flex:1;min-width:96px;padding:7px 9px;border:1px solid var(--line);background:var(--card);margin-right:-1px;font-size:12px;cursor:pointer}
+.stages div b{display:block;font-size:12.5px}
+.stages div.dn{background:var(--inkl)}.stages div.nw{background:var(--amb);border-color:var(--amb);color:#1b1205}
+/* гант */
+.gantt{display:grid;grid-template-columns:200px minmax(0,1fr);font-size:12px;border:1px solid var(--line);background:var(--card)}
+.gantt .gl{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt .gr{position:relative;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}
+.gantt .gh{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted)}
+.gb{position:absolute;top:6px;height:14px;background:var(--ink3)}.gb.am{background:var(--amb)}.gb.ok{background:var(--ok)}.gb.bl{background:var(--blu)}
+.today{position:absolute;top:0;bottom:0;border-left:2px dashed var(--bad)}
+/* чат */
+.chat{background:#eef1ee;border:1px solid var(--line);padding:10px;max-height:340px;overflow-y:auto}
+.msg{max-width:82%;padding:7px 10px;margin-bottom:7px;font-size:13px;background:#fff;border:1px solid var(--line)}
+.msg.me{margin-left:auto;background:#e3f2e6;border-color:#c8e2cd}.msg small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+.msg.sys{max-width:100%;background:transparent;border:0;color:var(--muted);font-size:12px;text-align:center}
+/* КП-превью */
+.kpv{background:#fff;border:1px solid var(--line2);padding:22px 26px;max-width:820px;font-size:12.5px;box-shadow:0 2px 0 var(--line)}
+.kpv h2{font-size:19px;margin:6px 0}.kpv .hd{display:flex;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:8px;margin-bottom:10px}
+/* склад */
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.cell{border:1px solid var(--line);background:var(--card);padding:6px;font-size:11.5px;cursor:pointer;min-height:56px}.cell b{display:block;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink)}
+.cell.em{background:#eff1f1;color:var(--muted2)}.cell.dead{border-color:var(--bad);background:var(--badl)}.cell.lo{border-color:var(--warn);background:var(--warnl)}
+.label{width:330px;max-width:100%;border:2px solid var(--text);background:#fff;padding:10px 12px;font-size:12px}
+.bc{height:38px;margin:6px 0;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px,#111 8px 11px,#fff 11px 12px)}
+/* модалка, тост */
+.mbg{position:fixed;inset:0;background:rgba(17,26,34,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.mbg.show{display:flex}
+.modal{background:var(--card);max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:20px;border-top:5px solid var(--amb)}
+.modal h3{font-size:18px}.ms{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;font-size:13px;max-width:640px;width:calc(100% - 28px);opacity:0;pointer-events:none;transition:.25s;z-index:60;border-left:4px solid var(--amb)}
+.toast.show{opacity:1}
+.okmsg{background:var(--okl);border-left:4px solid var(--ok);padding:8px 10px;font-size:13px;margin:8px 0}.errmsg{background:var(--badl);border-left:4px solid var(--bad);padding:8px 10px;font-size:13px;margin:8px 0}.wrmsg{background:var(--warnl);border-left:4px solid var(--warn);padding:8px 10px;font-size:13px;margin:8px 0}
+@media (max-width:1180px){.wrap{grid-template-columns:minmax(0,1fr)}.rail{display:none}}
+@media (max-width:900px){.gate{grid-template-columns:1fr}.gate-l{padding:30px 22px}.gate-l h1{font-size:25px}.g2,.g3,.g12,.g21{grid-template-columns:1fr}.main{padding:14px 12px 60px}.hrow{flex-wrap:wrap;padding:8px 12px}.mods{order:3;flex-basis:100%}.subs{top:0;position:static;padding:8px 12px}.hdr{position:static}.kv{grid-template-columns:110px 1fr}.gantt{grid-template-columns:110px minmax(0,1fr)}.rsel{max-width:130px}}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gate-l">
+  <div class="glogo"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#243241"/><rect x="26" y="16" width="36" height="66" fill="none" stroke="#e08a1e" stroke-width="7"/><rect x="33" y="26" width="22" height="16" fill="#e08a1e"/><path d="M62 34h10v34a6 6 0 0 0 12 0V40" fill="none" stroke="#e08a1e" stroke-width="6"/></svg><div><b>ПЕТРОЛАЙН</b><small>оборудование АЗС и нефтебаз · поставка · монтаж · ПНР · сервис</small></div></div>
+  <span class="gtag">демо для Виктора · по встрече 16.12.2026</span>
+  <h1>Коммерческое считается <em>как в Excel — только без ошибок</em>: позиции из прайса, наличие на складе, сроки поставки, скидка и маржа пересчитываются сами.</h1>
+  <p>Одна система вместо Word, Excel и «условного» склада в 1С: холодные звонки и воронка, калькулятор КП с поиском по синонимам («датчик УСС» найдётся как ни записан), проект от поставки до пусконаладки, договоры ТО и выезды инженеров, склад запчастей с неликвидом, KPI менеджеров и финмодель. Бухгалтерия остаётся в 1С — документы уходят туда сами.</p>
+  <div class="gpipe"><span>Холодный звонок</span><span>Лид</span><span>Калькулятор КП</span><span>КП в WhatsApp</span><span>Договор</span><span>Поставка → монтаж → ПНР</span><span class="a">Сервис и ТО</span></div>
+  <div class="gstat"><div><small>экранов</small><b>24</b></div><div><small>ролей</small><b>5</b></div><div><small>позиций</small><b>1 000+</b></div><div><small>кнопок</small><b>все живые</b></div></div>
+ </div>
+ <div class="gate-r"><div class="lform"><h2>Вход</h2><p>Выберите роль — у каждой свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Всё нажимается и сохраняется в этом браузере: создайте лид, позвоните по холодной базе, соберите КП, отправьте в WhatsApp, выиграйте сделку — получится проект с графиком. Кнопка ▶ Сценарий проведёт по пути за 2 минуты. «Сбросить демо» — в разделе «Настройки». Компания, клиенты и цифры вымышленные.</div></div></div>
+</section>
+<div class="hidden" id="app">
+ <header class="hdr">
+  <div class="hrow"><div class="brand"><svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#243241"/><rect x="26" y="16" width="36" height="66" fill="none" stroke="#e08a1e" stroke-width="8"/><path d="M62 34h10v34a6 6 0 0 0 12 0V40" fill="none" stroke="#e08a1e" stroke-width="7"/></svg><div><b>ПЕТРОЛАЙН</b><small id="crumb"></small></div></div>
+   <nav class="mods" id="mods"></nav>
+   <button class="ib" onclick="tour()">▶ Сценарий</button><select class="rsel" id="rsel" aria-label="Роль"></select><div class="me" id="me">ВЭ</div></div>
+ </header>
+ <nav class="subs" id="subs"></nav>
+ <div class="wrap"><main class="main"><h1 id="ttl" class="vh">ПетроЛайн</h1><div id="content"></div></main><aside class="rail" id="rail"></aside></div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="modal"><h3 id="mt"></h3><div class="ms" id="ms"></div><div id="mbody"></div><div class="btns l"><button class="bt p" onclick="closeM()">Закрыть</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/app/azs-viktor.js"></script>
+</body></html>
