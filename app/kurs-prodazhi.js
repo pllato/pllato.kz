@@ -439,6 +439,52 @@
     return quiz(t, 'final')?.passed ? null : { label: 'Итоговая аттестация', url: '#/final' };
   }
 
+  function recordingSection(recordings) {
+    if (!recordings?.length) return '';
+    return '<section class="content box course-recordings" aria-labelledby="course-recordings-title">' +
+      '<h3 id="course-recordings-title">Примеры Zoom из архива Pllato</h3>' +
+      recordings.map(function (recording) {
+        return '<article class="course-recording"><h4>' + esc(recording.title) + '</h4>' +
+          '<p class="muted">' + esc(recording.date) + ' по Алматы</p>' +
+          '<p>' + esc(recording.prompt) + '</p>' +
+          '<button type="button" class="btn acc" data-recording="' + esc(recording.id) +
+          '" aria-label="Смотреть видео: ' + esc(recording.title) + '">Смотреть видео</button>' +
+          '<video controls playsinline preload="none" hidden aria-label="' + esc(recording.title) + '"></video>' +
+          '<p class="recording-status" aria-live="polite"></p></article>';
+      }).join('') + '</section>';
+  }
+
+  async function playLessonRecording(lesson, button) {
+    var card = button.closest('.course-recording');
+    var video = card.querySelector('video');
+    var message = card.querySelector('.recording-status');
+    function retry(text) {
+      video.hidden = true;
+      button.hidden = false;
+      button.disabled = false;
+      message.textContent = text;
+    }
+    button.disabled = true;
+    message.textContent = 'Открываю запись…';
+    try {
+      var data = await courseRequest(access, 'video', { lesson: lesson, recording: button.dataset.recording });
+      if (!button.isConnected) return;
+      var url = new URL(data.url);
+      if (url.origin !== new URL(API).origin || !/^\/api\/zoom\/watch\/[a-f0-9]{64}\/media$/.test(url.pathname)) {
+        throw new Error('Не удалось открыть запись');
+      }
+      video.onerror = function () { retry('Видео не загрузилось. Нажмите «Смотреть видео», чтобы повторить.'); };
+      message.textContent = '';
+      button.hidden = true;
+      video.hidden = false;
+      video.src = url.href;
+      video.focus();
+      video.play().catch(function () { /* Browser may require a click on the native play control. */ });
+    } catch (error) {
+      retry(error.status ? error.message : 'Не удалось открыть запись. Попробуйте ещё раз.');
+    }
+  }
+
   function lessonPage(id) {
     var x = findLesson(id); if (!x) return homePage();
     var t = ctx(), all = allLessons(), idx = all.findIndex(function (y) { return y.l.id === id; });
@@ -456,6 +502,7 @@
           '<button class="btn ghost sm" id="reset">Вернуть исходный</button>' : '') + '</div>' : '') + '</div></div>' +
       (editable() ? '<p class="edit-hint" id="ehint" hidden>Заголовки и текст можно изменить прямо на странице. Изменения сохраняются автоматически.</p>' : '') +
       '<div class="content" id="lesson">' + lessonHtml(x.l) + '</div>' +
+      recordingSection(x.l.recordings) +
       (x.l.materialsHtml || materials ? '<section class="content box" id="materials" aria-label="Дополнительные материалы">' + (materials || '') + '</section>' : '') +
       '<div class="actions lesson-actions">' +
       (previous ? '<a class="btn ghost" href="#/l/' + previous.l.id + '">← Предыдущий</a>' : '') +
@@ -464,6 +511,9 @@
       '<a class="btn ghost" href="' + nextHref + '">' + (next && next.d.id === x.d.id ? 'Следующий урок →' : 'К заданиям и тесту дня →') + '</a></div>';
     body += '</div>';
     frame(side(t, id), body);
+    root.querySelectorAll('.course-recording [data-recording]').forEach(function (button) {
+      button.onclick = function () { void playLessonRecording(id, button); };
+    });
     var b = document.getElementById('learned');
     if (b) b.onclick = function () { setP('t.' + ME + '.l.' + id, new Date().toISOString()); location.hash = nextHref; };
     var e = document.getElementById('edit');

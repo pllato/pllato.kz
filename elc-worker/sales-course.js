@@ -1,4 +1,5 @@
 import { salesCourse } from './sales-course-data.js';
+import { shareZoomRecording } from './zoom.js';
 
 const records = { progress: 'u941c8b68f8d5', content: 'u8b87871efd43' };
 const accessKey = 'settings.closed';
@@ -52,13 +53,22 @@ function invitationDeadline(profile) {
 
 const auditPrefix = 'sales-course:edit:';
 const visible = (item, role) => role === 'both' || !item.role || item.role === role;
+const lessonRecordings = new Map([
+  ['d3-zoom', [
+    { id: 'first-meeting', fileId: '47a9f28c-ac31-4e62-9dd9-33d8b7e1e6d1', title: 'Первая встреча с сетью техосмотров', date: '9 ноября 2026 · 17:16', prompt: 'Проследите, как ведущий выясняет, кто отвечает за разные участки работы и где между ними теряется информация.' },
+    { id: 'follow-up', fileId: '2ffaadc5-15be-4baf-baf0-0918de0adc15', title: 'Продолжение встречи с тем же клиентом', date: '10 ноября 2026 · 16:51', prompt: 'Сопоставьте, что команда выяснила на первой встрече и с чем вернулась к клиенту.' },
+  ]],
+]);
 
 function courseFor(role) {
   return {
     ...salesCourse,
     days: salesCourse.days.map(day => ({
       ...day,
-      lessons: day.lessons.filter(lesson => visible(lesson, role)),
+      lessons: day.lessons.filter(lesson => visible(lesson, role)).map(lesson => {
+        const recordings = lessonRecordings.get(lesson.id);
+        return recordings ? { ...lesson, recordings: recordings.map(({ id, title, date, prompt }) => ({ id, title, date, prompt })) } : lesson;
+      }),
       tasks: day.tasks.map(task => visible(task, role) ? task : null),
       quiz: day.quiz.map(question => visible(question, role) ? question : null),
     })),
@@ -126,7 +136,7 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
   if (raw.length > 400000) return reply({ error: 'Слишком большой запрос' }, 413);
   let body;
   try { body = JSON.parse(raw); } catch { return reply({ error: 'Некорректный запрос' }, 400); }
-  if (!body || !['read','register','progress','content','audit'].includes(body.action)) return reply({ error: 'Некорректный запрос' }, 400);
+  if (!body || !['read','register','progress','content','audit','video'].includes(body.action)) return reply({ error: 'Некорректный запрос' }, 400);
 
   try {
     const admin = body.password !== undefined;
@@ -144,6 +154,8 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
       if (!appEmail) return reply({ error: 'Не удалось подтвердить аккаунт App' }, 403);
     }
     const read = body.action === 'read';
+    const video = body.action === 'video';
+    const viewing = read || video;
     const register = body.action === 'register';
     const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
     if (register && (admin || name.length > 80 || !/\p{L}.*\s.*\p{L}/u.test(name))) {
@@ -152,7 +164,7 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
     const editContent = body.action === 'content';
 
     const patch = body.patch;
-    if (!read && !register) {
+    if (!viewing && !register) {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length > 400) {
         return reply({ error: 'Некорректные изменения' }, 400);
       }
@@ -178,10 +190,10 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
       if (profile && !appEmail && Date.now() >= invitationDeadline(profile)) {
         return reply({ error: 'Срок ссылки истёк. Если у вас есть постоянный доступ, войдите через App' }, 410);
       }
-      if (!admin && !read && !register && !editContent && Object.keys(patch).some(key => !key.startsWith(prefix))) {
+      if (!admin && !viewing && !register && !editContent && Object.keys(patch).some(key => !key.startsWith(prefix))) {
         return reply({ error: 'Нет доступа к этим изменениям' }, 403);
       }
-      if (admin && !read && !editContent) {
+      if (admin && !viewing && !editContent) {
         const profiles = { ...answers, ...patch };
         const emails = Object.entries(profiles).filter(([key, value]) => profileKey.test(key) && value && !value.removed && value.appEmail)
           .map(([, value]) => emailKey(value.appEmail));
@@ -191,13 +203,30 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
       const role = profile?.role === 'lead' || profile?.role === 'host' ? profile.role : 'both';
       if (editContent && !(admin || editor)) return reply({ error: 'Редактирование доступно администраторам' }, 403);
       if (!valid) return reply({ error: 'Ссылка недействительна или отозвана' }, 401);
-      if (editor && !read && !editContent) return reply({ error: 'Нет доступа к этому действию' }, 403);
+      if (editor && !viewing && !editContent) return reply({ error: 'Нет доступа к этому действию' }, 403);
       if (register && !profile.registrationPending) {
         return profile.name === name ? reply({ ok: true }) : reply({ error: 'По этой ссылке стажёр уже зарегистрирован' }, 409);
       }
       if (!admin && !register && profile.registrationPending) {
         return read ? reply({ ok: true, registrationPending: true })
           : reply({ error: 'Сначала укажите имя и фамилию' }, 403);
+      }
+      if (video) {
+        const lesson = salesCourse.days.flatMap(day => day.lessons)
+          .find(item => item.id === patch?.lesson && visible(item, admin || editor ? 'both' : role));
+        const recording = lesson && lessonRecordings.get(lesson.id)?.find(item => item.id === patch?.recording);
+        if (!recording) return reply({ error: 'Запись недоступна для этого урока' }, 404);
+        const file = await env.DB.prepare('SELECT id, status, deleted_at, extension, r2_key FROM zoom_files WHERE id=?')
+          .bind(recording.fileId).first();
+        const deadline = !admin && !appEmail ? invitationDeadline(profile) : Infinity;
+        const expiresAt = Math.min(Date.now() + 3 * 3600000, deadline);
+        try {
+          const url = await shareZoomRecording(env, file, expiresAt);
+          return reply({ ok: true, url: url + '/media' });
+        } catch (error) {
+          if (error.status === 404) return reply({ error: error.message }, 404);
+          throw error;
+        }
       }
       if (read) {
         const content = (await loadRecord(env, 'content')).value.answers || {};

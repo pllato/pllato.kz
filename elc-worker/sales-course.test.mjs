@@ -13,6 +13,11 @@ function fixture(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec('CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  db.exec('CREATE TABLE zoom_private (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  db.exec('CREATE TABLE zoom_files (id TEXT PRIMARY KEY, status TEXT, deleted_at TEXT, extension TEXT, r2_key TEXT)');
+  db.prepare('INSERT INTO zoom_files VALUES (?, ?, ?, ?, ?)').run(
+    '47a9f28c-ac31-4e62-9dd9-33d8b7e1e6d1', 'stored', null, 'MP4', 'test/meeting.mp4',
+  );
   const insert = db.prepare('INSERT INTO kv VALUES (?,?)');
   insert.run(progress, JSON.stringify({answers:{
     ['t.'+trainee.id+'.p']: {name:'Ученик', token:trainee.token, role:'lead', created:new Date().toISOString()},
@@ -21,6 +26,7 @@ function fixture(t) {
   }}));
   insert.run(content,JSON.stringify({answers:{'c.d1-welcome':'existing-edit'}}));
   const env = {
+    FILES: { head: async key => key === 'test/meeting.mp4' },
     DB:{prepare(sql){ return {bind(...args){return {
       async first(){return db.prepare(sql).get(...args);},
       async all(){return {results:db.prepare(sql).all(...args)};},
@@ -39,8 +45,29 @@ function fixture(t) {
     if (token !== 'valid-app-session') throw new Error('Missing course permission');
     return {email:'learner@example.com'};
   });
-  return {call};
+  return {call,db};
 }
+
+test('Lesson recordings follow course access and never disclose archive identifiers', async t => {
+  const { call, db } = fixture(t);
+  const patch = { lesson: 'd3-zoom', recording: 'first-meeting' };
+  assert.equal((await call({}, 'video', patch)).status, 401);
+  assert.equal((await call(trainee, 'video', patch)).status, 404);
+  const { course } = await (await call(other, 'read')).json();
+  const recordings = course.days.flatMap(day => day.lessons).find(lesson => lesson.id === patch.lesson).recordings;
+  assert.deepEqual(recordings.map(recording => recording.id), ['first-meeting', 'follow-up']);
+  assert.ok(recordings.every(recording => !Object.hasOwn(recording, 'fileId')));
+  assert.equal((await call(other, 'video', { ...patch, recording: 'unlisted' })).status, 404);
+  const response = await call(other, 'video', patch);
+  assert.equal(response.status, 200);
+  const { url } = await response.json();
+  assert.match(url, /\/api\/zoom\/watch\/[a-f0-9]{64}\/media$/);
+  const shares = db.prepare('SELECT v FROM zoom_private').all();
+  assert.equal(shares.length, 1);
+  assert.ok(JSON.parse(shares[0].v).expiresAt <= Date.now() + 3 * 3600000);
+  assert.equal((await call(admin, 'progress', { 'settings.closed': true })).status, 200);
+  assert.equal((await call(other, 'video', patch)).status, 403);
+});
 
 test('A trainee can only read and update their own progress and cannot edit course content',async t=>{
   const {call}=fixture(t);

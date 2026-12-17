@@ -401,6 +401,12 @@ const hexBytes = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')
 async function recordingShareKey(token) {
   return 'video-share:' + hexBytes(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token))));
 }
+export async function shareZoomRecording(env, file, expiresAt) {
+  if (!isStoredVideo(file) || !await env.FILES.head(file.r2_key)) throw fail('Видеозапись недоступна',404);
+  const token = hexBytes(crypto.getRandomValues(new Uint8Array(32)));
+  await put(env, await recordingShareKey(token), JSON.stringify({ fileId:file.id, objectKey:file.r2_key, expiresAt }));
+  return new URL('/api/zoom/watch/' + token, CALLBACK).href;
+}
 async function streamRecording(request, env, file, headers) {
   const head = request.method === 'HEAD';
   let object;
@@ -648,11 +654,8 @@ export async function handleZoomRequest(request, env, deps) {
       if (fileMatch[2] === 'share') {
         if (request.method !== 'POST') throw fail('Method not allowed',405);
         if (!admin && !await canEditRecord(env,me,'deals',f.deal_id)) throw fail('Нет права делиться записью',403);
-        if (!isStoredVideo(f) || !await env.FILES.head(f.r2_key)) throw fail('Видеозапись недоступна',404);
-        const token = hexBytes(crypto.getRandomValues(new Uint8Array(32)));
         const expiresAt = Date.now() + 7 * DAY;
-        await put(env, await recordingShareKey(token), JSON.stringify({fileId:f.id,objectKey:f.r2_key,expiresAt}));
-        const shareUrl = new URL('/api/zoom/watch/' + token, CALLBACK).href;
+        const shareUrl = await shareZoomRecording(env, f, expiresAt);
         const response = json({url:shareUrl,expiresAt},201,request);
         response.headers.set('Cache-Control','private, no-store');
         return response;
