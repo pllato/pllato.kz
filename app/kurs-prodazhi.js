@@ -120,9 +120,16 @@
   function done(t, lid) { return !!P['t.' + t + '.l.' + lid]; }
   function quiz(t, did) { return P['t.' + t + '.q.' + did] || null; }
   function tasks(t, did) { return P['t.' + t + '.k.' + did] || []; }
-  function practiceReview(t, did) { return P['t.' + t + '.m.' + did]; }
-  function dayPassed(t, day) { return day.practice ? !!practiceReview(t, day.id) : !!quiz(t, day.id)?.passed; }
-  function readyForReview(t, day) { return day.tasks.every(function (_, i) { return tasks(t, day.id)[i] === true; }); }
+  function practiceWeek(t, did) { return P['t.' + t + '.w.' + did]; }
+  function practiceResult(t, did) { return P['t.' + t + '.s.' + did]; }
+  function dayPassed(t, day) { return day.practice ? practiceWeek(t, day.id)?.outcome === 'passed' : !!quiz(t, day.id)?.passed; }
+  function readyForReview(t, day) {
+    var result = practiceResult(t, day.id);
+    var role = reportRole(t);
+    return !!result?.sale &&
+      (role === 'host' || (result.leads >= day.salesWeek.leads && result.booked >= day.salesWeek.meetings)) &&
+      (role === 'lead' || result.meetings >= day.salesWeek.meetings);
+  }
   function testDayCount() { return K.days.filter(function (day) { return !day.practice; }).length; }
   function stats(t) {
     var fin = quiz(t, 'final');
@@ -148,7 +155,9 @@
         'День ' + d.n + ': тест' + (q ? ' (лучший ' + q.best + '%, попыток ' + q.attempts + ')' : '');
     }
     if (!stuck) stuck = fin && fin.passed ? 'Курс пройден' : 'Итоговая аттестация';
-    return { lessons: n, lessonsTotal: all.length, pct: Math.round(got / total * 100), last: last, stuck: stuck, qp: qp, fin: fin };
+    var outcome = practiceWeek(t, 'd6')?.outcome;
+    if (outcome === 'failed') stuck = 'Стажировка завершена без зачёта';
+    return { lessons: n, lessonsTotal: all.length, pct: Math.round(got / total * 100), last: last, stuck: stuck, qp: qp, fin: fin, outcome: outcome };
   }
 
   /* ---------- контент ---------- */
@@ -603,11 +612,18 @@
   function taskText(item) { return typeof item === 'string' ? item : item.text; }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function practiceStatus(t, day) {
-    if (!t) return 'Наставник подтверждает завершение после проверки карточек и разбора встреч.';
-    var review = practiceReview(t, day.id);
-    if (review) return 'Ученичество подтверждено наставником · ' + fmt(review.at);
-    return readyForReview(t, day) ? 'Все задания отмечены. Покажите наставнику карточки для проверки.' :
-      'Отметьте встречи и задания по мере выполнения.';
+    var week = practiceWeek(t, day.id);
+    if (!week) return 'Наставник назначает дату начала зачётной недели.';
+    if (week.outcome === 'passed') return 'Стажировка зачтена. Допущен(а) на пост.';
+    if (week.outcome === 'failed') return 'Стажировка завершена без выхода на пост.';
+    return readyForReview(t, day) ? 'Результат готов к проверке наставником.' :
+      (Date.now() >= week.endsAt ? 'Зачётная неделя закончилась. Решение за наставником.' : 'Идёт зачётная неделя.');
+  }
+  function practiceDates(week) {
+    if (!week) return '';
+    var format = new Intl.DateTimeFormat('ru-RU', {timeZone:'Asia/Almaty', day:'numeric', month:'long', year:'numeric'});
+    var start = Date.parse(week.start + 'T00:00:00+05:00');
+    return '<p class="muted">' + esc(format.format(start)) + ' — ' + esc(format.format(week.endsAt - 1)) + ' включительно · Алматы</p>';
   }
   function dayPage(did) {
     var d = findDay(did); if (!d) return homePage();
@@ -616,17 +632,35 @@
     var body = '<div class="crumbs">День ' + d.n + ' · ' + esc(DT(d)) + '</div><h1 class="t">' +
       (d.practice ? 'Ученичество' : 'Задания и тест дня') + '</h1><div class="content">';
     if (!d.practice && MODE === 'trainee' && undone.length) body += '<p class="draft">Не отмечены уроки: ' + undone.map(function (l) { return '<a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a>'; }).join(', ') + '. Тест можно пройти, но сначала лучше дочитать.</p>';
-    if (d.practice) body += '<p>3 встречи рядом с наставником, 2 с вашим участием и 2 под вашим ведением. Выполните практику по расписанию реальных встреч. <a href="#/l/' + d.lessons[0].id + '">Порядок ученичества</a></p>';
+    var week = d.practice && practiceWeek(t, did);
+    if (d.practice) {
+      var practiceRole = reportRole(t);
+      body += '<p>Зачётная неделя длится семь календарных дней.</p>' +
+        (practiceRole === 'host' ? '' : '<p><b>Лидоруб.</b> Отработать 50 выданных лидов, назначить 10 Zoom-встреч и подтвердить одну оплаченную продажу из своего списка.</p>') +
+        (practiceRole === 'lead' ? '' : '<p><b>Хантер (клоузер).</b> Провести 10 выделенных Zoom-встреч и закрыть одну оплаченную продажу.</p>') +
+        '<p><a href="#/l/' + d.lessons[0].id + '">Порядок ученичества</a></p>';
+    }
     body += '<div class="box"><h2>Практические задания</h2>' + d.tasks.map(function (s, i) {
       if (!s) return '';
       return '<label class="task"><input type="checkbox" data-i="' + i + '"' + (tk[i] ? ' checked' : '') +
-        (MODE !== 'trainee' || (d.practice && practiceReview(t, did)) ? ' disabled' : '') +
+        (MODE !== 'trainee' || week?.outcome ? ' disabled' : '') +
         '><span>' + esc(taskText(s)) + (s.role ? roleBadge(s.role) : '') + '</span></label>';
     }).join('');
     if (d.practice) {
-      body += '</div><section class="box"><h2>Завершение ученичества</h2><p id="practice-status" aria-live="polite">' +
-        esc(practiceStatus(t, d)) + '</p>' + (t && dayPassed(t, d) ? '<a class="btn acc" href="#/final">К итоговой аттестации</a>' :
-          (MODE === 'trainee' ? '<button class="btn ghost" id="refresh-practice">Обновить статус</button>' : '')) + '</section></div>';
+      var result = practiceResult(t, did);
+      var started = week && Date.now() >= Date.parse(week.start + 'T00:00:00+05:00');
+      body += '</div><section class="box"><h2>Зачётная неделя</h2>' + practiceDates(week) +
+        '<p id="practice-status" aria-live="polite">' + esc(practiceStatus(t, d)) + '</p>';
+      if (MODE === 'trainee' && started && !week.outcome) {
+        body += '<form id="practice-result" class="invite-form">' +
+          (practiceRole === 'host' ? '' : '<label class="field">Отработано лидов из 50<input type="number" name="leads" min="0" max="100" required value="' + esc(result?.leads ?? 0) + '"></label>' +
+          '<label class="field">Назначено Zoom из 10<input type="number" name="booked" min="0" max="100" required value="' + esc(result?.booked ?? 0) + '"></label>') +
+          (practiceRole === 'lead' ? '' : '<label class="field">Проведено Zoom из 10<input type="number" name="meetings" min="0" max="100" required value="' + esc(result?.meetings ?? 0) + '"></label>') +
+          '<label class="field">Карточка CRM по оплаченной продаже<input name="sale" maxlength="200" placeholder="Ссылка или номер сделки" value="' + esc(result?.sale || '') + '"></label>' +
+          '<button class="btn acc" type="submit">Сохранить результат</button></form>';
+      }
+      body += (t && dayPassed(t, d) ? '<a class="btn acc" href="#/final">К итоговой аттестации</a>' :
+        (MODE === 'trainee' ? '<button class="btn ghost" id="refresh-practice">Обновить статус</button>' : '')) + '</section></div>';
     } else {
       body += '<p class="muted" style="font-size:13px;margin:8px 0 0">Отмечайте, когда выполнили. Записи и материалы отправляйте наставнику в WhatsApp.</p></div>' +
         '<div class="box" id="qbox"><h2>Тест дня ' + d.n + '</h2>' + quizSummary(q) + '<div id="quiz"></div></div></div>';
@@ -641,16 +675,36 @@
       };
     });
     if (!d.practice) return startQuiz(did, d.quiz, null);
+    var resultForm = document.getElementById('practice-result');
+    if (resultForm) resultForm.onsubmit = async function (event) {
+      event.preventDefault();
+      var key = 't.' + ME + '.s.' + did;
+      var result = {
+        leads: Number(resultForm.elements.namedItem('leads')?.value || 0),
+        booked: Number(resultForm.elements.namedItem('booked')?.value || 0),
+        meetings: Number(resultForm.elements.namedItem('meetings')?.value || 0),
+        sale: resultForm.elements.namedItem('sale').value.trim(),
+      };
+      var button = resultForm.querySelector('button');
+      var message = document.getElementById('practice-status');
+      button.disabled = true;
+      try {
+        await courseRequest(access, 'progress', { [key]: result });
+        P[key] = result;
+        message.textContent = 'Результат сохранён. ' + practiceStatus(ME, d);
+      } catch (error) { message.textContent = error.message; }
+      finally { button.disabled = false; }
+    };
     var refresh = document.getElementById('refresh-practice');
     if (refresh) refresh.onclick = async function () {
       refresh.disabled = true;
       try {
         var data = await courseRequest(access, 'read');
-        var key = 't.' + ME + '.m.' + did;
+        var key = 't.' + ME + '.w.' + did;
         P[key] = data.progress?.[key];
         if (refresh.isConnected) dayPage(did);
       } catch (error) {
-        document.getElementById('practice-status').textContent = error.message;
+        if (refresh.isConnected) document.getElementById('practice-status').textContent = error.message;
       } finally { refresh.disabled = false; }
     };
   }
@@ -766,7 +820,9 @@
     if (p.closed) return ['closed', 'Закрыт'];
     if (!p.appEmail && Date.now() >= accessDate(p)) return ['expired', 'Срок истёк'];
     if (p.registrationPending) return ['pending', 'Ждёт регистрации'];
+    if (s.outcome === 'failed') return ['closed', 'Стажировка завершена'];
     if (s.fin && s.fin.passed) return ['done', 'Курс пройден'];
+    if (s.outcome === 'passed') return ['active', 'Допущен(а) на пост'];
     return ['active', 'В обучении'];
   }
   function inviteResult(target, url) {
@@ -1021,41 +1077,65 @@
       var q = quiz(tid, d.id), tk = tasks(tid, d.id);
       body += '<details class="box report-day"><summary>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(DT(d))) +
         '<span class="pill ' + (dayPassed(tid, d) ? 'ok' : '') + '">' + (dayPassed(tid, d) ? 'Завершён' :
-          d.practice ? (readyForReview(tid, d) ? 'На проверке' : 'В процессе') : q ? q.best + '%' : 'Не начат') + '</span></summary>';
+          d.practice ? (practiceWeek(tid, d.id)?.outcome === 'failed' ? 'Не зачтён' :
+            readyForReview(tid, d) ? 'На проверке' : practiceWeek(tid, d.id) ? 'В процессе' : 'Не начат') :
+            q ? q.best + '%' : 'Не начат') + '</span></summary>';
       if (d.lessons.length) body += '<table class="tbl">' + d.lessons.filter(function (l) { return inRole(l, p.role); }).map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
       body += '<p style="margin:6px 0"><b>Задания:</b> ' + d.tasks.map(function (x, i) { if (!inRole(x, p.role)) return ''; return (tk[i] ? '<span class="pill ok">✓</span> ' : '<span class="pill">○</span> ') + esc(taskText(x)); }).filter(Boolean).join('<br>') + '</p>';
       if (d.practice) {
-        var review = practiceReview(tid, d.id);
-        body += '<p aria-live="polite" id="mentor-practice-status">' + esc(practiceStatus(tid, d)) + '</p>' +
-          '<button class="btn ' + (review ? 'ghost' : 'acc') + ' sm" id="mentor-practice"' +
-          (!review && !readyForReview(tid, d) ? ' disabled' : '') + '>' +
-          (review ? 'Вернуть на доработку' : 'Подтвердить ученичество') + '</button></details>';
+        var week = practiceWeek(tid, d.id), result = practiceResult(tid, d.id);
+        var practiceRole = reportRole(tid);
+        body += '<h3>Зачётная неделя</h3>' + practiceDates(week) +
+          '<p>' + (practiceRole === 'host' ? '' : 'Отработано лидов: <b>' + esc(result?.leads ?? 0) + '/50</b> · Назначено Zoom: <b>' + esc(result?.booked ?? 0) + '/10</b> · ') +
+          (practiceRole === 'lead' ? '' : 'Проведено Zoom: <b>' + esc(result?.meetings ?? 0) + '/10</b> · ') +
+          'Сделка: ' + esc(result?.sale || 'ещё не указана') +
+          '</p><p aria-live="polite" id="mentor-practice-status">' + esc(practiceStatus(tid, d)) + '</p>';
+        if (!week?.outcome) {
+          if (!result) body += '<form class="invite-form" id="start-practice"><label class="field">Начало недели<input type="date" name="start" required value="' +
+            esc(week?.start || new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10)) + '"></label>' +
+            '<button type="submit" class="btn acc sm">' + (week ? 'Изменить дату' : 'Назначить неделю') + '</button></form>';
+          if (week) body += '<div class="person-actions"><button class="btn acc sm" data-practice-outcome="passed"' +
+            (readyForReview(tid, d) ? '' : ' disabled') + '>Зачесть и допустить на пост</button>' +
+            '<button class="btn ghost sm" data-practice-outcome="failed"' +
+            (Date.now() >= week.endsAt ? '' : ' disabled') + '>Завершить стажировку</button></div>';
+        }
+        body += '</details>';
       } else {
         body += '<p style="margin:6px 0"><b>Тест:</b> ' + (q ? (q.passed ? '<span class="pill ok">сдан</span>' : '<span class="pill bad">не сдан</span>') + ' лучший ' + q.best + '%, попыток ' + q.attempts + (q.viaRetry ? ', засчитан через повтор ошибок' : '') + ', ' + fmt(q.at) : '<span class="pill">не начат</span>') + '</p></details>';
       }
     });
     frame(null, body);
     var practice = K.days.find(function (d) { return d.practice; });
-    var reviewButton = document.getElementById('mentor-practice');
-    if (practice && reviewButton) reviewButton.onclick = async function () {
-      var key = 't.' + tid + '.m.' + practice.id;
-      reviewButton.disabled = true;
+    async function saveWeek(button, update) {
+      var key = 't.' + tid + '.w.' + practice.id;
+      button.disabled = true;
       var message = document.getElementById('mentor-practice-status');
       try {
-        var approve = !P[key];
-        await courseRequest(access, 'progress', { [key]: approve ? true : null });
-        P[key] = approve ? { at: new Date().toISOString() } : null;
-        if (reviewButton.isConnected) {
+        await courseRequest(access, 'progress', { [key]: update });
+        var data = await courseRequest(access, 'read');
+        P[key] = data.progress?.[key];
+        if (button.isConnected) {
           traineePage(tid);
-          var refreshed = document.getElementById('mentor-practice');
-          refreshed.closest('details').open = true;
-          refreshed.focus();
-          status('Ученичество обновлено', 'ok');
+          document.getElementById('mentor-practice-status').closest('details').open = true;
+          status('Результат сохранён', 'ok');
         }
       } catch (error) {
         if (message.isConnected) message.textContent = error.message;
-      } finally { reviewButton.disabled = false; }
+      } finally { button.disabled = false; }
+    }
+    var startPractice = document.getElementById('start-practice');
+    if (startPractice) startPractice.onsubmit = function (event) {
+      event.preventDefault();
+      void saveWeek(startPractice.querySelector('button'), { start: startPractice.elements.namedItem('start').value });
     };
+    root.querySelectorAll('[data-practice-outcome]').forEach(function (button) {
+      button.onclick = function () {
+        var outcome = button.dataset.practiceOutcome;
+        var question = outcome === 'passed' ? 'Подтвердить, что стажёр выполнил норму своей роли и сделал оплаченную продажу за неделю?' :
+          'Завершить стажировку без зачёта и допуска на пост?';
+        if (confirm(question)) void saveWeek(button, { outcome: outcome });
+      };
+    });
     var temp = document.querySelector('[data-temp-link]'), permanent = document.querySelector('[data-app-link]');
     if (temp) temp.onclick = function () { void copyFor(temp, link(tid, p.token)); };
     if (permanent) permanent.onclick = function () { void copyFor(permanent, location.origin + appCourseUrl()); };

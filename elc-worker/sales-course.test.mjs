@@ -69,31 +69,51 @@ test('Lesson recordings follow course access and never disclose archive identifi
   assert.equal((await call(other, 'video', patch)).status, 403);
 });
 
-test('Apprenticeship requires completed tasks and mentor approval before a first final assessment', async t => {
+test('Apprenticeship week checks quotas by role and records the mentor decision', async t => {
   const { call, db } = fixture(t);
   const prefix = 't.' + trainee.id + '.';
-  const taskKey = prefix + 'k.d6';
-  const reviewKey = prefix + 'm.d6';
+  const weekKey = prefix + 'w.d6';
+  const resultKey = prefix + 's.d6';
   const finalKey = prefix + 'q.final';
-  const { course } = await (await call(trainee, 'read')).json();
-  const practice = course.days.find(day => day.id === 'd6');
-  assert.ok(practice.practice);
-  assert.equal(practice.tasks.length, 9);
-  assert.equal((await call(admin, 'progress', { [reviewKey]: true })).status, 409);
-  assert.equal((await call(trainee, 'progress', { [reviewKey]: true })).status, 403);
-  assert.equal((await call(trainee, 'progress', { [taskKey]: [true] })).status, 400);
+  const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+  const result = { leads: 50, booked: 10, meetings: 0, sale: 'Сделка 42' };
+  assert.equal((await call(trainee, 'progress', { [weekKey]: { start: today } })).status, 403);
+  assert.equal((await call(trainee, 'progress', { [resultKey]: result })).status, 403);
+  assert.equal((await call(admin, 'progress', { [weekKey]: { start: '2026-02-31' } })).status, 400);
+  assert.equal((await call(admin, 'progress', { [weekKey]: { start: today } })).status, 200);
+  assert.equal((await call(admin, 'progress', { [weekKey]: { outcome: 'failed' } })).status, 409);
   assert.equal((await call(trainee, 'progress', { [finalKey]: { passed: true } })).status, 403);
-  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => true) })).status, 200);
-  assert.equal((await call(admin, 'progress', { [reviewKey]: true })).status, 200);
-  assert.ok((await (await call(trainee, 'read')).json()).progress[reviewKey].at);
-  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => false) })).status, 403);
+  for (const incomplete of [{ ...result, leads: 49 }, { ...result, booked: 9 }, { ...result, sale: '  ' }]) {
+    assert.equal((await call(trainee, 'progress', { [resultKey]: incomplete })).status, 200);
+    assert.equal((await call(admin, 'progress', { [weekKey]: { outcome: 'passed' } })).status, 409);
+  }
+  assert.equal((await call(trainee, 'progress', { [resultKey]: result })).status, 200);
+  assert.equal((await call(admin, 'progress', { [weekKey]: { outcome: 'passed' } })).status, 200);
+  assert.equal((await (await call(trainee, 'read')).json()).progress[weekKey].outcome, 'passed');
+  assert.equal((await call(trainee, 'progress', { [resultKey]: result })).status, 403);
   assert.equal((await call(trainee, 'progress', { [finalKey]: { passed: true } })).status, 200);
+
+  const hostId = '0000000c', token = 'c'.repeat(32);
+  const host = { id: hostId, token };
+  const hostPrefix = 't.' + hostId + '.';
+  const hostWeek = hostPrefix + 'w.d6';
+  const hostResult = hostPrefix + 's.d6';
+  await call(admin, 'progress', { [hostPrefix + 'p']: { name:'Тест хантера', role:'host', token, created:new Date().toISOString() } });
+  assert.equal((await call(admin, 'progress', { [hostWeek]: { start: today } })).status, 200);
+  assert.equal((await call(host, 'progress', { [hostResult]: { leads:0, booked:0, meetings:9, sale:'Сделка 21' } })).status, 200);
+  assert.equal((await call(admin, 'progress', { [hostWeek]: { outcome:'passed' } })).status, 409);
+  assert.equal((await call(host, 'progress', { [hostResult]: { leads:0, booked:0, meetings:10, sale:'Сделка 21' } })).status, 200);
+  assert.equal((await call(admin, 'progress', { [hostWeek]: { outcome:'passed' } })).status, 200);
+
+  const otherWeek = 't.' + other.id + '.w.d6';
+  const past = new Date(Date.now() - 8 * 86400000 + 5 * 3600000).toISOString().slice(0, 10);
+  assert.equal((await call(admin, 'progress', { [otherWeek]: { start: past } })).status, 200);
+  assert.equal((await call(admin, 'progress', { [otherWeek]: { outcome: 'failed' } })).status, 200);
+  assert.equal((await (await call(other, 'read')).json()).progress[otherWeek].outcome, 'failed');
   db.prepare('UPDATE kv SET v=json_set(v, ?, json(?)) WHERE k=?').run(
     '$.answers."t.' + other.id + '.q.final"', JSON.stringify({ passed: true }), progress,
   );
   assert.equal((await call(other, 'progress', { ['t.' + other.id + '.q.final']: { passed: true } })).status, 200);
-  assert.equal((await call(admin, 'progress', { [reviewKey]: null })).status, 200);
-  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => false) })).status, 200);
 });
 
 test('A trainee can only read and update their own progress and cannot edit course content',async t=>{
