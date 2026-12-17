@@ -1382,6 +1382,9 @@ body {
 #financeWeekTaskOvl .fc-week-task-fields{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:16px;}
 #financeWeekTaskOvl .fc-week-task-fields label{min-width:0;margin:0;font-size:12px;font-weight:600;line-height:1.5;}
 .task-editor-title-field{grid-column:1/-1;}
+.task-editor-week{display:grid;grid-template-columns:minmax(80px,.33fr) minmax(0,1fr);gap:6px 12px;grid-column:1/-1;}
+.task-editor-week small{grid-column:1/-1;color:var(--text-3);font-size:12px;}
+.task-editor-week>button{grid-column:1/-1;justify-self:start;}
 #financeWeekTaskOvl .has-amount .task-editor-project{grid-column:1/-1;grid-row:2;}
 #financeWeekTaskOvl .fc-week-task-fields input,#financeWeekTaskOvl .fc-week-task-fields select,#financeWeekTaskOvl .fc-week-task-fields textarea{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0 0;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);padding:10px 12px;font:inherit;font-size:14px;font-weight:400;line-height:1.5;}
 #financeWeekTaskText{field-sizing:content;min-height:72px;resize:none;overflow:hidden;}
@@ -10212,6 +10215,47 @@ function mountTaskProjectPicker(overlay,projects){
   field.querySelector('label').htmlFor=toggle.id;
   updateValue();
 }
+function taskDateInFinanceWeek(date,time,targetStart){
+  if(!date)return '';
+  const dueAt=scheduleValue(date,time);
+  const localOffset=5*3600000;
+  return new Date(targetStart+(dueAt-financeWeekBoundsAt(dueAt).start)+localOffset).toISOString().slice(0,10);
+}
+function mountFinanceTaskWeek(ovl,start){
+  const year=ovl.querySelector('#financeTaskWeekYear'),list=ovl.querySelector('#financeTaskWeek');
+  if(!year||!list)return;
+  const date=ovl.querySelector('#financeTaskDueDate'),time=ovl.querySelector('#financeTaskDueTime');
+  const period=ovl.querySelector('.task-editor-period');
+  const current=financeWeekBoundsAt(Date.now()).start;
+  let selected=Number(start);
+  const format=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Almaty'});
+  function showYear(){
+    const value=Number(year.value);
+    if(!Number.isInteger(value)||value<2000||value>2100)return;
+    const weeks=financeWeeksInYear(value);
+    list.replaceChildren(...weeks.map(week=>new Option(
+      format.format(week.start)+' — '+format.format(week.end)+(week.start===current?' · текущая':''),
+      String(week.start),
+    )));
+    if(weeks.some(week=>week.start===selected))list.value=String(selected);
+    else {
+      list.prepend(new Option('Выберите неделю', '', true, true));
+      list.options[0].disabled=true;
+    }
+  }
+  year.addEventListener('input',event=>{event.stopPropagation();showYear();});
+  year.addEventListener('change',event=>event.stopPropagation());
+  list.addEventListener('input',event=>event.stopPropagation());
+  list.addEventListener('change',event=>{
+    if(!list.value||Number(list.value)===selected)return;
+    selected=Number(list.value);
+    ovl.dataset.weekStart=String(selected);
+    if(date.value)date.value=taskDateInFinanceWeek(date.value,time.value,selected);
+    period.textContent=financeWeekTaskPeriod(financeWeekBoundsAt(selected));
+    if(!ovl.querySelector('#financeWeekTaskText').value.trim())event.stopPropagation();
+  });
+  showYear();
+}
 async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   const existing=FINANCE_WEEK_TASKS.find(item=>item.id===taskId && !item.deleted);
   if(!existing && !canManageFinanceTasks(kind)) return;
@@ -10226,10 +10270,17 @@ async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
   ovl.id='financeWeekTaskOvl'; ovl.className='money-ovl show';
   ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.closeEditor();});
   const amountField=showAmount?`<label for="financeWeekTaskAmount">Сумма, ₸<input id="financeWeekTaskAmount"${automatic?' readonly':''} type="number" min="0" step="1000" inputmode="numeric" value="${Math.max(0,Number(existing?.amount)||0)}" placeholder="0"></label>`:'';
+  const canSelectWeek=canManageFinanceTasks(kind)&&!existing?.done&&!Number(existing?.movedToStart);
+  const weekField=!canSelectWeek ? '' : automatic
+    ? '<div class="task-editor-week"><button class="btn" type="button" data-move-payment-week>Изменить неделю платежа</button></div>'
+    : `<div class="task-editor-week"><label>Год<input type="number" id="financeTaskWeekYear" min="2000" max="2100" inputmode="numeric" value="${new Date(Number(start)+5*3600000).getUTCFullYear()}"></label><label>Неделя<select id="financeTaskWeek" aria-describedby="financeTaskWeekHint"></select></label><small id="financeTaskWeekHint">Четверг 14:00 — четверг 14:00 · Алматы</small></div>`;
   const projects=appDemoRecords();
-  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
+  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}${weekField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
   document.body.appendChild(ovl);
   mountTaskProjectPicker(ovl,projects);
+  mountFinanceTaskWeek(ovl,start);
+  const movePayment=ovl.querySelector('[data-move-payment-week]');
+  if(movePayment)movePayment.onclick=async()=>{if(await ovl.closeEditor())await moveFinanceWeekTaskForward(existing.id);};
   if(existing)mountTaskDiscussion(ovl.querySelector('[data-task-chat]'),{taskId:existing.id,apiFetch,getUsers:()=>MANAGER_USERS});
   const input=ovl.querySelector('#financeWeekTaskText');
   if(!CSS.supports('field-sizing', 'content')){
@@ -10260,9 +10311,15 @@ async function saveFinanceWeekTask(kind,start,end,taskId='',ovl=document.getElem
   if(dueTime&&!dueDate)throw new Error('Для времени укажите дату.');
   const dueAt=scheduleValue(dueDate,dueTime);
   const now=Date.now();
+  const weekStart=Number(ovl.dataset.weekStart||old?.start||start);
+  const requestedMove=Boolean(old&&weekStart!==Number(old.start));
+  if(requestedMove&&(!canManageFinanceTasks(kind)||old.done||Number(old.movedToStart)||financeWeekTaskIsAutomatic(old)))
+    throw new Error('Неделю этого дела сейчас нельзя изменить.');
+  const weekEnd=ovl.dataset.weekStart?financeWeekBoundsAt(weekStart).end:Number(old?.end??end);
   const item=old
-    ? {...old,text,amount,updatedAt:now,updatedBy:CURRENT?.email||''}
-    : {id:taskId,kind,start:Number(start),end:Number(end),text,amount,done:false,author:CURRENT?.email||'',authorName:CURRENT?.name||CURRENT?.email||'',createdAt:now,updatedAt:now};
+    ? {...old,start:weekStart,end:weekEnd,text,amount,updatedAt:now,updatedBy:CURRENT?.email||''}
+    : {id:taskId,kind,start:weekStart,end:weekEnd,text,amount,done:false,author:CURRENT?.email||'',authorName:CURRENT?.name||CURRENT?.email||'',createdAt:now,updatedAt:now};
+  if(requestedMove&&!Number(old.movedFromStart))item.movedFromStart=Number(old.start);
   item.dueDate=dueDate;item.dueTime=dueTime;item.dueAt=dueAt;
   item.assigneeEmail=ovl.querySelector('#financeTaskAssignee')?.value||'';
   if(item.assigneeEmail!==String(old?.assigneeEmail||'')){item.assigneeUpdatedAt=now;item.assigneeUpdatedBy=CURRENT?.email||'';}
