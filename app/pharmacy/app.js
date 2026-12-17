@@ -2,7 +2,7 @@
 const state = { page:'dash', role:'owner', cur:'KGS', funnel:'b2c', thread:'t1', clientTab:0, theme:'dark' };
 let STAGES = { b2c:(DB.stagesB2C||[]).slice(), b2b:(DB.stagesB2B||[]).slice() };  // этапы воронок (из D1, дефолт — из data.js)
 let FUNNELS = [{id:'b2c',name:'B2C'},{id:'b2b',name:'B2B'}];  // реестр воронок (из D1)
-let DEAL_SOURCES = ['WhatsApp','Instagram','Сайт','Звонок','Сарафан','Блогер','Промокод','Другое','Сайт revyline.kg','Сайт dentalpharmacy.kg'];  // источники сделок (редактируемо, из settings)
+let DEAL_SOURCES = ['WhatsApp','Instagram','Instagram комментарий','Сайт','Звонок','Сарафан','Блогер','Промокод','Другое','Сайт revyline.kg','Сайт dentalpharmacy.kg'];  // источники сделок (редактируемо, из settings)
 
 // ---------- AUTH / API config ----------
 const API_BASE = (window.PHARMA_CONFIG&&window.PHARMA_CONFIG.API_BASE) || 'https://pharmacy-crm-worker.uurraa.workers.dev';
@@ -52,7 +52,7 @@ const DEEPLINK = {
   tasks:   async(id)=>{ const r=await api('/api/tasks?status=all'); const t=r&&r.ok&&(r.data.items||[]).find(x=>x.id===id); if(t) taskModalLive(t,()=>go('tasks')); },
   orders:  async(id)=>{ const r=await api('/api/orders'); const o=r&&r.ok&&(r.data.items||[]).find(x=>x.id===id); if(o) orderModalLive(o,()=>go('orders')); },
   clients: async(ref)=>{ const r=await api('/api/1c/contractors?limit=1&ref='+encodeURIComponent(ref)); const x=r&&r.ok&&(r.data.items||[])[0]; if(x) contractorModal(x); },
-  funnels: async(id)=>{ for(const f of FUNNELS.map(x=>x.id)){ const r=await api('/api/deals?funnel='+f); const d=r&&r.ok&&(r.data.items||[]).find(x=>x.id===id); if(d){ state.funnel=f; renderPage(); dealModalLive(d); return; } } },
+  funnels: async(id)=>{ for(const f of FUNNELS.map(x=>x.id)){ const r=await api('/api/deals?funnel='+f); const d=r&&r.ok&&(r.data.items||[]).find(x=>x.id===id); if(d){ state.funnel=f; renderPage(); dealModalLive(d); return; } } toast('Сделка не найдена — возможно, удалена или в архиве','i-info'); },
 };
 function applyHash(){
   document.querySelectorAll('.modal-bg').forEach(m=>m.remove());  // не оставляем осиротевшие модалки при навигации
@@ -1216,8 +1216,8 @@ const ibFilterQs=()=>(__ibQuery?('&q='+encodeURIComponent(__ibQuery)):'')+(__ibK
 const IB_PAGE=60; // диалогов на страницу (пагинация «Показать ещё»)
 // Непрочитанные — итоги с сервера по всем диалогам, без учёта страницы и фильтров. Раньше суммировали
 // загруженную страницу (60 диалогов), и цифры «прыгали» при включении «Только непрочитанные».
-let __ibUnreadBy=null, __ibUnreadTotal=null;
-function ibCounts(d){ if(d&&d.unread_by_channel){ __ibUnreadBy=d.unread_by_channel; __ibUnreadTotal=d.unread_total||0; } }
+let __ibUnreadBy=null, __ibUnreadTotal=null, __ibCommentsUnread=0;
+function ibCounts(d){ if(d&&d.comments_unread!=null) __ibCommentsUnread=d.comments_unread; if(d&&d.unread_by_channel){ __ibUnreadBy=d.unread_by_channel; __ibUnreadTotal=d.unread_total||0; } }
 function ibUnreadTotal(){ return __ibUnreadTotal!=null?__ibUnreadTotal:__ibThreads.reduce((a,t)=>a+(t.unread||0),0); }
 function ibChUnread(id){ return __ibUnreadBy?(__ibUnreadBy[id||'']||0):__ibThreads.filter(t=>t.channel_id===id).reduce((a,t)=>a+(t.unread||0),0); }
 function ibThreadsUrl(off){ return '/api/inbox/threads?limit='+IB_PAGE+'&offset='+(off||0)+ibFilterQs(); }
@@ -1309,7 +1309,7 @@ async function liveInbox(c){
   __ibPollTimer=setInterval(ibPoll, 5000);
 }
 function ibAlive(){ return __ibWrap && document.body.contains(__ibWrap); }
-function ibSig(){ return (__ibThreads||[]).map(t=>t.id+':'+(t.last_ts||0)+':'+(t.unread||0)).join('|'); }
+function ibSig(){ return (__ibThreads||[]).map(t=>t.id+':'+(t.last_ts||0)+':'+(t.unread||0)+':'+(t.deal?t.deal.id+(t.deal.closed?'x':''):'')).join('|')+'#'+__ibCommentsUnread; }
 async function ibPoll(){
   if(!ibAlive()){ if(__ibPollTimer){clearInterval(__ibPollTimer);__ibPollTimer=null;} return; }
   // обновляем ВЕСЬ загруженный диапазон (не только первую страницу), сохраняя текущий поиск
@@ -1321,6 +1321,7 @@ async function ibPoll(){
   window.__inboxUnread=ibUnreadTotal(); renderNav();
   ibRenderRows();  // только строки — поле поиска не пересоздаём, фокус/ввод сохраняются
   const hb=__ibWrap.querySelector('.ib-thead .b'); if(hb) hb.textContent=window.__inboxUnread||'';
+  ibCommentsChip(); ibDealBtn();
   const openT=__ibThreads.find(x=>x.id===__ibCur);
   // Живое обновление открытого чата — инкрементально: не мигает и НЕ сбрасывает набранный текст.
   if(openT && (openT.last_ts||0)>prevOpenTs){ ibSyncOpen(); }
@@ -1364,11 +1365,11 @@ function ibThreadList(){
       <button class="btn sm ${__ibChannelFilter==null?'primary':''}" data-chf="">Все номера${unread?(' · '+unread):''}</button>
       ${chans.map(ch=>{const u=chUnread(ch.id);return `<button class="btn sm ${__ibChannelFilter===ch.id?'primary':''}" data-chf="${esc(ch.id)}" title="${esc(ch.phone?('номер +'+ch.phone):'')}">${esc(ch.name||'WhatsApp')}${u?(' · '+u):''}</button>`;}).join('')}
     </div>`:'';
-  const kindRow=`<div class="ib-kindfilter" style="display:flex;gap:6px;padding:8px 10px 2px">
+  const kindRow=`<div class="ib-kindfilter" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px 2px">
       <button class="btn sm ${!__ibKind?'primary':''}" data-ibk="">Все</button>
       <button class="btn sm ${__ibKind==='direct'?'primary':''}" data-ibk="direct" title="Переписки с живыми вопросами">Директ</button>
-      <button class="btn sm ${__ibKind==='comment'?'primary':''}" data-ibk="comment" title="Только комментарии под постами">Комментарии</button>
-      <button class="btn sm ${__ibUnreadOnly?'primary':''}" data-ibunread="1" style="margin-left:auto" title="Показать только диалоги с непрочитанными сообщениями">Только непрочитанные</button>
+      <button class="btn sm ${__ibKind==='comment'?'primary':''}" data-ibk="comment" title="Только комментарии под постами. Число — диалоги, которые ещё не открывали">${ibCommentsLabel()}</button>
+      <button class="btn sm ${__ibUnreadOnly?'primary':''}" data-ibunread="1" title="Показать только диалоги с непрочитанными сообщениями">Только непрочитанные</button>
     </div>`;
   box.innerHTML=`<div class="ib-thead"><span>Мессенджеры</span>${unread?`<span class="b">${unread}</span>`:''}</div>${chipRow}${kindRow}<div class="ib-search"><div class="fld-in">${ic('i-search','sm')}<input id="ibSearch" placeholder="Поиск: имя, телефон или слово из переписки…" value="${esc(__ibQuery||'')}"></div></div><div class="ib-rows"></div>`;
   box.querySelectorAll('[data-chf]').forEach(b=>b.onclick=()=>{ __ibChannelFilter=b.dataset.chf||null; ibThreadList(); });
@@ -1395,13 +1396,57 @@ function ibKindTag(t){
   const txt = t.ig_direct ? 'комм.+директ' : 'комментарий';
   return `<span style="background:rgba(124,58,237,.16);color:#a78bfa;border:1px solid rgba(124,58,237,.45);font-size:10px;padding:0 5px;border-radius:5px;margin-right:5px;white-space:nowrap">${txt}</span>`;
 }
+// «Сделка создана» — только у Instagram-диалогов (t.deal отдаёт сервер).
+function ibDealTag(t){
+  if(!t.deal) return '';
+  return `<span style="background:rgba(22,163,74,.14);color:#22a55b;border:1px solid rgba(22,163,74,.4);font-size:10px;padding:0 5px;border-radius:5px;margin-right:5px;white-space:nowrap">${t.deal.closed?'сделка закрыта':'✓ сделка'}</span>`;
+}
+function ibCommentsLabel(){ return 'Комментарии'+(__ibCommentsUnread?(' · '+__ibCommentsUnread):''); }
+function ibCommentsChip(){ const b=__ibWrap&&__ibWrap.querySelector('[data-ibk="comment"]'); if(b) b.textContent=ibCommentsLabel(); }
+// Кнопка сделки в шапке Instagram-чата. Обновляем только её контейнер: полная перерисовка чата стёрла бы набранный текст.
+function ibDealBtn(){
+  const box=__ibWrap&&__ibWrap.querySelector('#ibDealBtn'); if(!box) return;
+  const t=__ibThreads.find(x=>x.id===__ibCur);
+  if(!t||t.ch!=='ig'||!allowedSections(state.role).includes('funnels')){ box.innerHTML=''; return; }
+  const d=t.deal, open=d&&!d.closed;
+  box.innerHTML=(d?(d.can_open?`<button class="btn sm" data-dopen>${ic('i-funnel','sm')} ${open?'Открыть сделку':'Прошлая сделка'}</button>`:'<span class="muted2" style="font-size:12px">сделка в другой воронке</span>'):'')
+    +(open?'':`<button class="btn sm primary" data-dnew>${ic('i-funnel','sm')} Создать сделку</button>`);
+  const o=box.querySelector('[data-dopen]'); if(o) o.onclick=()=>go('funnels',d.id);
+  const n=box.querySelector('[data-dnew]'); if(n) n.onclick=()=>ibDealModal(t);
+}
+async function ibDealModal(t){
+  const users=await fetchUsers();
+  const last=(__ibMsgsCache[t.id]||[]).filter(m=>m.dir==='in'&&m.ig_post).pop();
+  const post=last&&httpUrl(last.ig_post);
+  const me=(AUTH.user||{}).name||'';
+  const bg=openModal(`<div class="modal-h"><div><h3>Новая сделка из Instagram</h3><div class="mh-sub">Источник: ${t.ig_comment?'Instagram комментарий':'Instagram'}</div></div><button class="x" onclick="closeModal()">${ic('i-x')}</button></div>
+  <div class="modal-b">
+    ${last?`<div class="note blue" style="display:block;margin-bottom:12px"><div style="white-space:pre-wrap;overflow-wrap:anywhere">«${esc(last.body||'')}»</div>${post?`<a href="${esc(post)}" target="_blank" rel="noopener noreferrer" style="font-size:12px">Открыть пост ↗</a>`:''}</div>`:''}
+    <div class="fld"><label>Клиент</label><input data-id="name" value="${esc(t.title||'')}"></div>
+    <div class="fld-row"><div class="fld"><label>Воронка</label><select data-id="funnel">${FUNNELS.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select></div>
+    <div class="fld"><label>Ответственный</label>${userSelectHtml(users,users.some(u=>u.name===me)?me:'','data-id="mgr"')}</div></div>
+    <div class="fld"><label>Примечание</label><input data-id="note" placeholder="Что нужно клиенту"></div>
+  </div>
+  <div class="modal-f"><button class="btn" onclick="closeModal()">Отмена</button><button class="btn primary" id="idSave">Создать сделку</button></div>`);
+  const v=k=>bg.querySelector('[data-id='+k+']').value.trim(), save=bg.querySelector('#idSave');
+  save.onclick=async()=>{
+    if(!v('name')){ toast('Укажите клиента','i-info'); return; }
+    save.disabled=true;
+    const r=await api('/api/inbox/threads/'+encodeURIComponent(t.id)+'/deal',{method:'POST',body:JSON.stringify({client_name:v('name'),funnel:v('funnel'),mgr:v('mgr'),note:v('note')})});
+    if(!r||!r.ok){ save.disabled=false; toast((r&&r.data&&r.data.error)||'Не удалось создать сделку','i-x','#dc2626'); return; }
+    const cur=__ibThreads.find(x=>x.id===t.id)||t;   // список мог обновиться, пока окно было открыто
+    cur.deal={id:r.data.id,closed:false,can_open:true};
+    closeModal(); toast(r.data.existed?'Сделка по этому диалогу уже есть':'Сделка создана','i-funnel');
+    if(ibAlive()){ ibRenderRows(); ibDealBtn(); }
+  };
+}
 function ibRenderRows(){
   const box=__ibWrap&&__ibWrap.querySelector('.ib-rows'); if(!box)return;
   const flt=__ibChannelFilter?__ibThreads.filter(t=>t.channel_id===__ibChannelFilter):__ibThreads;
   const rows=flt.map(t=>{ const nm=t.title||t.phone||'Диалог'; const on=t.id===__ibCur?'on':'';
     return `<button class="thread ${on}" data-t="${esc(t.id)}">
       <div class="av" style="background:${avBg(nm)}">${esc(initials(nm))}<span class="src" style="background:${ibChanColor(t.channel_id)}">${ic('i-phone','sm')}</span></div>
-      <div class="ti"><div class="tn">${esc(nm)}</div><div class="tm">${ibChanTag(t)}${ibKindTag(t)}${t.match_snippet?('<span style="opacity:.85">🔍 '+esc(t.match_snippet)+'</span>'):esc((t.preview_dir==='out'?'✓ ':'')+(t.preview||''))}</div></div>
+      <div class="ti"><div class="tn">${esc(nm)}</div><div class="tm">${ibChanTag(t)}${ibDealTag(t)}${ibKindTag(t)}${t.match_snippet?('<span style="opacity:.85">🔍 '+esc(t.match_snippet)+'</span>'):esc((t.preview_dir==='out'?'✓ ':'')+(t.preview||''))}</div></div>
       <div class="tt">${esc(cwFmtTime(t.last_ts))}</div>${t.unread?`<span class="un">${t.unread}</span>`:''}</button>`;
   }).join('');
   const moreBtn=__ibHasMore?`<button class="btn sm" id="ibMore" style="margin:10px auto 8px;display:block">Показать ещё${(__ibTotal>__ibThreads.length)?(' ('+(__ibTotal-__ibThreads.length)+')'):''}</button>`:'';
@@ -1433,11 +1478,12 @@ function ibChat(){
   const fromBar = (hasCh && (multi || isWa))?`<div class="cw-from">${ic('i-phone','sm')} <span class="muted2">Отправитель:</span> <select class="sel sm" id="ibFrom">${sendChans.map(c=>`<option value="${esc(c.id)}" ${c.id===t._sendCh?'selected':''}>${esc(c.name||(isWa?'WhatsApp':'Instagram'))}${c.phone?(' · +'+esc(c.phone)):''}${c.funnel&&FUNNELS.find(f=>f.id===c.funnel)?(' · '+esc((FUNNELS.find(f=>f.id===c.funnel)||{}).name)):''}</option>`).join('')}${isWa?'<option disabled>──────────</option><option value="__add">＋ нужен доп. номер? добавьте в «Интеграции»</option>':''}</select></div>`:'';
   box.innerHTML=`<div class="chat-h"><button class="ib-back" title="К списку диалогов"><svg class="svg-i sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><div class="av" style="background:${avBg(nm)}">${esc(initials(nm))}</div>
       <div><div style="font-weight:700;font-size:14px">${esc(nm)}</div><div class="muted" style="font-size:11.5px">${ibChanTag(t)}<span class="muted2">${ibChanNum(t)?('на '+esc(ibChanNum(t))):(t.ch==='ig'?'Instagram · Wazzup':'WhatsApp · GreenAPI')}${t.phone?(' · клиент +'+esc(t.phone)):''}</span>${ibBranchesTag(t)}</div></div>
-      <div class="spacer"></div></div>
+      <div class="spacer"></div><div id="ibDealBtn" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"></div></div>
     ${chWarnHtml(sendChans.find(c=>c.id===t._sendCh))}
     <div class="chat-body" id="ibChatBody">${bodyHtml}</div>
     ${fromBar}${igCommentHint}
     <div class="chat-input"><input type="file" id="ibFile" accept="image/*,video/*,audio/*,application/pdf" style="display:none"><button class="btn" id="ibAttach" title="Прикрепить фото/видео/файл">${ic('i-paperclip','sm')}</button><div class="ci-box"><textarea id="ibMsgInput" rows="1" placeholder="Сообщение в ${t.ch==='ig'?'Instagram':'WhatsApp'}…"></textarea></div><button class="btn" id="ibEmoji" title="Смайлики">😊</button><button class="btn" id="ibTpl" title="Вставить шаблон">${ic('i-doc','sm')}</button>${__ibAllowAudio?`<button class="btn primary" id="ibMic" title="Голосовое: тап — запись, тап ещё раз — отправить">${ic('i-mic','sm')}</button>`:''}<button class="btn primary" id="ibSendBtn">${ic('i-send','sm')}</button></div>`;
+  ibDealBtn();
   const cb=box.querySelector('#ibChatBody'); if(cb)cb.scrollTop=cb.scrollHeight;
   const inp=box.querySelector('#ibMsgInput'), sb=box.querySelector('#ibSendBtn');
   const refStore=(chById[t.channel_id]||{}).store_key||null; // точка исходного номера диалога
@@ -1549,6 +1595,7 @@ function ibContext(){
 }
 async function ibOpen(id){
   __ibCur=id; const t=__ibThreads.find(x=>x.id===id);
+  if(t&&t.unread&&t.ig_comment&&!t.ig_direct) __ibCommentsUnread=Math.max(0,__ibCommentsUnread-1);
   if(t&&t.unread){ const n=t.unread; if(__ibUnreadTotal!=null) __ibUnreadTotal=Math.max(0,__ibUnreadTotal-n); if(__ibUnreadBy){ const k=t.channel_id||""; __ibUnreadBy[k]=Math.max(0,(__ibUnreadBy[k]||0)-n); } }
   if(t)t.unread=0;
   window.__inboxUnread=ibUnreadTotal(); renderNav();
