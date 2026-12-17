@@ -102,7 +102,17 @@ test('Apprenticeship week checks quotas by role and records the mentor decision'
   assert.equal((await call(admin, 'progress', { [hostWeek]: { start: today } })).status, 200);
   assert.equal((await call(host, 'progress', { [hostResult]: { leads:0, booked:0, meetings:9, sale:'Сделка 21' } })).status, 200);
   assert.equal((await call(admin, 'progress', { [hostWeek]: { outcome:'passed' } })).status, 409);
-  assert.equal((await call(host, 'progress', { [hostResult]: { leads:0, booked:0, meetings:10, sale:'Сделка 21' } })).status, 200);
+  const hostReport = { leads:0, booked:0, meetings:10, sale:'Сделка 21' };
+  const firstReport = await (await call(host, 'progress', { [hostResult]: hostReport })).json();
+  assert.equal(firstReport.practiceResult.metAt, firstReport.practiceResult.at);
+  const savedAt = today + 'T00:00:00+05:00';
+  db.prepare('UPDATE kv SET v=json_set(v, ?, ?) WHERE k=?').run(
+    '$.answers."' + hostResult + '".metAt', savedAt, progress,
+  );
+  const updatedReport = await (await call(host, 'progress', { [hostResult]: { ...hostReport, meetings:11 } })).json();
+  assert.equal(updatedReport.practiceResult.metAt, savedAt);
+  const replacedSale = await (await call(host, 'progress', { [hostResult]: { ...hostReport, sale:'Сделка 22' } })).json();
+  assert.equal(replacedSale.practiceResult.metAt, replacedSale.practiceResult.at);
   assert.equal((await call(admin, 'progress', { [hostWeek]: { outcome:'passed' } })).status, 200);
 
   const otherWeek = 't.' + other.id + '.w.d6';
