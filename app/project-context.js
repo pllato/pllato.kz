@@ -8,7 +8,21 @@ export function linkedTasks(tasks,projectId,dealIds){
 }
 export function contactInfo(c){
  const phones=Array.isArray(c?.phones)?c.phones:[];
- return {name:[c?.name,c?.lastName].filter(Boolean).join(' ').trim(),phone:phones.map(p=>typeof p==='string'?p:p?.VALUE||p?.value||'').find(Boolean)||''};
+ return {name:[c?.name,c?.lastName].filter(Boolean).join(' ').trim(),phone:phones.map(p=>String(typeof p==='string'?p:p?.VALUE||p?.value||'').trim()).find(Boolean)||''};
+}
+export function projectDealIds(card){
+ if(!card)return [];
+ return [...new Set([card.dataset.crmDealId,...[...card.querySelectorAll('[data-transcript-crm-link] .project-crm-row > a')].flatMap(a=>{
+  if(!a.hash.startsWith('#deal/'))return [];
+  try{return [decodeURIComponent(a.hash.slice('#deal/'.length))];}catch{return [];}
+ })].filter(Boolean))];
+}
+export async function readProjectCrmRecord(type,id,token,signal=AbortSignal.timeout(15000)){
+ const response=await fetch(`${BASE}/api/rtdb/${type}/${encodeURIComponent(id)}.json`,{
+  headers:{Authorization:'Bearer '+token},cache:'no-store',signal,
+ });
+ if(!response.ok)throw Object.assign(new Error('Данные CRM недоступны'),{status:response.status});
+ return response.json();
 }
 export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,onOpen,kindTitle}){
  const cache=new Map(), records=new Map();let active=0,pauseUntil=0,wakeTimer;const queue=[];
@@ -24,7 +38,10 @@ export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,
   if(document.hidden)return;
   if(Date.now()<pauseUntil){wakeTimer=setTimeout(pump,pauseUntil-Date.now());return;}
   while(active<2&&queue.length){const q=queue.shift();active++;q.job().then(q.resolve,q.reject).finally(()=>{active--;pump();});}}
- async function read(type,id){const r=await fetch(`${BASE}/api/rtdb/${type}/${encodeURIComponent(id)}.json`,{headers:{Authorization:'Bearer '+getToken()},cache:'no-store',signal:AbortSignal.timeout(15000)}).catch(error=>{pauseUntil=Date.now()+60000;throw error;});if(!r.ok){if(r.status===429||r.status>=500)pauseUntil=Date.now()+60000;throw Error('Данные CRM недоступны');}return r.json();}
+ async function read(type,id){
+  try{return await readProjectCrmRecord(type,id,getToken());}
+  catch(error){if(!error.status||error.status===429||error.status>=500)pauseUntil=Date.now()+60000;throw error;}
+ }
  function contactRecord(id){
   if(!records.has(id))records.set(id,read('contacts',id).catch(error=>{records.delete(id);throw error;}));
   return records.get(id);
@@ -39,7 +56,7 @@ export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,
   if(list.length>2){const more=document.createElement('details');more.open=!!expanded;const s=document.createElement('summary');s.textContent=`Ещё ${list.length-2}`;more.append(s);list.slice(2).forEach(t=>more.append(row(t)));root.append(more);}
  }
  function render(){for(const card of document.querySelectorAll('.tool-card[data-app-id]')){
-  const ids=[...new Set([card.dataset.crmDealId,...[...card.querySelectorAll('[data-transcript-crm-link] .project-crm-row > a')].map(a=>decodeURIComponent(a.hash.replace('#deal/','')))].filter(Boolean))];
+  const ids=projectDealIds(card);
   if(!ids.length&&!getTasks().some(t=>t.sourceProjectId===card.dataset.appId))continue;
   let box=card.querySelector('.project-context');if(!box){box=document.createElement('section');box.className='project-context';box.innerHTML='<div class="pc-contact"></div><div class="pc-tasks"></div>';const title=card.querySelector('h3');title?title.after(box):card.append(box);}
   tasks(box.querySelector('.pc-tasks'),card,ids);

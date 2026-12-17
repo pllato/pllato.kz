@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../app/project-context.js',import.meta.url),'utf8').replaceAll('export function','function');
+const source=fs.readFileSync(new URL('../app/project-context.js',import.meta.url),'utf8').replaceAll(/export (?=(?:async )?function)/g,'');
 const flush=()=>new Promise(r=>setImmediate(r));
 function setup(){
  const node=()=>({dataset:{},append(){},replaceChildren(){},querySelector(){return null;}});
