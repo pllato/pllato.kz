@@ -26,6 +26,13 @@ function practiceWeekStart(date) {
     ? utc - 5 * 3600000 : NaN;
 }
 
+function meetsPracticeQuota(result, role) {
+  const { leads, meetings } = practiceDay.salesWeek;
+  return Boolean(result?.sale) &&
+    (role === 'host' || (result.leads >= leads && result.booked >= meetings)) &&
+    (role === 'lead' || result.meetings >= meetings);
+}
+
 function prepareWeekUpdate(answers, key, value, now) {
   const prefix = key.slice(0, -4);
   const learner = answers[prefix + 'p'];
@@ -42,11 +49,7 @@ function prepareWeekUpdate(answers, key, value, now) {
   if (current.outcome === value.outcome) return { value: current };
   if (current.outcome) return { status: 409, error: 'Решение по стажировке уже зафиксировано' };
   const result = answers[prefix + 's.d6'];
-  const { leads, meetings } = practiceDay.salesWeek;
-  const leadCompleted = learner.role === 'host' || (result?.leads >= leads && result?.booked >= meetings);
-  const hostCompleted = learner.role === 'lead' || result?.meetings >= meetings;
-  if (value.outcome === 'passed' && (now < practiceWeekStart(current.start) ||
-      !leadCompleted || !hostCompleted || !result?.sale)) {
+  if (value.outcome === 'passed' && (now < practiceWeekStart(current.start) || !meetsPracticeQuota(result, learner.role))) {
     return { status: 409, error: 'Для зачёта проверьте недельную норму по роли и одну оплаченную продажу' };
   }
   if (value.outcome === 'failed' && now < current.endsAt) return { status: 409, error: 'Зачётная неделя ещё идёт' };
@@ -307,10 +310,16 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
               typeof result.sale !== 'string' || result.sale.length > 200) {
             return reply({ error: 'Проверьте число лидов и встреч, а также карточку сделки' }, 400);
           }
-          updates[resultKey] = {
+          const next = {
             leads: result.leads, booked: result.booked, meetings: result.meetings,
             sale: result.sale.trim(), at: new Date().toISOString(),
           };
+          const previous = answers[resultKey];
+          if (meetsPracticeQuota(next, role)) {
+            next.metAt = previous?.sale === next.sale && meetsPracticeQuota(previous, role)
+              ? previous.metAt || previous.at || next.at : next.at;
+          }
+          updates[resultKey] = next;
         }
         const finalKey = prefix + 'q.final';
         if (Object.hasOwn(patch, finalKey) && !answers[finalKey]?.passed && answers[prefix + 'w.d6']?.outcome !== 'passed') {
@@ -325,7 +334,10 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
         : { role: 'editor', id, name: profile.name }) : null;
       const record = editContent ? await loadRecord(env, 'content') : progress;
       const result = await saveRecord(env, record, updates, actor, editContent && editor ? progress : null);
-      if (result === 'saved') return reply({ ok: true });
+      if (result === 'saved') {
+        const practiceResult = !admin && !editor && updates[prefix + 's.d6'];
+        return reply(practiceResult ? { ok: true, practiceResult } : { ok: true });
+      }
       if (result === 'too large') return reply({ error: 'Слишком большой объём данных' }, 413);
     }
     return reply({ error: 'Повторите сохранение' }, 409);

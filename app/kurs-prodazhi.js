@@ -23,7 +23,6 @@
   function lsSet(k, v) { try { localStorage.setItem(LS + ':' + k, JSON.stringify(v)); } catch (e) {} }
   function rid(n) { var a = new Uint8Array(n); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   function fmt(iso) { if (!iso) return '—'; var d = new Date(iso); return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
-  function fmtD(s) { if (!s) return '—'; var d = new Date(s); return isNaN(d) ? esc(s) : d.toLocaleDateString('ru-RU'); }
   function inRole(item, role) { return Boolean(item) && (!item.role || !role || role === 'both' || item.role === role); }
   function reportRole(t) { return prof(t)?.role || 'both'; }
   function allLessons(role) {
@@ -187,6 +186,7 @@
 
   /* ---------- вход ---------- */
   function lockScreen(msg) {
+    clearInterval(practiceClock);
     document.body.classList.remove('navopen', 'edit');
     root.innerHTML = '<div class="lock"><div class="mark">P</div><h1>Курс продаж Pllato</h1>' +
       '<p class="muted">Откройте личную ссылку или войдите через App. Супер-администратор входит с паролем HR.</p>' +
@@ -283,6 +283,7 @@
       navLink('Журнал правок', '#/audit', active === 'audit') + '</nav>';
   }
   function frame(sideHtml, mainHtml) {
+    clearInterval(practiceClock);
     var previousMenu = document.getElementById('side');
     if (previousMenu && previousMenu.clientHeight) menuScrollTop = previousMenu.scrollTop;
     document.body.classList.remove('navopen');
@@ -316,7 +317,7 @@
     if (!managing) bindCourseMenu();
     window.scrollTo(0, 0);
   }
-  var menuResize;
+  var menuResize, practiceClock;
   function bindCourseMenu() {
     var menu = document.getElementById('side'), toggle = document.getElementById('menu');
     var search = document.getElementById('lesson-search'), clear = document.getElementById('clear-lessons');
@@ -616,8 +617,57 @@
     if (!week) return 'Наставник назначает дату начала зачётной недели.';
     if (week.outcome === 'passed') return 'Стажировка зачтена. Допущен(а) на пост.';
     if (week.outcome === 'failed') return 'Стажировка завершена без выхода на пост.';
-    return readyForReview(t, day) ? 'Результат готов к проверке наставником.' :
-      (Date.now() >= week.endsAt ? 'Зачётная неделя закончилась. Решение за наставником.' : 'Идёт зачётная неделя.');
+    var state = practiceTiming(t, day, Date.now()).state;
+    if (state === 'scheduled') return 'Зачётная неделя ещё не началась.';
+    if (state === 'review') return 'Результат готов к проверке наставником.';
+    if (state === 'overdue') return 'Зачётная неделя закончилась. Решение за наставником.';
+    return 'Идёт зачётная неделя.';
+  }
+  var practiceStates = {
+    running: 'В работе', review: 'На проверке', overdue: 'Срок истёк',
+    passed: 'Зачтено', failed: 'Без зачёта', scheduled: 'Запланировано', unscheduled: 'Старт не назначен',
+  };
+  function practiceTiming(tid, day, now) {
+    var week = practiceWeek(tid, day.id);
+    if (!week) return { state: 'unscheduled', detail: '' };
+    var start = Date.parse(week.start + 'T00:00:00+05:00');
+    var end = week.endsAt;
+    if (week.outcome) return { state: week.outcome, detail: 'Решение ' + localDate(Date.parse(week.at)) };
+    if (now < start) return { state: 'scheduled', detail: 'Старт ' + localDate(start) };
+    var complete = readyForReview(tid, day);
+    if (now >= end) {
+      var result = practiceResult(tid, day.id);
+      var submitted = Date.parse(result?.metAt || result?.at);
+      if (complete && submitted >= start && submitted < end) return { state: 'review', detail: 'Отчёт сдан в срок' };
+      return { state: 'overdue', detail: complete && submitted >= end ? 'Результат внесён после срока' : 'Срок был до ' + localDate(end - 1) + ' включительно' };
+    }
+    var remaining = Math.max(1, Math.ceil((end - now) / 60000));
+    var days = Math.floor(remaining / 1440);
+    var hours = Math.floor(remaining % 1440 / 60);
+    var time = days ? days + ' д ' + hours + ' ч' : hours + ' ч ' + remaining % 60 + ' мин';
+    if (!hours && !days) time = remaining + ' мин';
+    return { state: complete ? 'review' : 'running', detail: 'Осталось ' + time + ' · до ' + localDate(end - 1) + ' вкл.' };
+  }
+  function practiceCounters(tid, day) {
+    var result = practiceResult(tid, day.id);
+    var role = reportRole(tid);
+    var targets = day.salesWeek;
+    var counters = [];
+    if (role !== 'host') counters.push(['Лиды', result?.leads ?? 0, targets.leads], ['Zoom назначено', result?.booked ?? 0, targets.meetings]);
+    if (role !== 'lead') counters.push(['Zoom проведено', result?.meetings ?? 0, targets.meetings]);
+    counters.push(['Сделка в отчёте', Number(Boolean(result?.sale)), 1]);
+    return '<ul class="practice-counts">' + counters.map(function (metric) {
+      return '<li>' + metric[0] + ' <b>' + esc(metric[1]) + '/' + metric[2] + '</b></li>';
+    }).join('') + '</ul>';
+  }
+  function practiceTimingLabel(timing) {
+    return '<span class="pill practice-' + timing.state + '">' + practiceStates[timing.state] + '</span>' +
+      (timing.detail ? '<div class="muted">' + esc(timing.detail) + '</div>' : '');
+  }
+  function bindPracticeClock(update) {
+    clearInterval(practiceClock);
+    update();
+    practiceClock = setInterval(update, 15000);
   }
   function practiceDates(week) {
     if (!week) return '';
@@ -650,6 +700,7 @@
       var result = practiceResult(t, did);
       var started = week && Date.now() >= Date.parse(week.start + 'T00:00:00+05:00');
       body += '</div><section class="box"><h2>Зачётная неделя</h2>' + practiceDates(week) +
+        (week ? '<div id="practice-clock"></div>' : '') +
         '<p id="practice-status" aria-live="polite">' + esc(practiceStatus(t, d)) + '</p>';
       if (MODE === 'trainee' && started && !week.outcome) {
         body += '<form id="practice-result" class="invite-form">' +
@@ -675,6 +726,10 @@
       };
     });
     if (!d.practice) return startQuiz(did, d.quiz, null);
+    var clock = document.getElementById('practice-clock');
+    if (clock) bindPracticeClock(function () {
+      clock.innerHTML = practiceTimingLabel(practiceTiming(t, d, Date.now()));
+    });
     var resultForm = document.getElementById('practice-result');
     if (resultForm) resultForm.onsubmit = async function (event) {
       event.preventDefault();
@@ -689,8 +744,9 @@
       var message = document.getElementById('practice-status');
       button.disabled = true;
       try {
-        await courseRequest(access, 'progress', { [key]: result });
-        P[key] = result;
+        var saved = await courseRequest(access, 'progress', { [key]: result });
+        P[key] = saved.practiceResult || result;
+        if (clock) clock.innerHTML = practiceTimingLabel(practiceTiming(t, d, Date.now()));
         message.textContent = 'Результат сохранён. ' + practiceStatus(ME, d);
       } catch (error) { message.textContent = error.message; }
       finally { button.disabled = false; }
@@ -798,7 +854,7 @@
 
   /* ---------- кабинет наставника ---------- */
   function link(tid, token) { return location.origin + location.pathname + '?t=' + tid + '&a=' + token; }
-  var traineeFilters = { search: '', role: '', status: '' };
+  var traineeFilters = { search: '', role: '', status: '', practice: '' };
   function accessDate(profile) {
     var issued = Date.parse(profile.created || profile.registeredAt || profile.start || '');
     return Number.isFinite(issued) ? issued + 30 * 86400000 : 0;
@@ -863,6 +919,7 @@
   }
   function mentorPage() {
     var list = profiles(false);
+    var practice = K.days.find(function (day) { return day.practice; });
     var paused = Boolean(P['settings.closed']);
     var today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Almaty' }).format(new Date());
     var body = adminTabs('trainees') + '<div class="page-head"><div><h1 class="t">Стажёры</h1><p class="muted">Приглашения, доступ и прогресс обучения.</p></div>' +
@@ -877,6 +934,12 @@
       '<label class="field">Дата старта<input id="fStart" type="date" value="' + today + '"></label>' +
       '<button class="btn acc" id="add">Создать ссылку на 30 дней</button></form><div id="newlink" class="invite-result" aria-live="polite"></div></details>' +
       '<section class="box directory"><div class="page-head"><h2>Список стажёров</h2><span class="muted" id="trainee-count" aria-live="polite"></span></div>' +
+      '<h3 class="practice-heading">Зачётная неделя <small class="muted">· Алматы</small></h3>' +
+      '<div class="practice-filters" role="group" aria-label="Статус зачётной недели">' +
+      Object.entries(Object.assign({'': 'Все'}, practiceStates)).map(function (pair) {
+        return '<button type="button" class="btn ghost sm" data-practice-filter="' + pair[0] +
+          '" aria-pressed="false">' + pair[1] + ' <b>0</b></button>';
+      }).join('') + '</div>' +
       '<div class="directory-filters"><label class="field">Поиск<input type="search" id="trainee-search" placeholder="Имя, наставник или почта"></label>' +
       '<label class="field">Роль<select id="trainee-role"><option value="">Все роли</option>' +
       Object.entries(K.roles).map(function (pair) { return '<option value="' + pair[0] + '">' + esc(pair[1]) + '</option>'; }).join('') +
@@ -887,37 +950,64 @@
     var people = list.map(function (p) { return { p: p, s: stats(p.tid) }; });
     var search = document.getElementById('trainee-search'), role = document.getElementById('trainee-role'), state = document.getElementById('trainee-status');
     var reset = document.getElementById('reset-trainees');
+    var rows = document.getElementById('trainee-rows');
+    var practiceFilters = root.querySelectorAll('[data-practice-filter]');
+    var renderedRows;
     search.value = traineeFilters.search;
     role.value = traineeFilters.role;
     state.value = traineeFilters.status;
     function drawRows() {
-      traineeFilters = { search: search.value, role: role.value, status: state.value };
-      var text = search.value.trim().toLowerCase();
-      var result = people.filter(function (row) {
+      Object.assign(traineeFilters, { search: search.value, role: role.value, status: state.value });
+      var query = search.value.trim().toLowerCase();
+      var now = Date.now(), counts = {};
+      var matching = people.filter(function (row) {
         var p = row.p;
         return (!role.value || reportRole(p.tid) === role.value) && (!state.value || accessStatus(p, row.s)[0] === state.value) &&
-          (!text || [p.name || 'Приглашение без имени', p.mentor, p.appEmail].join(' ').toLowerCase().includes(text));
+          (!query || [p.name || 'Приглашение без имени', p.mentor, p.appEmail].join(' ').toLowerCase().includes(query));
       });
-      reset.hidden = !search.value && !role.value && !state.value;
-      document.getElementById('trainee-count').textContent = result.length + ' из ' + people.length;
-      document.getElementById('trainee-rows').innerHTML = result.length ? result.map(function (row) {
+      var result = matching.filter(function (row) {
+        row.timing = practiceTiming(row.p.tid, practice, now);
+        counts[row.timing.state] = (counts[row.timing.state] || 0) + 1;
+        return !traineeFilters.practice || row.timing.state === traineeFilters.practice;
+      });
+      practiceFilters.forEach(function (button) {
+        var filter = button.dataset.practiceFilter;
+        button.setAttribute('aria-pressed', String(filter === traineeFilters.practice));
+        button.querySelector('b').textContent = filter ? counts[filter] || 0 : matching.length;
+      });
+      reset.hidden = !search.value && !role.value && !state.value && !traineeFilters.practice;
+      var count = document.getElementById('trainee-count');
+      var countLabel = result.length + ' из ' + people.length;
+      if (count.textContent !== countLabel) count.textContent = countLabel;
+      var markup = result.length ? result.map(function (row) {
         var p = row.p, s = row.s, info = accessStatus(p, s);
-        return '<article class="person-row"><div class="person-name">' + avatar(p.name) + '<div><a href="#/t/' + p.tid + '">' +
+        return '<article class="person-row trainee-row"><div class="person-name">' + avatar(p.name) + '<div><a href="#/t/' + p.tid + '">' +
           esc(p.name || 'Приглашение без имени') + '</a><div class="muted">' + esc(K.roles[reportRole(p.tid)]) +
           (p.mentor ? ' · ' + esc(p.mentor) : '') +
           '</div></div></div><div class="person-progress"><b>' + s.pct + '%</b><progress max="100" value="' + s.pct +
           '" aria-label="Прогресс"></progress><small>Уроки ' + s.lessons + '/' + s.lessonsTotal + ' · тесты ' + s.qp + '/' + testDayCount() + '</small></div><div>' +
           '<span class="pill state-' + info[0] + '">' + info[1] + '</span><div class="muted">' + esc(accessLabel(p)) +
           '</div>' + (info[0] === 'active' ? '<div class="muted" title="' + esc(s.stuck) + '">' + esc(s.stuck) + '</div>' : '') +
+          '</div><div class="person-practice"><b class="practice-caption">Зачётная неделя</b>' + practiceTimingLabel(row.timing) +
+          (row.timing.state === 'unscheduled' ? '' : practiceCounters(p.tid, practice)) +
           '</div><div class="person-actions"><a class="btn ghost sm" href="#/t/' + p.tid + '">Открыть</a>' +
           (!p.closed && (p.appEmail || Date.now() < accessDate(p)) ? '<button class="btn ghost sm" data-copy="' + p.tid + '">Копировать ссылку</button>' : '') +
           '</div></article>';
       }).join('') : '<p class="empty">' + (list.length ? 'По этим фильтрам стажёры не найдены.' : 'Пригласите первого стажёра.') + '</p>';
-      bindCopyLinks();
+      if (markup !== renderedRows) {
+        rows.innerHTML = renderedRows = markup;
+        bindCopyLinks();
+      }
     }
     search.oninput = role.onchange = state.onchange = drawRows;
-    reset.onclick = function () { search.value = role.value = state.value = ''; drawRows(); search.focus(); };
-    drawRows();
+    practiceFilters.forEach(function (button) {
+      button.onclick = function () { traineeFilters.practice = button.dataset.practiceFilter; drawRows(); };
+    });
+    reset.onclick = function () { search.value = role.value = state.value = traineeFilters.practice = ''; drawRows(); search.focus(); };
+    bindPracticeClock(function () {
+      if (!rows.isConnected) return clearInterval(practiceClock);
+      if (!rows.contains(document.activeElement)) drawRows();
+    });
     document.getElementById('invite-form').onsubmit = async function (event) {
       event.preventDefault();
       var add = document.getElementById('add'), result = document.getElementById('newlink');
@@ -1058,13 +1148,15 @@
   function traineePage(tid) {
     var p = prof(tid); if (!p || p.removed || p.role === 'editor') { location.hash = '#/mentor'; return; }
     var s = stats(tid), valid = Date.now() < accessDate(p);
+    var practice = K.days.find(function (day) { return day.practice; });
     var body = adminTabs('trainees') + '<div class="crumbs"><a href="#/mentor">← Все стажёры</a></div><div class="page-head"><div><h1 class="t">' +
       esc(p.name || 'Приглашение без имени') + '</h1><p class="muted">' + esc(K.roles[reportRole(tid)]) + '</p></div></div>' +
       '<section class="box report-overview"><div><h2>Прогресс</h2><b>' + s.pct + '%</b><progress max="100" value="' + s.pct +
       '" aria-label="Прогресс стажёра"></progress><p>уроков ' + s.lessons + ' из ' + s.lessonsTotal + ' · тесты ' + s.qp + ' из ' + testDayCount() +
       '</p><p>' + esc(s.stuck) + '</p><small class="muted">Последняя активность ' + fmt(s.last) + '</small></div>' +
       '<div><h2>Стажировка</h2><dl class="gl"><dt>Наставник</dt><dd>' + esc(p.mentor || 'Не назначен') +
-      '</dd><dt>Старт</dt><dd>' + fmtD(p.start) + '</dd></dl></div></section>' +
+      '</dd><dt>Зачётная неделя</dt><dd><div id="mentor-practice-clock"></div>' +
+      practiceCounters(tid, practice) + '</dd></dl></div></section>' +
       '<section class="box"><h2>Доступ к курсу</h2><p><b>' + esc(accessLabel(p)) + '</b></p><div class="person-actions">' +
       (valid && !p.closed ? '<button class="btn ghost sm" data-temp-link>Копировать временную ссылку · до ' + localDate(accessDate(p)) + '</button>' : '') +
       (p.appEmail && !p.closed ? '<button class="btn ghost sm" data-app-link>Копировать ссылку для App</button>' : '') +
@@ -1077,8 +1169,7 @@
       var q = quiz(tid, d.id), tk = tasks(tid, d.id);
       body += '<details class="box report-day"><summary>' + (d.id === 'final' ? 'Итоговая аттестация' : 'День ' + d.n + ' · ' + esc(DT(d))) +
         '<span class="pill ' + (dayPassed(tid, d) ? 'ok' : '') + '">' + (dayPassed(tid, d) ? 'Завершён' :
-          d.practice ? (practiceWeek(tid, d.id)?.outcome === 'failed' ? 'Не зачтён' :
-            readyForReview(tid, d) ? 'На проверке' : practiceWeek(tid, d.id) ? 'В процессе' : 'Не начат') :
+          d.practice ? practiceStates[practiceTiming(tid, d, Date.now()).state] :
             q ? q.best + '%' : 'Не начат') + '</span></summary>';
       if (d.lessons.length) body += '<table class="tbl">' + d.lessons.filter(function (l) { return inRole(l, p.role); }).map(function (l) { var v = P['t.' + tid + '.l.' + l.id]; return '<tr><td><a href="#/l/' + l.id + '">' + esc(LT(l)) + '</a></td><td style="white-space:nowrap">' + (v ? '<span class="pill ok">' + fmt(v) + '</span>' : '<span class="pill">—</span>') + '</td></tr>'; }).join('') + '</table>';
       body += '<p style="margin:6px 0"><b>Задания:</b> ' + d.tasks.map(function (x, i) { if (!inRole(x, p.role)) return ''; return (tk[i] ? '<span class="pill ok">✓</span> ' : '<span class="pill">○</span> ') + esc(taskText(x)); }).filter(Boolean).join('<br>') + '</p>';
@@ -1105,10 +1196,20 @@
       }
     });
     frame(null, body);
-    var practice = K.days.find(function (d) { return d.practice; });
+    var clock = document.getElementById('mentor-practice-clock');
+    bindPracticeClock(function () {
+      var timing = practiceTiming(tid, practice, Date.now());
+      clock.innerHTML = practiceTimingLabel(timing);
+      var summary = document.getElementById('mentor-practice-status').closest('details').querySelector('summary .pill');
+      if (timing.state !== 'passed') summary.textContent = practiceStates[timing.state];
+      var finish = root.querySelector('[data-practice-outcome="failed"]');
+      var week = practiceWeek(tid, practice.id);
+      if (finish && Date.now() >= week.endsAt && finish.dataset.saving !== 'true') finish.disabled = false;
+    });
     async function saveWeek(button, update) {
       var key = 't.' + tid + '.w.' + practice.id;
       button.disabled = true;
+      button.dataset.saving = 'true';
       var message = document.getElementById('mentor-practice-status');
       try {
         await courseRequest(access, 'progress', { [key]: update });
@@ -1121,7 +1222,7 @@
         }
       } catch (error) {
         if (message.isConnected) message.textContent = error.message;
-      } finally { button.disabled = false; }
+      } finally { button.disabled = false; delete button.dataset.saving; }
     }
     var startPractice = document.getElementById('start-practice');
     if (startPractice) startPractice.onsubmit = function (event) {
