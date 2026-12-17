@@ -69,6 +69,33 @@ test('Lesson recordings follow course access and never disclose archive identifi
   assert.equal((await call(other, 'video', patch)).status, 403);
 });
 
+test('Apprenticeship requires completed tasks and mentor approval before a first final assessment', async t => {
+  const { call, db } = fixture(t);
+  const prefix = 't.' + trainee.id + '.';
+  const taskKey = prefix + 'k.d6';
+  const reviewKey = prefix + 'm.d6';
+  const finalKey = prefix + 'q.final';
+  const { course } = await (await call(trainee, 'read')).json();
+  const practice = course.days.find(day => day.id === 'd6');
+  assert.ok(practice.practice);
+  assert.equal(practice.tasks.length, 9);
+  assert.equal((await call(admin, 'progress', { [reviewKey]: true })).status, 409);
+  assert.equal((await call(trainee, 'progress', { [reviewKey]: true })).status, 403);
+  assert.equal((await call(trainee, 'progress', { [taskKey]: [true] })).status, 400);
+  assert.equal((await call(trainee, 'progress', { [finalKey]: { passed: true } })).status, 403);
+  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => true) })).status, 200);
+  assert.equal((await call(admin, 'progress', { [reviewKey]: true })).status, 200);
+  assert.ok((await (await call(trainee, 'read')).json()).progress[reviewKey].at);
+  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => false) })).status, 403);
+  assert.equal((await call(trainee, 'progress', { [finalKey]: { passed: true } })).status, 200);
+  db.prepare('UPDATE kv SET v=json_set(v, ?, json(?)) WHERE k=?').run(
+    '$.answers."t.' + other.id + '.q.final"', JSON.stringify({ passed: true }), progress,
+  );
+  assert.equal((await call(other, 'progress', { ['t.' + other.id + '.q.final']: { passed: true } })).status, 200);
+  assert.equal((await call(admin, 'progress', { [reviewKey]: null })).status, 200);
+  assert.equal((await call(trainee, 'progress', { [taskKey]: practice.tasks.map(() => false) })).status, 200);
+});
+
 test('A trainee can only read and update their own progress and cannot edit course content',async t=>{
   const {call}=fixture(t);
   const p = 't.'+trainee.id+'.p', l = 't.'+trainee.id+'.l.d1-welcome';

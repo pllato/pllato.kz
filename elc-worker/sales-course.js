@@ -5,6 +5,8 @@ const records = { progress: 'u941c8b68f8d5', content: 'u8b87871efd43' };
 const accessKey = 'settings.closed';
 const invitationDuration = 30 * 86400000;
 const profileKey = /^t\.[a-f0-9]{8}\.p$/;
+const practiceReviewKey = /^t\.[a-f0-9]{8}\.m\.d6$/;
+const practiceTaskCount = salesCourse.days.find(day => day.id === 'd6').tasks.length;
 const defaultFields = new Map(salesCourse.days.flatMap(day => [
   ['cd.' + day.id, day.title],
   ...day.lessons.flatMap(lesson => [
@@ -168,7 +170,7 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length > 400) {
         return reply({ error: 'Некорректные изменения' }, 400);
       }
-      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key) || key === accessKey
+      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key) || key === accessKey || practiceReviewKey.test(key)
         : /^t\.[a-f0-9]{8}\./.test(key) && traineeProgressKey.test(key.slice(11));
       if (!Object.keys(patch).every(allowed) || (editContent && Object.values(patch).some(value => value !== null && typeof value !== 'string'))) return reply({ error: 'Нет доступа к этим изменениям' }, 403);
     }
@@ -199,6 +201,16 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
           .map(([, value]) => emailKey(value.appEmail));
         if (new Set(emails).size !== emails.length) return reply({ error: 'Эта почта уже привязана к другому участнику курса' }, 409);
         if (Object.hasOwn(patch, accessKey) && typeof patch[accessKey] !== 'boolean') return reply({ error: 'Некорректный режим доступа' }, 400);
+        for (const [key, value] of Object.entries(patch).filter(([key]) => practiceReviewKey.test(key))) {
+          const traineePrefix = key.slice(0, -4);
+          const learner = answers[traineePrefix + 'p'];
+          const tasks = answers[traineePrefix + 'k.d6'];
+          if (!learner || learner.removed || learner.role === 'editor') return reply({ error: 'Стажёр не найден' }, 404);
+          if (value !== true && value !== null) return reply({ error: 'Некорректный статус ученичества' }, 400);
+          if (value === true && (!Array.isArray(tasks) || tasks.length !== practiceTaskCount || !tasks.every(task => task === true))) {
+            return reply({ error: 'Стажёр ещё не завершил все задания ученичества' }, 409);
+          }
+        }
       }
       const role = profile?.role === 'lead' || profile?.role === 'host' ? profile.role : 'both';
       if (editContent && !(admin || editor)) return reply({ error: 'Редактирование доступно администраторам' }, 403);
@@ -243,9 +255,25 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
         const [kind, lessonId] = key.slice(prefix.length).split('.');
         return kind === 'l' && !salesCourse.days.some(day => day.lessons.some(lesson => lesson.id === lessonId && visible(lesson, role)));
       })) return reply({ error: 'Урок не относится к вашей роли' }, 403);
+      if (!admin && !register) {
+        const taskKey = prefix + 'k.d6';
+        if (Object.hasOwn(patch, taskKey)) {
+          const tasks = patch[taskKey];
+          if (!Array.isArray(tasks) || tasks.length !== practiceTaskCount || !tasks.every(task => typeof task === 'boolean')) {
+            return reply({ error: 'Некорректные отметки ученичества' }, 400);
+          }
+          if (answers[prefix + 'm.d6']) return reply({ error: 'Ученичество уже подтверждено наставником' }, 403);
+        }
+        const finalKey = prefix + 'q.final';
+        if (Object.hasOwn(patch, finalKey) && !answers[finalKey]?.passed && !answers[prefix + 'm.d6']) {
+          return reply({ error: 'Сначала завершите ученичество с наставником' }, 403);
+        }
+      }
       const updates = register ? { [prefix + 'p']: {
         ...profile, name, registrationPending: false, registeredAt: new Date().toISOString(),
-      } } : patch;
+      } } : admin && !editContent ? Object.fromEntries(Object.entries(patch).map(([key, value]) => [
+        key, practiceReviewKey.test(key) && value === true ? answers[key] || { at: new Date().toISOString() } : value,
+      ])) : patch;
       const actor = editContent ? (admin
         ? { role: 'super-admin', name: 'Супер-администратор (вход HR)' }
         : { role: 'editor', id, name: profile.name }) : null;
