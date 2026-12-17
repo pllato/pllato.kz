@@ -1403,6 +1403,13 @@ body {
 .task-project-option small,.task-project-empty{color:var(--text-3);font-size:12px;}
 .task-project-option small{display:block;margin-top:2px;}
 .task-project-empty{margin:0;padding:8px 9px;}
+.task-editor-phone{grid-column:1/-1;min-width:0;}
+.task-editor-phone-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
+.task-editor-phone-row[hidden]{display:none;}
+#financeWeekTaskOvl .task-editor-phone input{margin:0;flex:1;font-variant-numeric:tabular-nums;}
+.task-editor-phone button{flex:none;min-height:42px;padding:6px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;cursor:pointer;}
+.task-editor-phone button:hover{background:var(--bg);}
+.task-editor-phone [role=status]{font-size:12px;color:var(--text-2);}
 #financeWeekTaskOvl .fc-week-task-fields textarea{resize:vertical;min-height:76px;max-height:200px;}
 #financeWeekTaskOvl :is(input,select,textarea,button):focus-visible{outline:2px solid var(--bronze);outline-offset:2px;}
 #financeWeekTaskOvl :is(select,input):disabled{opacity:.65;cursor:not-allowed;}
@@ -7035,6 +7042,7 @@ import {initTaskActionMenus} from './app/task-action-menu.js?v=20261123';
 import {createTaskAssigneePicker} from './app/task-assignee.js?v=20261123';
 import {initTaskCommentPreviews} from './app/task-comment-previews.js?v=20261123';
 import {mountTaskDiscussion} from './app/task-discussion.js?v=20261123-preview';
+import {contactInfo,projectDealIds,readProjectCrmRecord} from './app/project-context.js?v=20261217-task-phone';
 import {storeMeetStaffAccess} from '/meet-staff-access.js';
 import {
   getSession,
@@ -10221,6 +10229,67 @@ function taskDateInFinanceWeek(date,time,targetStart){
   const localOffset=5*3600000;
   return new Date(targetStart+(dueAt-financeWeekBoundsAt(dueAt).start)+localOffset).toISOString().slice(0,10);
 }
+function mountFinanceTaskPhone(overlay,projects,existing){
+  const select=overlay.querySelector('#financeTaskProject');
+  const field=overlay.querySelector('.task-editor-phone');
+  const input=field.querySelector('input'),copy=field.querySelector('[data-copy-task-phone]');
+  const retry=field.querySelector('[data-retry-task-phone]'),status=field.querySelector('[role=status]');
+  let request,dealId;
+  function projectDeal(id){
+    if(!id)return '';
+    const project=projects.find(record=>record.projectId===id);
+    if(project?.crmDealId)return project.crmDealId;
+    const card=document.querySelector('#clientDemoProjects > .tool-card[data-app-id="'+CSS.escape(id)+'"]');
+    const ids=projectDealIds(card);
+    return ids.length===1?ids[0]:'';
+  }
+  async function load(id,hasLink){
+    request?.abort();
+    const controller=new AbortController();
+    request=controller;
+    dealId=id;
+    field.hidden=!hasLink;
+    input.value='';
+    input.parentElement.hidden=true;
+    retry.hidden=true;
+    status.textContent=hasLink?(id?'Загрузка телефона…':'К проекту не привязана сделка CRM.'):'';
+    if(!id)return;
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+    const current=()=>request===controller&&overlay.isConnected;
+    try{
+      const token=getSession()?.token;
+      if(!token)throw new Error('Требуется вход');
+      const deal=await readProjectCrmRecord('deals',id,token,signal);
+      if(!current())return;
+      if(!deal){status.textContent='Сделка CRM недоступна.';return;}
+      const contact=deal.contactId?await readProjectCrmRecord('contacts',deal.contactId,token,signal):null;
+      if(!current())return;
+      input.value=contactInfo(contact).phone;
+      input.parentElement.hidden=!input.value;
+      status.textContent=input.value?'':'Телефон в контакте CRM не указан.';
+    }catch{
+      if(!current())return;
+      status.textContent='Не удалось загрузить телефон.';
+      retry.hidden=false;
+    }
+  }
+  copy.onclick=async()=>{
+    const number=input.value,selectedRequest=request;
+    if(!number)return;
+    let copied=false;
+    try{await navigator.clipboard.writeText(number);copied=true;}catch{
+      if(selectedRequest!==request||!overlay.isConnected)return;
+      input.select();
+      try{copied=document.execCommand('copy');}catch{}
+    }
+    if(selectedRequest===request&&overlay.isConnected)
+      status.textContent=copied?'Телефон скопирован.':'Номер выделен. Скопируйте его вручную.';
+  };
+  retry.onclick=()=>load(dealId,true);
+  select.addEventListener('change',()=>load(projectDeal(select.value),Boolean(select.value)));
+  const initialDeal=existing?.crmDealId||projectDeal(select.value)||(existing&&projectDeal(financeTaskProject(existing)?.projectId));
+  void load(initialDeal,Boolean(initialDeal||select.value));
+}
 function mountFinanceTaskWeek(ovl,start){
   const year=ovl.querySelector('#financeTaskWeekYear'),list=ovl.querySelector('#financeTaskWeek');
   if(!year||!list)return;
@@ -10275,9 +10344,10 @@ async function openFinanceWeekTaskEditor(kind,start,end,taskId=''){
     ? '<div class="task-editor-week"><button class="btn" type="button" data-move-payment-week>Изменить неделю платежа</button></div>'
     : `<div class="task-editor-week"><label>Год<input type="number" id="financeTaskWeekYear" min="2000" max="2100" inputmode="numeric" value="${new Date(Number(start)+5*3600000).getUTCFullYear()}"></label><label>Неделя<select id="financeTaskWeek" aria-describedby="financeTaskWeekHint"></select></label><small id="financeTaskWeekHint">Четверг 14:00 — четверг 14:00 · Алматы</small></div>`;
   const projects=appDemoRecords();
-  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}${weekField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
+  ovl.innerHTML=`<div class="money-modal fc-detail-modal task-editor" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle" tabindex="-1"><div class="mm-h"><h3 id="taskEditorTitle">${existing?'Дело недели':'Новое дело'}</h3><button type="button" class="task-editor-close" aria-label="Закрыть окно дела" onclick="document.getElementById('financeWeekTaskOvl').closeEditor()">✕</button></div><div class="task-editor-scroll"><div class="mm-b fc-week-task-editor"><div class="task-editor-context"><span>${mEsc(FINANCE_CHART_META[kind]?.title||kind)}</span><span class="task-editor-period">${mEsc(financeWeekTaskPeriod({start,end}))}</span></div><div class="fc-week-task-fields${showAmount?' has-amount':''}"><label class="task-editor-title-field" for="financeWeekTaskText">Что нужно сделать<textarea id="financeWeekTaskText" rows="2" placeholder="Например: закрыть сделку с клиентом">${mEsc(existing?financeDemoTaskText(existing):'')}</textarea></label>${amountField}${weekField}<label>Дата дела · Алматы<input type="date" id="financeTaskDueDate" value="${mEsc(existing?.dueDate||'')}"></label><label>Время · Алматы<input type="time" id="financeTaskDueTime" value="${mEsc(existing?.dueTime||'')}"></label><label>Ответственный за дело<select id="financeTaskAssignee">${managerOptions(existing?.assigneeEmail||'')}</select></label>${taskProjectPickerHtml(projects,existing?.sourceProjectId,automatic)}<div class="task-editor-phone" hidden><label for="financeTaskPhone">Телефон клиента</label><div class="task-editor-phone-row" hidden><input id="financeTaskPhone" type="text" readonly><button type="button" data-copy-task-phone>Копировать</button></div><span role="status" aria-live="polite"></span> <button type="button" data-retry-task-phone hidden>Повторить</button></div><label>Менеджер проекта<select id="financeTaskManager"${automatic?' disabled':''}>${managerOptions(existing?(existing.managerEmail??''):(CURRENT?.email||''))}</select></label></div></div><section class="task-chat" data-task-chat${existing?'':' hidden'}></section></div><div class="mm-f"><span data-task-autosave role="status" aria-live="polite" style="font-size:12px;color:var(--text-3)"></span></div></div>`;
   document.body.appendChild(ovl);
   mountTaskProjectPicker(ovl,projects);
+  mountFinanceTaskPhone(ovl,projects,existing);
   mountFinanceTaskWeek(ovl,start);
   const movePayment=ovl.querySelector('[data-move-payment-week]');
   if(movePayment)movePayment.onclick=async()=>{if(await ovl.closeEditor())await moveFinanceWeekTaskForward(existing.id);};
