@@ -5,8 +5,10 @@ const records = { progress: 'u941c8b68f8d5', content: 'u8b87871efd43' };
 const accessKey = 'settings.closed';
 const invitationDuration = 30 * 86400000;
 const profileKey = /^t\.[a-f0-9]{8}\.p$/;
-const practiceReviewKey = /^t\.[a-f0-9]{8}\.m\.d6$/;
-const practiceTaskCount = salesCourse.days.find(day => day.id === 'd6').tasks.length;
+const practiceWeekKey = /^t\.[a-f0-9]{8}\.w\.d6$/;
+const practiceDay = salesCourse.days.find(day => day.id === 'd6');
+const practiceTaskCount = practiceDay.tasks.length;
+const practiceWeekDays = practiceDay.salesWeek.days;
 const defaultFields = new Map(salesCourse.days.flatMap(day => [
   ['cd.' + day.id, day.title],
   ...day.lessons.flatMap(lesson => [
@@ -15,7 +17,41 @@ const defaultFields = new Map(salesCourse.days.flatMap(day => [
     ['ct.' + lesson.id, lesson.title],
   ]),
 ]));
-const traineeProgressKey = /^(?:[lkq]\.[a-z0-9-]{1,40}|fq)$/;
+const traineeProgressKey = /^(?:[lkq]\.[a-z0-9-]{1,40}|fq|s\.d6)$/;
+
+function practiceWeekStart(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const utc = Date.parse(date + 'T00:00:00Z');
+  return Number.isFinite(utc) && new Date(utc).toISOString().slice(0, 10) === date
+    ? utc - 5 * 3600000 : NaN;
+}
+
+function prepareWeekUpdate(answers, key, value, now) {
+  const prefix = key.slice(0, -4);
+  const learner = answers[prefix + 'p'];
+  const current = answers[key];
+  if (!learner || learner.removed || learner.role === 'editor') return { status: 404, error: 'Стажёр не найден' };
+  if (value?.start && Object.keys(value).length === 1) {
+    const start = practiceWeekStart(value.start);
+    if (!Number.isFinite(start)) return { status: 400, error: 'Укажите дату начала зачётной недели' };
+    if (current?.start === value.start) return { value: current };
+    if (current?.outcome || answers[prefix + 's.d6']) return { status: 409, error: 'По зачётной неделе уже есть результаты' };
+    return { value: { start: value.start, endsAt: start + practiceWeekDays * 86400000 } };
+  }
+  if (!['passed', 'failed'].includes(value?.outcome) || !current) return { status: 400, error: 'Сначала назначьте зачётную неделю' };
+  if (current.outcome === value.outcome) return { value: current };
+  if (current.outcome) return { status: 409, error: 'Решение по стажировке уже зафиксировано' };
+  const result = answers[prefix + 's.d6'];
+  const { leads, meetings } = practiceDay.salesWeek;
+  const leadCompleted = learner.role === 'host' || (result?.leads >= leads && result?.booked >= meetings);
+  const hostCompleted = learner.role === 'lead' || result?.meetings >= meetings;
+  if (value.outcome === 'passed' && (now < practiceWeekStart(current.start) ||
+      !leadCompleted || !hostCompleted || !result?.sale)) {
+    return { status: 409, error: 'Для зачёта проверьте недельную норму по роли и одну оплаченную продажу' };
+  }
+  if (value.outcome === 'failed' && now < current.endsAt) return { status: 409, error: 'Зачётная неделя ещё идёт' };
+  return { value: { ...current, outcome: value.outcome, at: new Date(now).toISOString() } };
+}
 
 export function isSalesCourseRecord(id) {
   return id === records.content || id === records.progress;
@@ -170,7 +206,7 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
       if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length > 400) {
         return reply({ error: 'Некорректные изменения' }, 400);
       }
-      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key) || key === accessKey || practiceReviewKey.test(key)
+      const allowed = key => editContent ? defaultFields.has(key) : admin ? profileKey.test(key) || key === accessKey || practiceWeekKey.test(key)
         : /^t\.[a-f0-9]{8}\./.test(key) && traineeProgressKey.test(key.slice(11));
       if (!Object.keys(patch).every(allowed) || (editContent && Object.values(patch).some(value => value !== null && typeof value !== 'string'))) return reply({ error: 'Нет доступа к этим изменениям' }, 403);
     }
@@ -178,6 +214,7 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const progress = !editContent || !admin ? await loadRecord(env, 'progress') : null;
       const answers = progress?.value.answers || {};
+      const updates = { ...patch };
       const appKey = appEmail ? Object.keys(answers).find(key => profileKey.test(key) &&
         !answers[key]?.removed && emailKey(answers[key]?.appEmail) === appEmail) : null;
       const id = appEmail ? appKey?.split('.')[1] : body.id;
@@ -201,15 +238,10 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
           .map(([, value]) => emailKey(value.appEmail));
         if (new Set(emails).size !== emails.length) return reply({ error: 'Эта почта уже привязана к другому участнику курса' }, 409);
         if (Object.hasOwn(patch, accessKey) && typeof patch[accessKey] !== 'boolean') return reply({ error: 'Некорректный режим доступа' }, 400);
-        for (const [key, value] of Object.entries(patch).filter(([key]) => practiceReviewKey.test(key))) {
-          const traineePrefix = key.slice(0, -4);
-          const learner = answers[traineePrefix + 'p'];
-          const tasks = answers[traineePrefix + 'k.d6'];
-          if (!learner || learner.removed || learner.role === 'editor') return reply({ error: 'Стажёр не найден' }, 404);
-          if (value !== true && value !== null) return reply({ error: 'Некорректный статус ученичества' }, 400);
-          if (value === true && (!Array.isArray(tasks) || tasks.length !== practiceTaskCount || !tasks.every(task => task === true))) {
-            return reply({ error: 'Стажёр ещё не завершил все задания ученичества' }, 409);
-          }
+        for (const [key, value] of Object.entries(patch).filter(([key]) => practiceWeekKey.test(key))) {
+          const update = prepareWeekUpdate(answers, key, value, Date.now());
+          if (update.error) return reply({ error: update.error }, update.status);
+          updates[key] = update.value;
         }
       }
       const role = profile?.role === 'lead' || profile?.role === 'host' ? profile.role : 'both';
@@ -262,18 +294,32 @@ export async function handleSalesCourse(request, env, json, verifyApp) {
           if (!Array.isArray(tasks) || tasks.length !== practiceTaskCount || !tasks.every(task => typeof task === 'boolean')) {
             return reply({ error: 'Некорректные отметки ученичества' }, 400);
           }
-          if (answers[prefix + 'm.d6']) return reply({ error: 'Ученичество уже подтверждено наставником' }, 403);
+          if (answers[prefix + 'w.d6']?.outcome) return reply({ error: 'Итог стажировки уже зафиксирован' }, 403);
+        }
+        const resultKey = prefix + 's.d6';
+        if (Object.hasOwn(patch, resultKey)) {
+          const week = answers[prefix + 'w.d6'];
+          if (!week || week.outcome || Date.now() < practiceWeekStart(week.start)) {
+            return reply({ error: 'Запись результата доступна с начала зачётной недели до решения наставника' }, 403);
+          }
+          const result = patch[resultKey];
+          if (![result?.leads, result?.booked, result?.meetings].every(count => Number.isInteger(count) && count >= 0 && count <= 100) ||
+              typeof result.sale !== 'string' || result.sale.length > 200) {
+            return reply({ error: 'Проверьте число лидов и встреч, а также карточку сделки' }, 400);
+          }
+          updates[resultKey] = {
+            leads: result.leads, booked: result.booked, meetings: result.meetings,
+            sale: result.sale.trim(), at: new Date().toISOString(),
+          };
         }
         const finalKey = prefix + 'q.final';
-        if (Object.hasOwn(patch, finalKey) && !answers[finalKey]?.passed && !answers[prefix + 'm.d6']) {
+        if (Object.hasOwn(patch, finalKey) && !answers[finalKey]?.passed && answers[prefix + 'w.d6']?.outcome !== 'passed') {
           return reply({ error: 'Сначала завершите ученичество с наставником' }, 403);
         }
       }
-      const updates = register ? { [prefix + 'p']: {
+      if (register) updates[prefix + 'p'] = {
         ...profile, name, registrationPending: false, registeredAt: new Date().toISOString(),
-      } } : admin && !editContent ? Object.fromEntries(Object.entries(patch).map(([key, value]) => [
-        key, practiceReviewKey.test(key) && value === true ? answers[key] || { at: new Date().toISOString() } : value,
-      ])) : patch;
+      };
       const actor = editContent ? (admin
         ? { role: 'super-admin', name: 'Супер-администратор (вход HR)' }
         : { role: 'editor', id, name: profile.name }) : null;
