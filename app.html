@@ -1070,7 +1070,14 @@ body {
 [data-chart-series].fc-series-muted { opacity:.16; }
 .fc-series-line.fc-series-primary { stroke-width:4.5; }
 .fc-series-line.fc-series-secondary { stroke-width:2; stroke-opacity:.78; }
-.fc-series-line.fc-series-active, .fc-series-active .fc-series-line { stroke-width:5; stroke-opacity:1; }
+.fc-series-line.fc-series-active, .fc-series-active .fc-series-line { stroke-width:3; stroke-opacity:1; }
+.fc-series-line.fc-series-primary.fc-series-active { stroke-width:4.8; }
+.fc-series-value-highlight { display:none; pointer-events:none; }
+.fc-series-active .fc-series-value-highlight { display:block; }
+.fc-series-active .fc-series-value-offset { opacity:0; }
+.fc-series-guide { display:none; pointer-events:none; }
+.fc-series-active .fc-series-guide { display:block; }
+.fc-plot svg:has([data-kep-line].fc-series-active) .fc-main-guide { visibility:hidden; }
 .fc-series-active .fc-manager-value { fill-opacity:1; font-weight:700; }
 .fc-series-active .fc-dot { opacity:1; }
 .fc-series-hit { fill:none; stroke:transparent; stroke-width:14; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:stroke; cursor:default; }
@@ -9234,11 +9241,11 @@ const FINANCE_CHART_META = {
   production: { title:'Активность Производства', sub:'Обращения к Codex и Claude', color:'#0f766e' },
   social: { title:'Количество исходящих постов', sub:'Instagram @pllato.kz · ежедневный учёт', color:'#16a34a' },
   inquiries: { title:'Количество новых обращений', sub:'Pllato Старт · стадия «Новая»', color:'#373d8d' },
-  adSpend: { title:'Расходы на рекламу', sub:'Meta Ads · Platto и Pllato 2', color:'#a16207', dash:'8 4' },
-  leadCost: { title:'Стоимость обращения', sub:'Расходы Meta ÷ новые обращения CRM Pllato', color:'#2563eb', dash:'3 4' },
+  adSpend: { title:'Расходы на рекламу', sub:'Meta Ads · Platto и Pllato 2', color:'#a16207', dash:'8 6' },
+  leadCost: { title:'Стоимость обращения', sub:'Расходы Meta ÷ новые обращения CRM Pllato', color:'#2563eb', dash:'2 6' },
   kep: { title:'Количество людей на КЭП', sub:'От «Создание Демо» до «Аванса» включительно', color:'#7c3aed' },
-  callsOut: { title:'IP-звонки', color:'#0f766e', dash:'8 4' },
-  waOut: { title:'WhatsApp', color:'#1762a0', dash:'3 4' },
+  callsOut: { title:'IP-звонки', color:'#0f766e', dash:'8 6' },
+  waOut: { title:'WhatsApp', color:'#1762a0', dash:'2 6' },
   demos: { title:'Количество проведённых Демо', sub:'По дате создания демо в App · одна карточка = одно демо. Ручные поправки учитываются отдельно', color:'#0891b2' },
   orders: { title:'Количество новых заказов', sub:'Сумма заказа + первый платёж', color:'#4f46e5' },
   cash: { title:'Количество денег в кассе', sub:'Все транзакции за период', color:'#16a34a' },
@@ -9660,7 +9667,11 @@ function financeChartSvg(kind,series,activityLines=[]){
           if(candidate!==undefined){labelY=candidate;break;}
         }
         occupied.push(labelY);
-        managerLabels.push(`<g ${interaction}><text class="fc-manager-value" x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="16" font-weight="500" fill-opacity=".7" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round"><title>${mEsc(title)}</title>${mEsc(financeValue(kind,p.value))}</text></g>`);
+        const nearY=y(p.value)-14;
+        const displaced=Math.abs(labelY-nearY)>1;
+        const labelAttrs=`x="${x(i)}" text-anchor="middle" fill="${color}" font-size="16" font-weight="500" fill-opacity=".7" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round"`;
+        const label=mEsc(financeValue(kind,p.value));
+        managerLabels.push(`<g ${interaction}><text class="fc-manager-value${displaced?' fc-series-value-offset':''}" ${labelAttrs} y="${labelY.toFixed(1)}"><title>${mEsc(title)}</title>${label}</text>${displaced?`<text class="fc-manager-value fc-series-value-highlight" ${labelAttrs} y="${nearY.toFixed(1)}" aria-hidden="true">${label}</text>`:''}</g>`);
       }
       return `<g ${interaction}><circle class="fc-hit" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="14"><title>${mEsc(title)} · нажмите, чтобы увидеть состав</title></circle><circle class="fc-dot" cx="${x(i)}" cy="${y(p.value).toFixed(1)}" r="3" opacity=".6" fill="${p.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2"><title>${mEsc(title)}</title></circle></g>`;
     }).join('');
@@ -9684,8 +9695,8 @@ function financeChartSvg(kind,series,activityLines=[]){
     </g>`;
   }).join('');
   return `<svg viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" aria-label="${mEsc(FINANCE_CHART_META[kind].title)}">
-    <line x1="0" y1="${y(guide)}" x2="${vw}" y2="${y(guide)}" stroke="var(--line-2)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-    <text x="${vw-8}" y="${y(guide)-38}" text-anchor="end" fill="var(--text-3)" font-size="18" font-weight="700">${mEsc(scaleLabel)}</text>
+    <line class="fc-main-guide" x1="0" y1="${y(guide)}" x2="${vw}" y2="${y(guide)}" stroke="var(--line-2)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+    <text class="fc-main-guide" x="${vw-8}" y="${y(guide)-38}" text-anchor="end" fill="var(--text-3)" font-size="18" font-weight="700">${mEsc(scaleLabel)}</text>
     <line x1="0" y1="${vh-bottom}" x2="${vw}" y2="${vh-bottom}" stroke="var(--line-2)" vector-effect="non-scaling-stroke"/>
     ${managerLines}
     ${(advertisingChart(kind)?spendSegments:[completed]).map(segment=>`<polyline class="fc-series-line fc-series-primary" data-chart-series="${kind}" style="display:${showTotal?'block':'none'}" points="${segment}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${showTotal?`<polyline class="fc-series-hit" data-chart-series="${kind}" points="${segment}"/>`: ''}`).join('')}
@@ -9707,23 +9718,28 @@ function kepActivitySvgLine(line,x,top,bottom,labelRows){
     if(!point||point.value==null)return '';
     const cy=y(point.value);
     const occupied=labelRows[i]||(labelRows[i]=[]);
-    let labelY=cy-14;
-    while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY-=24;
-    if(labelY<16){
-      labelY=cy+25;
-      while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY+=24;
+    const nearY=cy-14;
+    let labelY=nearY;
+    for(let offset=0;offset<bottom;offset+=24){
+      const candidate=[nearY-offset,cy+24+offset].find(value=>value>=16&&value<=bottom+22&&occupied.every(other=>Math.abs(other-value)>=22));
+      if(candidate!==undefined){labelY=candidate;break;}
     }
+    const displaced=Math.abs(labelY-nearY)>1;
     if(point.value) occupied.push(labelY);
     const value=financeValue(line.kind,point.value);
     const displayValue=reversed&&point.value>0?'−'+value:value;
     const action=advertisingChart(line.kind)?`openFinancePointDetails('${line.kind}',${Number(point.start)},${Number(point.end)},${Number(point.value)})`:'';
     const interaction=action?`class="fc-point" role="button" tabindex="0" aria-label="${mEsc(title+' · '+point.label+': '+value)}" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${action}}"`:'';
+    const labelAttrs=`x="${x(i)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke"`;
     return `<g ${interaction}><title>${mEsc(title)} · ${mEsc(point.label)}: ${mEsc(value)}</title>
       <circle cx="${x(i)}" cy="${cy.toFixed(1)}" r="12" fill="transparent"/>
       <circle class="fc-dot" cx="${x(i)}" cy="${cy.toFixed(1)}" r="4" fill="${point.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${mEsc(displayValue)}</text>`:''}</g>`;
+      ${point.value?`<text class="${displaced?'fc-series-value-offset':''}" ${labelAttrs} y="${labelY.toFixed(1)}">${mEsc(displayValue)}</text>${displaced?`<text class="fc-series-value-highlight" ${labelAttrs} y="${nearY.toFixed(1)}" aria-hidden="true">${mEsc(displayValue)}</text>`:''}`:''}</g>`;
   }).join('');
-  return `<g data-kep-line="${line.kind}" data-chart-series="${line.kind}"><path class="fc-series-line fc-series-secondary" d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path class="fc-series-hit" d="${path}"/>${points}</g>`;
+  const guideY=reversed?top:y(line.guide);
+  const guideLabel=reversed?`0 → −${financeValue(line.kind,line.max)}`:`Максимум: ${financeValue(line.kind,line.guide)}`;
+  const guide=line.points.some(point=>point?.value!=null)?`<g class="fc-series-guide" aria-hidden="true"><line x1="0" x2="${line.points.length*100}" y1="${guideY}" y2="${guideY}" stroke="var(--line-2)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><text x="${line.points.length*100-8}" y="${guideY-38}" text-anchor="end" fill="${color}" font-size="18" font-weight="700">${mEsc(guideLabel)}</text></g>`:'';
+  return `<g data-kep-line="${line.kind}" data-chart-series="${line.kind}"><path class="fc-series-line fc-series-secondary" d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path class="fc-series-hit" d="${path}"/>${guide}${points}</g>`;
 }
 function kepActivityModel(series){
   const kinds=KEP_METRICS.slice(1);
