@@ -147,6 +147,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
 const dealTemplates = [
   { name: 'pllato_crm_lead_ru_v1', label: 'Уточнить сферу бизнеса' },
   { name: 'pllato_crm_contact_ru_v1', label: 'Попросить ответить' },
+  { name: 'pllato_crm_confirm_ru_v1', label: 'Подтвердить заявку на CRM/ERP' },
 ];
 
 async function loadTemplate(token, item) {

@@ -147,7 +147,9 @@ test('deal templates require current approval and matching preview outside the r
     method:'POST', body:JSON.stringify({phone,template,text:preview})
   }),env,{...options, route:'send'});
   const list = await handleMetaConversation(request('templates'),env,{...options,route:'templates'});
-  assert.equal((await list.json()).templates[0].approved,false);
+  const {templates} = await list.json();
+  assert.equal(templates[0].approved,false);
+  assert.equal(templates.find(t => t.name === 'pllato_crm_confirm_ru_v1').approved, false);
   assert.equal((await send(name)).status,409);
   status = 'APPROVED';
   assert.equal((await send('other')).status,400);
