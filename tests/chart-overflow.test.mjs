@@ -85,6 +85,10 @@ test('combined inquiries chart retains separate monetary scales and gaps',()=>{
  assert.doesNotMatch(svg,/Расходы · 02\.12/);
  assert.match(c.inquiryChartLegend(series,lines),/макс\. 400 \$/);
  assert.match(c.inquiryChartLegend(series,lines),/0 сверху → −5 \$ снизу/);
+ assert.match(svg,/Максимум: 400 \$/);
+ assert.match(svg,/0 → −5 \$/);
+ const crowded=c.kepActivitySvgLine(lines[0],i=>(i+.5)*100,66,618,[[466],[],[466]]);
+ assert.match(crowded,/fc-series-value-highlight[^>]*y="466\.0"[^>]*aria-hidden="true">100 \$/);
 });
 
 test('series highlighting includes points and legend and clears within the current chart',()=>{
