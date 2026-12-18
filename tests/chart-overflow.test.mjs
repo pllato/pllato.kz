@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 const app=fs.readFileSync(new URL('../app.html',import.meta.url),'utf8');
 function extract(source,name){const start=source.indexOf('function '+name+'(');return source.slice(start,source.indexOf('\n}',start)+2);}
 for(const name of ['financeChartSvg','pxChartSvg'])test(name+' expands for overflow and moves configured guide with its label',()=>{
- const c=vm.createContext({MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>100,pxBinding:()=>({max:100}),FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),pxValue:(_,v)=>String(v),financePointComments:()=>[]});
+ const c=vm.createContext({advertisingChart:()=>false,MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>100,pxBinding:()=>({max:100}),FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),pxValue:(_,v)=>String(v),financePointComments:()=>[]});
  vm.runInContext(extract(app,name),c);
  const series=[{value:50,label:'one',start:1,end:2},{value:200,label:'two',start:2,end:3,partial:true}];
  const svg=c[name](name==='financeChartSvg'?'inquiries':{key:'inquiries',title:'Test',color:'blue'},series);
@@ -25,7 +25,7 @@ test('inquiries exclude invalid imports but retain legitimate archived deals',as
  const result=await c.handlePublicPllatoInquiries(new Request('https://test'),env);assert.equal(result.series[0].value,2);db.close();
 });
 test('automatic scale and configured headroom retain top guide; manager peaks also fit',()=>{
- const c=vm.createContext({MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>0,FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[]});
+ const c=vm.createContext({advertisingChart:()=>false,MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>0,FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[]});
  vm.runInContext(extract(app,'financeChartSvg'),c);
  const series=[{value:50,label:'one',start:1,end:2}];
  assert.match(c.financeChartSvg('inquiries',series),/y="28"[^>]*>Максимум шкалы: 50/);
@@ -49,7 +49,7 @@ test('combined KEP chart uses separate activity maxima and keeps the actual valu
   MANAGER_CHARTS:{callsOut:manager(50,20),waOut:manager(5,2)},CHART_EFFECTIVE_ACCESS:{},
   FINANCE_CHART_META:{kep:{title:'КЭП',color:'purple'},callsOut:{title:'IP-звонки',color:'teal',dash:'8 4'},waOut:{title:'WhatsApp',color:'blue',dash:'3 4'}},
   financeChartScale:kind=>({kep:20,callsOut:100,waOut:20})[kind],
-  mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[],
+  advertisingChart:()=>false,mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[],
  });
  for(const fn of ['financeChartSvg','kepActivitySvgLine','kepActivityModel','kepChartScales'])vm.runInContext(extract(app,fn),c);
  const result=c.kepActivityModel(kep);

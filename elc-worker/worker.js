@@ -14,6 +14,7 @@ import {writtenPlacement} from './written-placement.js';
 import {ensureActiveChatMemberships} from './chat-membership-lifecycle.js';
 import { normalPhone, findRecordingCall, recordingToken, lookupRecordingLinks } from './call-recordings.js';
 import {managerActivity} from './manager-activity.js';
+import {loadPllatoAdSpend} from './pllato-ad-spend.js';
 import {resolvePllatoDemoStages} from './demo-chart.js';
 import { isPrivateServiceMessage } from './wa-private-messages.js';
 import { GreenSendUnknown, pruneGreenSendGuard, sendGreenOnce } from './wa-green-send.js';
@@ -9724,6 +9725,19 @@ async function handlePublicPllatoInquiries(request, env) {
   }, 200, request);
 }
 
+async function handlePllatoAdSpend(request, env) {
+  const auth = await requireAuth(request, env);
+  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  if (me.role !== 'admin') return json({ error: 'admin only' }, 403, request);
+  const query = new URL(request.url).searchParams;
+  const period = ['day', 'week', 'month'].includes(query.get('period')) ? query.get('period') : 'week';
+  const points = Math.min(8, Math.max(4, parseInt(query.get('points'), 10) || 8));
+  const buckets = buildChartBuckets(period, points);
+  const data = await loadPllatoAdSpend(env, buckets, period);
+  return json({ ok: true, ...data, periods: buckets.map(b => ({ start: b.startMs, end: b.endMs, label: b.label, partial: b.partial })) }, 200, request);
+}
+
 // POST /api/public/pllato-lead — заявка с корпоративного сайта сразу в CRM.
 // Endpoint публичный намеренно: персональные данные принимает только с pllato.kz,
 // не возвращает содержимое CRM и не требует браузерной сессии сотрудника.
@@ -13394,6 +13408,9 @@ export default {
     }
     if (path === "/api/charts/series" && request.method === "GET") {
       return handleChartsSeries(request, env);
+    }
+    if (path === "/api/charts/pllato-ad-spend" && request.method === "GET") {
+      return handlePllatoAdSpend(request, env);
     }
     if (path === "/api/public/pllato-inquiries" && request.method === "GET") {
       return handlePublicPllatoInquiries(request, env);
