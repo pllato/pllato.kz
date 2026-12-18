@@ -3905,7 +3905,10 @@ function showSuccess(msg) {
 }
 
 // ── Auth state listener ──────────────────────────────────
+import { watchIncoming } from '/app/incoming.js?v=1';
+let stopIncoming;
 onAuthStateChanged(auth, async user => {
+  stopIncoming?.();
   if (user) {
     document.getElementById('login').style.display = 'none';
     document.getElementById('app').classList.add('active');
@@ -4328,6 +4331,13 @@ async function initApp(user) {
   // Центр уведомлений: realtime-listener (WS) + поллинг бэйджа непрочитанных
   notifBindRealtime();
   notifStartPolling();
+  if (auth.currentUser?.uid === user.uid) {
+    stopIncoming?.();
+    stopIncoming = watchIncoming(user, WORKER_BASE_URL, async id => {
+      await openDealCard(id.replace(/^deal_/, ''));
+      document.getElementById('dc-wa-pane')?.scrollIntoView({block:'nearest'});
+    });
+  }
   startMissedCallsPolling();
   // Почта: бейдж непрочитанных в меню + уведомления о новых письмах
   try { mailStartUnreadPolling(); } catch (e) {}

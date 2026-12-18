@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { handleMetaConversation, handleMetaInbox, inboxEvents } from './wa-meta-inbox.js';
+import { handleMetaConversation, handleMetaInbox, inboxEvents, incomingFeed, ingestMetaInbox } from './wa-meta-inbox.js';
 
 const phone = '77012345678';
 const envSecrets = {
@@ -31,6 +31,7 @@ function fakeD1() {
       function bind(...args) {
         return {
           run: async () => sqlite.prepare(sql).run(...args),
+          batchRun: () => /^SELECT/i.test(sql.trim()) ? {results:sqlite.prepare(sql).all(...args)} : sqlite.prepare(sql).run(...args),
           first: async () => sqlite.prepare(sql).get(...args),
           all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
         };
@@ -40,7 +41,7 @@ function fakeD1() {
     async batch(statements) {
       sqlite.exec('BEGIN');
       try {
-        const results = await Promise.all(statements.map(statement => statement.run()));
+        const results = await Promise.all(statements.map(statement => statement.batchRun()));
         sqlite.exec('COMMIT');
         return results;
       } catch (error) {
@@ -159,4 +160,30 @@ test('deal templates require current approval and matching preview outside the r
   assert.deepEqual(sent[0].template,{name,language:{code:'ru'}});
   assert.equal(sent[0].to,phone);
   assert.equal(sent[0].type,'template');
+});
+
+test('Pllato feed scopes messages and phone calls, clears replies and handles late call events',async()=>{
+  const DB=fakeD1(), now=Date.now(), timestamp=Math.floor(now/1000);
+  for(const sql of [
+    'CREATE TABLE deals(id,title,contact_id,pipeline_id,closed,archived,bitrix_date_create,responsible_uid)',
+    'CREATE TABLE contacts(id,phones)',
+    'CREATE TABLE call_log(id,direction,phone,started_at,deal_id,status)',
+    "INSERT INTO deals VALUES('deal_1','Test','c','pipeline_r22lrm',0,0,NULL,'owner')",
+    `INSERT INTO contacts VALUES('c','[{"value":"+7 701 234 56 78"}]')`,
+    `INSERT INTO call_log VALUES(1,'in','${phone}','${new Date(now).toISOString()}','deal_1','missed')`
+  ]) await DB.prepare(sql).run();
+  const feed=(uid='owner')=>incomingFeed(DB,{role:'agent'},{where:' AND responsible_uid=?',params:[uid]},n=>n.replace(/\D/g,''),now);
+  const m={id:'in',from:phone,timestamp,type:'text',text:{body:'Тест'}};
+  await ingestMetaInbox({DB},payload([m,m]));
+  assert.equal((await feed('other')).length,0);
+  assert.deepEqual((await feed()).map(e=>e.kind).sort(),['message','missed']);
+  await DB.prepare("INSERT INTO wa_meta_inbox_messages VALUES('out',?,'out','reply',?)").bind(phone,now+1).run();
+  assert.equal((await feed()).length,1);
+  for(const event of ['connect','terminate','connect']){
+    const body=payload([]), change=body.entry[0].changes[0];
+    change.field='calls';
+    change.value.calls=[{id:'call',from:phone,direction:'USER_INITIATED',timestamp,event,duration:12}];
+    await ingestMetaInbox({DB},body);
+  }
+  assert.deepEqual((await feed()).map(e=>e.kind).sort(),['connected','missed']);
 });
