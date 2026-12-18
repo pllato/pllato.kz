@@ -13126,8 +13126,8 @@ export default {
 
     if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: ingestMetaInbox });
     if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json });
-    const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|send)$/);
-    if (dealMeta && request.method === (dealMeta[2] === 'messages' ? 'GET' : 'POST')) {
+    const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|templates|send)$/);
+    if (dealMeta && request.method === (dealMeta[2] === 'send' ? 'POST' : 'GET')) {
       return handleDealMetaConversation(request, env, dealMeta[1], dealMeta[2]);
     }
 

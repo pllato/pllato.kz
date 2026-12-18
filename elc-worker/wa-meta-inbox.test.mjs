@@ -127,3 +127,34 @@ test('deal conversation sends to the bound contact through production Meta and r
   const {items} = await result.json();
   assert.deepEqual(items.map(m => [m.id, m.status]), [['wamid.in', null], ['wamid.out', 'delivered']]);
 });
+
+test('deal templates require current approval and matching preview outside the reply window', async t => {
+  const env = {...envSecrets, DB:fakeD1()};
+  const name = 'pllato_crm_lead_ru_v1';
+  const text = 'Сообщение из Meta';
+  let status = 'PENDING';
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (init.method === 'GET') {
+      assert.match(url, /4476428785970438\/message_templates/);
+      return Response.json({data:[{name, language:'ru', status, components:[{type:'BODY', text}]}]});
+    }
+    sent.push(JSON.parse(init.body));
+    return Response.json({messages:[{id:'wamid.template'}]});
+  });
+  const options = {json:allow.json, dealPhone:phone};
+  const send = (template, preview=text) => handleMetaConversation(request('send', {
+    method:'POST', body:JSON.stringify({phone,template,text:preview})
+  }),env,{...options, route:'send'});
+  const list = await handleMetaConversation(request('templates'),env,{...options,route:'templates'});
+  assert.equal((await list.json()).templates[0].approved,false);
+  assert.equal((await send(name)).status,409);
+  status = 'APPROVED';
+  assert.equal((await send('other')).status,400);
+  assert.equal((await send(name,'Изменено')).status,409);
+  assert.equal((await send(name)).status,200);
+  assert.equal(sent.length,1);
+  assert.deepEqual(sent[0].template,{name,language:{code:'ru'}});
+  assert.equal(sent[0].to,phone);
+  assert.equal(sent[0].type,'template');
+});

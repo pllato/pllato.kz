@@ -3493,7 +3493,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 <link rel="stylesheet" href="/app/elc/arrivals.css?v=20261214">
 <script type="module">
 import {compactAstanaCard,fitAstanaBoard} from '/app/astana-kanban.js?v=20261127';
-import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel} from '/app/deal-wa-meta.js?v=1';
+import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel, openDealTemplates} from '/app/deal-wa-meta.js?v=2';
 import {bindDealWaTools,messageToolsHtml} from '/app/deal-wa-tools.js?v=20261130-composer';
 let astanaCompact=true;try{astanaCompact=localStorage.getItem('pllato:astana-density')!=='comfortable';}catch{}
 import {createAstana,ASTANA} from '/app/elc/astana.js?v=4';
@@ -12562,12 +12562,19 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
       callsLoading = false;
     }
   };
+  const templatesBtn = modal.querySelector('#dc-wa-templates');
+  if (templatesBtn) {
+    templatesBtn.hidden = !pane._waState?.waba;
+    templatesBtn.onclick = () => openDealTemplates(pane, WORKER_BASE_URL,
+      () => fbAuth.currentUser.getIdToken(), () => renderDealWaMessages(pane));
+  }
   const controls = [input, sendBtn, attachBtn, laterBtn, modal.querySelector('#dc-wa-voice')];
   controls.forEach(el => { if (el) el.disabled = true; });
   const digits = String(contactPhone || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
   const states = [];
   const applyProviderControls = () => {
     const state = pane._waState;
+    if (templatesBtn) templatesBtn.hidden = !state?.waba;
     const legacyOnly = [attachBtn, laterBtn, modal.querySelector('#dc-wa-voice')];
     for (const button of legacyOnly) {
       if (button) button.hidden = !!(state?.waba || state?.readOnly);
@@ -15113,6 +15120,7 @@ async function openDealCard(dealKey) {
             <div class="dc-wa-input-wrap">
               <button class="dc-wa-attach" id="dc-wa-attach" title="Прикрепить фото/видео/файл">📎</button>
               <button class="dc-wa-attach" id="dc-wa-voice" title="Записать голосовое сообщение" style="margin-left:4px">🎙</button>
+              <button type="button" class="tbtn tbtn-sm" id="dc-wa-templates" hidden>Шаблоны</button>
               <textarea class="dc-wa-input" id="dc-wa-input" placeholder="Написать в WhatsApp..." rows="1"></textarea>
               <button class="dc-wa-send" id="dc-wa-send">Отправить</button><button class="dc-wa-later" id="dc-wa-later" title="Выбрать время отправки">Отправить позже</button>
             </div>

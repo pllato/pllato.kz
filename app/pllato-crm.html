@@ -3296,7 +3296,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 
 <!-- Firebase SDK -->
 <script type="module">
-import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel} from './deal-wa-meta.js?v=1';
+import {PLLATO_START_PIPELINE, PLLATO_WABA_LABEL, PLLATO_WABA_EMPTY, PLLATO_WA_LEGACY_INSTANCE, requestDealWaba, wabaDeliveryLabel, openDealTemplates} from './deal-wa-meta.js?v=2';
 import {zoomClient} from './zoom-crm.js?v=20261211-video-share';
 import {mountDealTranscripts} from './deal-transcripts.js?v=20261027-meet';
 const crmMeet=zoomClient({base:'https://pllato-elc-worker.uurraa.workers.dev',getToken:()=>fbAuth.currentUser.getIdToken()});
@@ -11611,6 +11611,12 @@ async function mountWhatsappPaneInDeal(modal, deal, contact, contactPhone, conta
 
   pane._waState = { rawChatId, canonicalChatId, phone: digits, contactName, dealId, waba };
 
+  const templatesBtn = modal.querySelector('#dc-wa-templates');
+  if (templatesBtn) {
+    templatesBtn.hidden = !pane._waState?.waba;
+    templatesBtn.onclick = () => openDealTemplates(pane, WORKER_BASE_URL,
+      () => fbAuth.currentUser.getIdToken(), () => renderDealWaMessages(pane));
+  }
   // Первый рендер
   await renderDealWaMessages(pane);
 
@@ -14188,6 +14194,7 @@ async function openDealCard(bitrixId) {
             ${contactPhone ? `<div class="dc-wa-input-wrap">
               <button class="dc-wa-attach" id="dc-wa-attach" title="Прикрепить фото/видео/файл">📎</button>
               <button class="dc-wa-attach" id="dc-wa-voice" title="Записать голосовое сообщение" style="margin-left:4px">🎙</button>
+              <button type="button" class="tbtn tbtn-sm" id="dc-wa-templates" hidden>Шаблоны</button>
               <textarea class="dc-wa-input" id="dc-wa-input" placeholder="Написать в WhatsApp..." rows="1"></textarea>
               <button class="dc-wa-send" id="dc-wa-send">Отправить</button>
             </div>` : ''}
