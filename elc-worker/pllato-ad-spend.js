@@ -94,20 +94,49 @@ async function accountSpend(env, account, buckets, now) {
   return { ...account, unavailable: true };
 }
 
+// Imported hourly Ads Manager reports are a historical fallback while the API
+// lacks ads_read access. Covered intervals only; never invent missing spend.
+export function importedPllatoSpend(snapshot, buckets) {
+  const start=Number(snapshot?.coverageStartMs), asOf=Number(snapshot?.asOfMs);
+  if(!Number.isFinite(start)||!Number.isFinite(asOf)||asOf<=start||!Array.isArray(snapshot?.accounts)) return null;
+  const accounts=ACCOUNTS.map(account=>{
+    const report=snapshot.accounts.find(item=>item.id===account.id);
+    if(!report||!report.currency||!Array.isArray(report.hourly)) return null;
+    const spend=buckets.map(bucket=>{
+      if(bucket.startMs<start || bucket.startMs>=asOf || (!bucket.partial&&bucket.endMs>asOf)) return null;
+      const stop=Math.min(bucket.endMs,asOf);
+      const cents=report.hourly.reduce((total,[timestamp,amount])=>timestamp>=bucket.startMs&&timestamp<stop?total+amount:total,0);
+      return cents/100;
+    });
+    return {...account,currency:report.currency,spend};
+  });
+  if(accounts.some(account=>!account)||!accounts[0].spend.some(amount=>amount!==null)) return null;
+  return {fetchedAt:asOf,complete:true,stale:true,source:'meta-export',accounts};
+}
+
+async function loadImportedSpend(env,buckets) {
+  try {
+    const row=await env.DB.prepare('SELECT v FROM kv WHERE k=?').bind('pllato:ad-spend:export:v1').first();
+    return row?.v?importedPllatoSpend(JSON.parse(row.v),buckets):null;
+  } catch { return null; }
+}
+
 export async function loadPllatoAdSpend(env, buckets, period, now = Date.now()) {
   const key = 'pllato:ad-spend:v1:' + period + ':' + buckets[0].startMs;
   let cached;
   try {
     const row = await env.DB.prepare('SELECT v FROM kv WHERE k=?').bind(key).first();
     if (row?.v) cached = JSON.parse(row.v);
-    if (cached && now - cached.fetchedAt < (cached.complete ? 15 : 5) * 60000) return cached;
+    if (cached && now - cached.fetchedAt < (cached.complete ? 15 : 5) * 60000) {
+      return cached.complete && cached.source!=='meta-export' ? cached : (await loadImportedSpend(env,buckets)||cached);
+    }
   } catch {}
   const accounts = await Promise.all(ACCOUNTS.map(account => accountSpend(env, account, buckets, now)));
   const result = { fetchedAt: now, complete: accounts.every(account => !account.unavailable), accounts };
-  if (!result.complete && cached?.complete) return { ...cached, stale: true };
+  if (!result.complete && cached?.complete && cached.source!=='meta-export') return { ...cached, stale: true };
   try {
     await env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v')
       .bind(key, JSON.stringify(result)).run();
   } catch {}
-  return result;
+  return result.complete?result:(await loadImportedSpend(env,buckets)||result);
 }

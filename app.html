@@ -9544,11 +9544,11 @@ function buildAdvertisingCharts(inquiries,payload){
     const aligned=source&&Number(source.start)===Number(point.start);
     const spend=complete&&aligned&&accounts.every(a=>Number.isFinite(a.spend?.[index]))
       ? accounts.reduce((total,a)=>total+a.spend[index]*(converted&&a.currency==='USD'?Number(RATE):1),0):null;
-    const count=point?.unavailable||point.value==null?null:Number(point.value);
+    const count=payload?.source==='meta-export' ? (Number.isFinite(payload.inquiryCounts?.[index])?payload.inquiryCounts[index]:null) : point?.unavailable||point.value==null?null:Number(point.value);
     return {...point,spend,leads:count,cost:spend===null||!count?null:spend/count,
       accounts:accounts.map(a=>({...a,amount:aligned?a.spend?.[index]:null})),unavailable:spend===null};
   });
-  return {currency,points,converted,stale:!!payload?.stale,loading:!payload,accounts,complete};
+  return {currency,points,converted,stale:!!payload?.stale,loading:!payload,accounts,complete,source:payload?.source,fetchedAt:payload?.fetchedAt};
 }
 const INQUIRY_METRICS=['inquiries','adSpend','leadCost'];
 function inquiryAdvertisingLines(){
@@ -9570,7 +9570,8 @@ function inquiryChartLegend(series,lines){
   }).join('');
   const model=PLLATO_SPEND;
   const unavailable=(model?.accounts||[]).filter(a=>a.unavailable).map(a=>a.name);
-  const status=model?.loading?'Загружаю расходы Meta…':model?.stale?'Последние доступные расходы Meta.':
+  const exportedAt=model?.source==='meta-export'&&model.fetchedAt?new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(model.fetchedAt):'';
+  const status=model?.loading?'Загружаю расходы Meta…':exportedAt?'Выгрузка Meta до '+exportedAt+' (Алматы). Автообновление недоступно.':model?.stale?'Последние доступные расходы Meta.':
     !model?.complete?(unavailable.length?'Нет доступа к расходам: '+unavailable.join(', ')+'.':'Данные бюджета временно недоступны.'):'Meta Ads · Platto и Pllato 2 · цена = расходы / все обращения CRM';
   return `<div class="fc-kep-scales">${scales}</div><small style="color:var(--text-3)">${mEsc(status)}${model?.converted?' · USD пересчитан по курсу App.':''}</small>`;
 }
