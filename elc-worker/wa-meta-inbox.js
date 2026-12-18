@@ -144,11 +144,33 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
   return handleMetaConversation(request, env, { route, json, token });
 }
 
+const dealTemplates = [
+  { name: 'pllato_crm_lead_ru_v1', label: 'Уточнить сферу бизнеса' },
+  { name: 'pllato_crm_contact_ru_v1', label: 'Попросить ответить' },
+];
+
+async function loadTemplate(token, item) {
+  const result = await metaGraph(
+    `${WABA_ID}/message_templates?name=${item.name}&fields=name,status,language,components`, token);
+  const template = result.data?.find(t => t.name === item.name && t.language === 'ru');
+  const text = template?.components?.find(c => c.type === 'BODY')?.text;
+  const approved = template?.status === 'APPROVED' && !!text && !text.includes('{{');
+  return { ...item, text, approved, status: template?.status };
+}
+
 export async function handleMetaConversation(request, env, {
   route, json, token = env.WA_META_INBOX_ACCESS_TOKEN, dealPhone,
 }) {
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
   const url = new URL(request.url);
+  if (route === 'templates' && dealPhone && request.method === 'GET') {
+    try {
+      const templates = await Promise.all(dealTemplates.map(item => loadTemplate(token, item)));
+      return json({ templates }, 200, request);
+    } catch {
+      return json({ error: 'Не удалось получить шаблоны. Проверьте доступ к шаблонам Meta.' }, 502, request);
+    }
+  }
   if (route === 'messages' && request.method === 'GET') {
     const phone = dealPhone ?? (url.searchParams.get('phone') || '');
     if (!PHONE_PATTERN.test(phone)) return json({ error: 'Некорректный номер.' }, 400, request);
@@ -166,6 +188,10 @@ export async function handleMetaConversation(request, env, {
     if (dealPhone !== undefined && String(body?.phone || '') !== dealPhone) {
       return json({ error: 'Номер контакта изменился. Откройте карточку заново.' }, 409, request);
     }
+    const selected = dealTemplates.find(item => item.name === body?.template);
+    if (body?.template !== undefined && (!selected || !dealPhone)) {
+      return json({ error: 'Неизвестный шаблон.' }, 400, request);
+    }
     const text = String(body?.text || '').trim();
     if (!PHONE_PATTERN.test(phone) || !text || text.length > 4096) {
       return json({ error: 'Укажите номер и текст до 4096 символов.' }, 400, request);
@@ -173,14 +199,22 @@ export async function handleMetaConversation(request, env, {
     await ensureSchema(env.DB);
     const inbound = await env.DB.prepare(`SELECT ts FROM wa_meta_inbox_messages
       WHERE phone=? AND direction='in' ORDER BY ts DESC LIMIT 1`).bind(phone).first();
-    if (!inbound || Date.now() - inbound.ts >= CUSTOMER_WINDOW_MS) {
-      return json({ error: 'Окно переписки закрыто. Новый ответ клиента откроет его на 24 часа.' }, 409, request);
+    if (!selected && (!inbound || Date.now() - inbound.ts >= CUSTOMER_WINDOW_MS)) {
+      return json({ error: 'Окно переписки закрыто. Выберите шаблон или дождитесь ответа клиента.' }, 409, request);
     }
     let data;
     try {
+      if (selected) {
+        const current = await loadTemplate(token, selected);
+        if (!current.approved || current.text.trim() !== text) {
+          return json({ error: 'Шаблон изменился или недоступен. Откройте список заново.' }, 409, request);
+        }
+      }
       data = await metaGraph(`${PHONE_ID}/messages`, token, {
         messaging_product: 'whatsapp', recipient_type: 'individual', to: phone,
-        type: 'text', text: { body: text },
+        ...(selected
+          ? { type: 'template', template: { name: selected.name, language: { code: 'ru' } } }
+          : { type: 'text', text: { body: text } }),
       });
     } catch (error) {
       return json({ error: error.message }, 502, request);
