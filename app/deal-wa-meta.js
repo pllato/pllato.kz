@@ -29,39 +29,47 @@ export async function openDealTemplates(pane, base, getToken, refresh) {
   if (!state?.waba || state.sending || pane.querySelector('dialog[data-templates]')) return;
   const dialog = document.createElement('dialog');
   dialog.dataset.templates = '';
-  dialog.style.cssText = 'width:min(440px,90vw);box-sizing:border-box;padding:20px;border:0;border-radius:16px;box-shadow:0 12px 64px #0004;color:var(--t1,#17202a);background:var(--card,#fff)';
+  const emoji = pane.querySelector('.dw-emojis');
+  if (emoji) {
+    emoji.hidden = true;
+    pane.querySelector('[title="Выбрать смайлик"]')?.setAttribute('aria-expanded', 'false');
+  }
+  dialog.setAttribute('aria-labelledby', 'wt-heading');
   dialog.innerHTML = `
-    <strong>Шаблоны WhatsApp · 0317</strong>
-    <p style="font-size:13px;margin:6px 0 16px">Получатель +<span></span></p>
-    <div data-list></div>
-    <p role="status" style="font-size:13px">Проверяем доступность в Meta…</p>
-    <div style="display:flex;justify-content:flex-end;gap:8px">
-      <button type="button" class="tbtn">Отмена</button>
-      <button type="button" class="tbtn" disabled>Отправить шаблон</button>
+    <div class="wt-head">
+      <div><strong id="wt-heading">Шаблоны WhatsApp</strong>
+        <div class="wt-phone">От 0317 → +<span></span></div></div>
+      <button type="button" class="wt-close" aria-label="Закрыть">×</button>
+    </div>
+    <div data-list role="radiogroup" aria-label="Выберите сообщение"></div>
+    <div class="wt-foot">
+      <p role="status">Проверяем доступность в Meta…</p>
+      <div class="wt-actions">
+        <button type="button">Отмена</button>
+        <button type="button" class="wt-send" disabled>Отправить</button>
+      </div>
     </div>`;
-  const [cancel, send] = dialog.querySelectorAll('button');
+  const [close, cancel, send] = dialog.querySelectorAll('button');
   const status = dialog.querySelector('[role=status]');
   const list = dialog.querySelector('[data-list]');
-  dialog.querySelector('span').textContent = state.phone;
+  dialog.querySelector('span').textContent = String(state.phone).replace(/^(7)(\d{3})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
   let choice, busy = false;
-  cancel.onclick = () => dialog.close();
+  close.onclick = cancel.onclick = () => dialog.close();
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => dialog.remove();
   pane.append(dialog);
   dialog.showModal();
   try {
     const { templates } = await requestDealWaba(base, await getToken(), state.dealId, null, 'templates');
-    status.textContent = 'Маркетинг · Отправляйте только с согласия клиента.';
+    status.textContent = templates.length ? 'Маркетинг · Отправляйте только с согласия клиента.' : 'Нет доступных шаблонов.';
     for (const item of templates) {
       const label = document.createElement('label');
-      label.style.cssText = 'display:block;border:1px solid #9996;border-radius:10px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.5';
       label.innerHTML = '<input type="radio" name="wa-template"> <b></b><div></div>';
       const radio = label.querySelector('input');
       radio.disabled = !item.approved;
       const note = item.status === 'PENDING' ? 'На проверке' : 'Недоступен';
       label.querySelector('b').textContent = item.label + (item.approved ? '' : ' · ' + note);
       label.querySelector('div').textContent = item.text || '';
-      label.style.cursor = item.approved ? 'pointer' : 'default';
       radio.onchange = () => { choice = item; send.disabled = false; };
       list.append(label);
     }
@@ -71,7 +79,7 @@ export async function openDealTemplates(pane, base, getToken, refresh) {
   send.onclick = async () => {
     if (!choice || busy || state !== pane._waState || !pane.isConnected) return;
     busy = true;
-    send.disabled = cancel.disabled = true;
+    send.disabled = close.disabled = cancel.disabled = true;
     list.inert = true;
     status.textContent = 'Отправляем…';
     try {
@@ -79,8 +87,9 @@ export async function openDealTemplates(pane, base, getToken, refresh) {
         { phone: state.phone, template: choice.name, text: choice.text });
     } catch (error) {
       status.textContent = error.message;
-      busy = cancel.disabled = false;
+      busy = close.disabled = cancel.disabled = false;
       cancel.textContent = 'Закрыть';
+      send.hidden = true;
       return;
     }
     dialog.close();
