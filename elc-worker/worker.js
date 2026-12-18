@@ -7,7 +7,7 @@ import {handleCallbackCalendar,validateCallbackTask,CALLBACK_MARK} from './callb
 import {handleAstanaAdmissions,ASTANA_PIPELINE,astanaAllowed,astanaEditTargetAllowed} from './astana-admissions.js';
 import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
-import { handleMetaConversation, handleMetaInbox, ingestMetaInbox } from './wa-meta-inbox.js';
+import { handleMetaConversation, handleMetaInbox, ingestMetaInbox, incomingFeed } from './wa-meta-inbox.js';
 export { HRWhatsApp } from './hr-whatsapp.js';
 import {waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
@@ -13125,6 +13125,15 @@ export default {
     }
 
     if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: ingestMetaInbox });
+    if (path === '/api/wa/incoming' && request.method === 'GET') {
+      const auth = await requireAuthFlexible(request, env);
+      if (auth.error) return json({error:auth.error}, auth.status, request);
+      const me = await resolveCanonicalUser(env, auth.claims);
+      const items = await incomingFeed(env.DB, me, dealAccessSql(me), normalizeWaPhone);
+      const response = json({items}, 200, request);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
+    }
     if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json });
     const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|templates|send)$/);
     if (dealMeta && request.method === (dealMeta[2] === 'send' ? 'POST' : 'GET')) {
