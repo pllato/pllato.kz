@@ -63,3 +63,23 @@ test('combined KEP chart uses separate activity maxima and keeps the actual valu
  assert.match(svg,/<title>WhatsApp · 02\.12: 2<\/title>/);
  assert.match(c.kepChartScales(kep,result.activityLines),/IP-звонки <small>макс\. 100<\/small>.*WhatsApp <small>макс\. 20<\/small>/);
 });
+test('combined inquiries chart retains separate monetary scales and gaps',()=>{
+ const series=[{start:1,end:2,label:'01.12',value:50},{start:2,end:3,label:'02.12',value:25},{start:3,end:4,label:'03.12',value:40,partial:true}];
+ const c=vm.createContext({
+  PLLATO_SPEND:{complete:true,currency:'USD',points:series.map((p,i)=>({...p,spend:i===1?null:100,cost:i===1?null:2.5}))},
+  INQUIRY_METRICS:['inquiries','adSpend','leadCost'],MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},
+  FINANCE_CHART_META:{inquiries:{title:'Обращения',color:'purple'},adSpend:{title:'Расходы',color:'brown',dash:'8 4'},leadCost:{title:'Стоимость',color:'blue',dash:'3 4'}},
+  financeChartScale:kind=>({inquiries:100,adSpend:400,leadCost:5})[kind],
+  advertisingChart:kind=>['adSpend','leadCost'].includes(kind),mEsc:String,
+  financeValue:(kind,v)=>String(v)+(kind==='inquiries'?'':' $'),financePointComments:()=>[],
+ });
+ for(const fn of ['financeChartSvg','kepActivitySvgLine','inquiryAdvertisingLines','inquiryChartLegend'])vm.runInContext(extract(app,fn),c);
+ const lines=c.inquiryAdvertisingLines(),svg=c.financeChartSvg('inquiries',series,lines);
+ assert.match(svg,/data-kep-line="adSpend"><path d="M50,480\.0  "/);
+ assert.match(svg,/data-kep-line="leadCost"><path d="M50,342\.0  "/);
+ assert.match(svg,/2\.5 \$/);
+ assert.match(svg,/stroke-dasharray="8 4"/);
+ assert.match(svg,/stroke-dasharray="3 4"/);
+ assert.doesNotMatch(svg,/Расходы · 02\.12/);
+ assert.match(c.inquiryChartLegend(series,lines),/макс\. 400 \$/);
+});

@@ -8458,7 +8458,7 @@ function financeTaskManagerLabel(task){return taskAssignees.render(task);}
 let CHART_VISIBILITY = { inquiries: [], kep: [], demos: [], orders: [], cash: [], releases: [] };
 function normalizeFinanceChartScale(raw={}){
   const normalized={};
-  ['social','inquiries','kep','demos','orders','cash','releases','callsOut','waOut'].forEach(kind=>{
+  ['social','inquiries','kep','demos','orders','cash','releases','callsOut','waOut','adSpend','leadCost'].forEach(kind=>{
     const value=raw?.[kind];
     normalized[kind]=value && typeof value==='object' && !Array.isArray(value)
       ? {
@@ -9194,8 +9194,8 @@ const FINANCE_CHART_META = {
   production: { title:'Активность Производства', sub:'Обращения к Codex и Claude', color:'#0f766e' },
   social: { title:'Количество исходящих постов', sub:'Instagram @pllato.kz · ежедневный учёт', color:'#16a34a' },
   inquiries: { title:'Количество новых обращений', sub:'Pllato Старт · стадия «Новая»', color:'#373d8d' },
-  adSpend: { title:'Расходы на рекламу', sub:'Meta Ads · Platto и Pllato 2', color:'#a16207' },
-  leadCost: { title:'Стоимость обращения', sub:'Расходы Meta ÷ новые обращения CRM Pllato', color:'#2563eb' },
+  adSpend: { title:'Расходы на рекламу', sub:'Meta Ads · Platto и Pllato 2', color:'#a16207', dash:'8 4' },
+  leadCost: { title:'Стоимость обращения', sub:'Расходы Meta ÷ новые обращения CRM Pllato', color:'#2563eb', dash:'3 4' },
   kep: { title:'Количество людей на КЭП', sub:'От «Создание Демо» до «Аванса» включительно', color:'#7c3aed' },
   callsOut: { title:'IP-звонки', color:'#0f766e', dash:'8 4' },
   waOut: { title:'WhatsApp', color:'#1762a0', dash:'3 4' },
@@ -9521,20 +9521,29 @@ function buildAdvertisingCharts(inquiries,payload){
   });
   return {currency,points,converted,stale:!!payload?.stale,loading:!payload,accounts,complete};
 }
-function advertisingChartCard(kind,series){
-  const meta=FINANCE_CHART_META[kind],model=PLLATO_SPEND;
-  const missing=series.every(p=>p.value===null);
+const INQUIRY_METRICS=['inquiries','adSpend','leadCost'];
+function inquiryAdvertisingLines(){
+  return INQUIRY_METRICS.slice(1).map(kind=>{
+    const points=(PLLATO_SPEND?.points||[]).map(p=>({...p,value:kind==='adSpend'?p.spend:p.cost}));
+    const peak=Math.max(1,...points.map(p=>Number(p.value)||0));
+    const guide=financeChartScale(kind)||peak;
+    return {kind,points,guide,max:Math.max(guide,peak)};
+  });
+}
+function inquiryChartLegend(series,lines){
+  const guide=financeChartScale('inquiries')||Math.max(1,...series.map(p=>Number(p.value)||0));
+  const scales=[{kind:'inquiries',guide},...lines].map(line=>{
+    const meta=FINANCE_CHART_META[line.kind];
+    const available=line.kind==='inquiries'||line.points.some(p=>p.value!=null);
+    const maximum=available?financeValue(line.kind,line.guide):'—';
+    const label=line.kind==='inquiries'?'Обращения':line.kind==='adSpend'?'Расходы':'Цена обращения';
+    return `<span><i aria-hidden="true" style="color:${meta.color};border-top-style:${line.kind==='inquiries'?'solid':line.kind==='adSpend'?'dashed':'dotted'}"></i>${label} <small>макс. ${mEsc(maximum)}</small></span>`;
+  }).join('');
+  const model=PLLATO_SPEND;
   const unavailable=(model?.accounts||[]).filter(a=>a.unavailable).map(a=>a.name);
-  const current=series.at(-1)||{};
-  const caption=model?.loading?'Загружаю расходы Meta…':model?.stale?'Показаны последние доступные расходы Meta.':
-    missing?(unavailable.length?'Нет доступа к расходам: '+unavailable.join(', ')+'.':model?.complete&&kind==='leadCost'?'Нет обращений для расчёта.':'Данные бюджета временно недоступны.'):
-    'Текущий период · '+adMoney(current.spend,model.currency)+' · '+(current.leads??'—')+' обращений';
-  return '<article class="fc-card"><div class="fc-card-head"><div><div class="fc-card-title">'+meta.title+'</div><div class="fc-card-sub">'+meta.sub+' · '+financeChartPeriodMeta().suffix+'</div></div><div class="fc-card-actions">'+chartFullscreenButton()+'</div></div>'+
-    '<div class="fc-manager-legend"><span><span style="display:inline-block;width:18px;border-top:3px solid '+meta.color+';vertical-align:middle"></span> Общая</span></div>'+
-    '<div class="fc-plot">'+(missing?'<div class="fc-unavailable">'+mEsc(caption)+'</div>':financeChartSvg(kind,series))+'</div>'+
-    '<div class="fc-labels">'+series.map(p=>'<span>'+mEsc(p.label)+'</span>').join('')+'</div>'+
-    '<div class="fc-notes" style="padding:12px 0;color:var(--text-2);font-size:12px">'+mEsc(caption)+(model?.converted?' · USD пересчитан по текущему курсу App.':'')+
-    (kind==='leadCost'?'<div>Все новые обращения CRM, включая органические.</div>':'')+'</div></article>';
+  const status=model?.loading?'Загружаю расходы Meta…':model?.stale?'Последние доступные расходы Meta.':
+    !model?.complete?(unavailable.length?'Нет доступа к расходам: '+unavailable.join(', ')+'.':'Данные бюджета временно недоступны.'):'Meta Ads · Platto и Pllato 2 · цена = расходы / все обращения CRM';
+  return `<div class="fc-kep-scales">${scales}</div><small style="color:var(--text-3)">${mEsc(status)}${model?.converted?' · USD пересчитан по курсу App.':''}</small>`;
 }
 
 function financeChartSvg(kind,series,activityLines=[]){
@@ -9614,15 +9623,15 @@ function kepActivitySvgLine(line,x,top,bottom,labelRows){
   const y=value=>bottom-(value/line.max)*(bottom-top);
   let connected=false;
   const path=line.points.map((point,i)=>{
-    if(!point || point.partial){connected=false;return '';}
+    if(!point || point.value==null || point.partial){connected=false;return '';}
     const command=connected?'L':'M';
     connected=true;
     return `${command}${x(i)},${y(point.value).toFixed(1)}`;
   }).join(' ');
   const points=line.points.map((point,i)=>{
-    if(!point)return '';
+    if(!point||point.value==null)return '';
     const cy=y(point.value);
-    const occupied=labelRows[i];
+    const occupied=labelRows[i]||(labelRows[i]=[]);
     let labelY=cy-14;
     while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY-=24;
     if(labelY<16){
@@ -9630,9 +9639,12 @@ function kepActivitySvgLine(line,x,top,bottom,labelRows){
       while(occupied.some(other=>Math.abs(other-labelY)<22)) labelY+=24;
     }
     if(point.value) occupied.push(labelY);
-    return `<g><title>${mEsc(title)} · ${mEsc(point.label)}: ${point.value}</title>
+    const value=financeValue(line.kind,point.value);
+    const action=advertisingChart(line.kind)?`openFinancePointDetails('${line.kind}',${Number(point.start)},${Number(point.end)},${Number(point.value)})`:'';
+    const interaction=action?`class="fc-point" role="button" tabindex="0" aria-label="${mEsc(title+' · '+point.label+': '+value)}" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${action}}"`:'';
+    return `<g ${interaction}><title>${mEsc(title)} · ${mEsc(point.label)}: ${mEsc(value)}</title>
       <circle cx="${x(i)}" cy="${cy.toFixed(1)}" r="4" fill="${point.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${point.value}</text>`:''}</g>`;
+      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${mEsc(value)}</text>`:''}</g>`;
   }).join('');
   return `<g data-kep-line="${line.kind}"><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${points}</g>`;
 }
@@ -9882,6 +9894,7 @@ function financeChartCard(kind,series){
   const access=canSeeProjectMoney()?`<button class="fc-access" title="Настройки графика" aria-label="Настройки графика" onclick="${kind==='social'?'openSocialAccess()':`openFinanceAccess('${kind}')`}">Настройки</button>`:'';
   const unavailable=series.length>0 && series.every(point=>point?.unavailable);
   const kepModel=kind==='kep'?kepActivityModel(series):null;
+  const inquiryLines=kind==='inquiries'&&canSeeProjectMoney()?inquiryAdvertisingLines():null;
   const noted=series.flatMap(point=>financePointComments(kind,point.start).map(comment=>({...comment,label:point.label,end:point.end,value:point.value})));
   const notes=noted.length
     ? `<div class="fc-notes">${noted.slice(-3).reverse().map(comment=>`<button class="fc-note-chip" onclick="openFinancePointDetails('${kind}',${Number(comment.start)},${Number(comment.end)||0},${Number(comment.value)||0})" title="${mEsc(comment.text)}"><span class="d">● ${mEsc(comment.label)}</span><span class="t">${mEsc(comment.text)}</span></button>`).join('')}</div>`
@@ -9890,8 +9903,8 @@ function financeChartCard(kind,series){
   const showClients=kind==='releases'&&canSeeProjectMoney();
   return `<article class="fc-card">
     <div class="fc-card-head"><div><div class="fc-card-title">${meta.title}</div><div class="fc-card-sub">${meta.sub} · ${periodMeta.suffix}</div></div><div class="fc-card-actions">${chartFullscreenButton()}${access}</div></div>
-    ${kepModel?`<div class="fc-manager-legend fc-kep-legend" data-kep-chart>${kepChartLegend(series,kepModel)}</div>`:financeManagerLegend(kind)}
-    <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series,kepModel?.activityLines)}</div>
+    ${kepModel?`<div class="fc-manager-legend fc-kep-legend" data-kep-chart>${kepChartLegend(series,kepModel)}</div>`:inquiryLines?`<div class="fc-manager-legend fc-kep-legend" data-inquiry-chart>${inquiryChartLegend(series,inquiryLines)}</div>`:financeManagerLegend(kind)}
+    <div class="fc-plot">${unavailable?'<div class="fc-unavailable">Источник временно недоступен.<br>График останется на месте и обновится автоматически.</div>':financeChartSvg(kind,series,kepModel?.activityLines||inquiryLines||[])}</div>
     <div class="fc-labels">${series.map(s=>`<span>${mEsc(s.label)}</span>`).join('')}</div>
     ${notes}
     ${showClients?`<div class="release-content">${tasks}<section class="release-clients" aria-label="Текущие клиенты">${releaseClientsMarkup()}</section></div>`:tasks}
@@ -10855,28 +10868,25 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
       +'</span><button type="button" onclick="renderFinanceCharts()">Обновить</button></div>'
     : '';
   const position=captureFinanceChartPosition(el);
+  PLLATO_SPEND=canSeeProjectMoney()&&Array.isArray(data.charts?.inquiries)?buildAdvertisingCharts(data.charts.inquiries,data.adSpend):null;
   el.innerHTML='<div class="sales-quick-link" id="salesQuickLink"></div>'
     +status
     +financeChartsHeader()
     +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
-  if(canSeeProjectMoney()&&Array.isArray(data.charts?.inquiries)){
-    PLLATO_SPEND=buildAdvertisingCharts(data.charts.inquiries,data.adSpend);
-    const inquiryCard=[...el.querySelectorAll('.fc-grid > .fc-card')].find(card=>card.querySelector('.fc-card-title')?.textContent===FINANCE_CHART_META.inquiries.title);
-    if(inquiryCard){
-      inquiryCard.insertAdjacentHTML('afterend',advertisingChartCard('adSpend',PLLATO_SPEND.points.map(p=>({...p,value:p.spend})))+
-        advertisingChartCard('leadCost',PLLATO_SPEND.points.map(p=>({...p,value:p.cost}))));
-      const adCards=[inquiryCard.nextElementSibling,inquiryCard.nextElementSibling?.nextElementSibling];
-      if(!data.adSpend){
-        const period=FINANCE_CHART_PERIOD,owner=CURRENT?.email;
-        void fetchPllatoAdSpend(period).then(payload=>{
-          if(!inquiryCard.isConnected||period!==FINANCE_CHART_PERIOD||owner!==CURRENT?.email||!canSeeProjectMoney())return;
-          PLLATO_SPEND=buildAdvertisingCharts(data.charts.inquiries,payload||{complete:false});
-          adCards[0].outerHTML=advertisingChartCard('adSpend',PLLATO_SPEND.points.map(p=>({...p,value:p.spend})));
-          adCards[1].outerHTML=advertisingChartCard('leadCost',PLLATO_SPEND.points.map(p=>({...p,value:p.cost})));
-        });
-      }
-    }
-  }else PLLATO_SPEND=null;
+  if(PLLATO_SPEND&&!data.adSpend){
+    const period=FINANCE_CHART_PERIOD,owner=CURRENT?.email;
+    const inquiryLegend=el.querySelector('[data-inquiry-chart]');
+    if(inquiryLegend)void fetchPllatoAdSpend(period).then(payload=>{
+      if(!inquiryLegend.isConnected||period!==FINANCE_CHART_PERIOD||owner!==CURRENT?.email||!canSeeProjectMoney())return;
+      const series=data.charts.inquiries;
+      PLLATO_SPEND=buildAdvertisingCharts(series,payload||{complete:false});
+      const lines=inquiryAdvertisingLines();
+      document.querySelectorAll('[data-inquiry-chart]').forEach(legend=>{
+        legend.innerHTML=inquiryChartLegend(series,lines);
+        if(!series.every(point=>point.unavailable))legend.closest('.fc-card').querySelector('.fc-plot').innerHTML=financeChartSvg('inquiries',series,lines);
+      });
+    });
+  }
   const analyticsSlot=document.getElementById('leadAnalyticsSlot');
   if(analyticsSlot){
     analyticsSlot.innerHTML=kinds.includes('inquiries')&&kinds.includes('kep')?leadAnalyticsShell():'';
@@ -11425,6 +11435,7 @@ async function openFinancePointDetails(kind,start,end,chartValue,manager=null){
   ovl.innerHTML=`<div class="money-modal fc-detail-modal"><div class="mm-h"><h3>${mEsc(FINANCE_CHART_META[kind].title)}${personal?' · '+mEsc(managerLabel):''}</h3><span class="mm-x" onclick="document.getElementById('financeDetailOvl').remove()">✕</span></div><div class="mm-b"><div class="fc-empty">Загружаю состав точки…</div></div></div>`;
   document.body.appendChild(ovl);
   if(advertisingChart(kind)){
+    if(!canSeeProjectMoney()){ovl.remove();return;}
     const point=PLLATO_SPEND?.points.find(p=>Number(p.start)===Number(start));
     ovl.querySelector('.mm-b').innerHTML=point?`<div class="fc-detail-summary"><div class="c"><div class="l">Период</div><div class="v">${mEsc(financeDetailPeriod(start,end))}</div></div><div class="c"><div class="l">Расходы Meta</div><div class="v">${mEsc(adMoney(point.spend))}</div></div><div class="c"><div class="l">Обращения CRM</div><div class="v">${mEsc(point.leads??'—')}</div></div><div class="c"><div class="l">Стоимость обращения</div><div class="v">${mEsc(adMoney(point.cost))}</div></div></div><div class="fc-detail-list">${point.accounts.map(a=>`<div class="fc-detail-row">${mEsc(a.name)} · <b>${mEsc(adMoney(a.amount,a.currency))}</b></div>`).join('')}</div><p class="fc-detail-note">Расходы взяты из Meta Ads. Стоимость = расходы ÷ все обращения CRM Pllato.</p>`:'<p class="fc-detail-empty">Нет данных.</p>';
     return;
@@ -11466,7 +11477,7 @@ async function openFinanceAccess(kind){
   ovl.id='financeAccessOvl'; ovl.className='money-ovl show';
   ovl.addEventListener('click',e=>{if(e.target===ovl)ovl.remove();});
   const people=users.filter(u=>u.email && String(u.email).toLowerCase()!==String(CURRENT.email).toLowerCase());
-  const scaleKinds=kind==='kep'?KEP_METRICS:[kind];
+  const scaleKinds=kind==='kep'?KEP_METRICS:kind==='inquiries'?INQUIRY_METRICS:[kind];
   const scales=scaleKinds.map(metric=>`<div class="fc-scale-metric"><strong>${mEsc(FINANCE_CHART_META[metric].title)}</strong><div class="fc-scale-grid">${Object.entries(FINANCE_CHART_PERIOD_META).map(([period,item])=>`<label><span>${mEsc(item.label)}</span><input data-scale-kind="${metric}" data-scale-period="${period}" type="number" min="0" step="1" value="${Number(CHART_SCALE[metric]?.[period])||''}"></label>`).join('')}</div></div>`).join('');
   ovl.innerHTML='<div class="money-modal"><div class="mm-h"><h3>Настройки: '+mEsc(FINANCE_CHART_META[kind].title)+'</h3><span class="mm-x" onclick="document.getElementById(\'financeAccessOvl\').remove()">✕</span></div>'
     +'<div class="mm-b"><p>Максимум вертикальной шкалы</p>'+scales
