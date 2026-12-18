@@ -57,8 +57,8 @@ test('combined KEP chart uses separate activity maxima and keeps the actual valu
  assert.equal(result.options.has(''),false);
  const svg=c.financeChartSvg('kep',kep,result.activityLines);
  assert.match(svg,/points="50,342\.0"/);
- assert.match(svg,/data-kep-line="callsOut"><path d="M50,342\.0 "/);
- assert.match(svg,/data-kep-line="waOut"><path d="M50,480\.0 "/);
+ assert.match(svg,/data-kep-line="callsOut" data-chart-series="callsOut"><path class="fc-series-line fc-series-secondary" d="M50,342\.0 "/);
+ assert.match(svg,/data-kep-line="waOut" data-chart-series="waOut"><path class="fc-series-line fc-series-secondary" d="M50,480\.0 "/);
  assert.match(svg,/<title>IP-звонки · 01\.12: 50<\/title>/);
  assert.match(svg,/<title>WhatsApp · 02\.12: 2<\/title>/);
  assert.match(c.kepChartScales(kep,result.activityLines),/IP-звонки <small>макс\. 100<\/small>.*WhatsApp <small>макс\. 20<\/small>/);
@@ -75,8 +75,8 @@ test('combined inquiries chart retains separate monetary scales and gaps',()=>{
  });
  for(const fn of ['financeChartSvg','kepActivitySvgLine','inquiryAdvertisingLines','inquiryChartLegend'])vm.runInContext(extract(app,fn),c);
  const lines=c.inquiryAdvertisingLines(),svg=c.financeChartSvg('inquiries',series,lines);
- assert.match(svg,/data-kep-line="adSpend"><path d="M50,480\.0  "/);
- assert.match(svg,/data-kep-line="leadCost"><path d="M50,176\.4  "/);
+ assert.match(svg,/data-kep-line="adSpend" data-chart-series="adSpend"><path class="fc-series-line fc-series-secondary" d="M50,480\.0  "/);
+ assert.match(svg,/data-kep-line="leadCost" data-chart-series="leadCost"><path class="fc-series-line fc-series-secondary" d="M50,176\.4  "/);
  assert.match(svg,/cy="507\.6"/);
  assert.match(svg,/−4 \$/);
  assert.match(svg,/openFinancePointDetails\('leadCost',3,4,4\)/);
@@ -85,4 +85,18 @@ test('combined inquiries chart retains separate monetary scales and gaps',()=>{
  assert.doesNotMatch(svg,/Расходы · 02\.12/);
  assert.match(c.inquiryChartLegend(series,lines),/макс\. 400 \$/);
  assert.match(c.inquiryChartLegend(series,lines),/0 сверху → −5 \$ снизу/);
+});
+
+test('series highlighting includes points and legend and clears within the current chart',()=>{
+ const c=vm.createContext({});
+ vm.runInContext('function chartSeriesScope(marker){return marker?.scope;}\n'+extract(app,'highlightChartSeries'),c);
+ const item=key=>{const classes=new Set();return {dataset:{chartSeries:key},classes,classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);}}};};
+ const points=[item('inquiries'),item('leadCost'),item('leadCost'),item('adSpend')];
+ const scope={querySelectorAll:()=>points};
+ points.forEach(point=>point.scope=scope);
+ c.highlightChartSeries(points[1]);
+ assert.deepEqual(points.map(p=>[...p.classes]),[['fc-series-muted'],['fc-series-active'],['fc-series-active'],['fc-series-muted']]);
+ c.highlightChartSeries(null,scope);
+ assert.ok(points.every(p=>p.classes.size===0));
+ assert.match(app,/class="fc-series-hit"/);
 });
