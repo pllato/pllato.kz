@@ -9565,8 +9565,9 @@ function inquiryChartLegend(series,lines){
     const meta=FINANCE_CHART_META[line.kind];
     const available=line.kind==='inquiries'||line.points.some(p=>p.value!=null);
     const maximum=available?financeValue(line.kind,line.guide):'—';
+    const scale=line.kind==='leadCost' ? (available?'0 сверху → −'+financeValue(line.kind,line.max)+' снизу':'0 сверху → — снизу') : 'макс. '+maximum;
     const label=line.kind==='inquiries'?'Обращения':line.kind==='adSpend'?'Расходы':'Цена обращения';
-    return `<span><i aria-hidden="true" style="color:${meta.color};border-top-style:${line.kind==='inquiries'?'solid':line.kind==='adSpend'?'dashed':'dotted'}"></i>${label} <small>макс. ${mEsc(maximum)}</small></span>`;
+    return `<span><i aria-hidden="true" style="color:${meta.color};border-top-style:${line.kind==='inquiries'?'solid':line.kind==='adSpend'?'dashed':'dotted'}"></i>${label} <small>${mEsc(scale)}</small></span>`;
   }).join('');
   const model=PLLATO_SPEND;
   const unavailable=(model?.accounts||[]).filter(a=>a.unavailable).map(a=>a.name);
@@ -9650,7 +9651,8 @@ function financeChartSvg(kind,series,activityLines=[]){
 }
 function kepActivitySvgLine(line,x,top,bottom,labelRows){
   const {title,color,dash}=FINANCE_CHART_META[line.kind];
-  const y=value=>bottom-(value/line.max)*(bottom-top);
+  const reversed=line.kind==='leadCost';
+  const y=value=>reversed?top+(value/line.max)*(bottom-top):bottom-(value/line.max)*(bottom-top);
   let connected=false;
   const path=line.points.map((point,i)=>{
     if(!point || point.value==null || point.partial){connected=false;return '';}
@@ -9670,11 +9672,12 @@ function kepActivitySvgLine(line,x,top,bottom,labelRows){
     }
     if(point.value) occupied.push(labelY);
     const value=financeValue(line.kind,point.value);
+    const displayValue=reversed&&point.value>0?'−'+value:value;
     const action=advertisingChart(line.kind)?`openFinancePointDetails('${line.kind}',${Number(point.start)},${Number(point.end)},${Number(point.value)})`:'';
     const interaction=action?`class="fc-point" role="button" tabindex="0" aria-label="${mEsc(title+' · '+point.label+': '+value)}" onclick="${action}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${action}}"`:'';
     return `<g ${interaction}><title>${mEsc(title)} · ${mEsc(point.label)}: ${mEsc(value)}</title>
       <circle cx="${x(i)}" cy="${cy.toFixed(1)}" r="4" fill="${point.partial?'var(--surface)':color}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${mEsc(value)}</text>`:''}</g>`;
+      ${point.value?`<text x="${x(i)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="18" font-weight="700" stroke="var(--surface)" stroke-width="3" paint-order="stroke">${mEsc(displayValue)}</text>`:''}</g>`;
   }).join('');
   return `<g data-kep-line="${line.kind}"><path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${points}</g>`;
 }
@@ -11508,7 +11511,7 @@ async function openFinanceAccess(kind){
   ovl.addEventListener('click',e=>{if(e.target===ovl)ovl.remove();});
   const people=users.filter(u=>u.email && String(u.email).toLowerCase()!==String(CURRENT.email).toLowerCase());
   const scaleKinds=kind==='kep'?KEP_METRICS:kind==='inquiries'?INQUIRY_METRICS:[kind];
-  const scales=scaleKinds.map(metric=>`<div class="fc-scale-metric"><strong>${mEsc(FINANCE_CHART_META[metric].title)}</strong><div class="fc-scale-grid">${Object.entries(FINANCE_CHART_PERIOD_META).map(([period,item])=>`<label><span>${mEsc(item.label)}</span><input data-scale-kind="${metric}" data-scale-period="${period}" type="number" min="0" step="1" value="${Number(CHART_SCALE[metric]?.[period])||''}"></label>`).join('')}</div></div>`).join('');
+  const scales=scaleKinds.map(metric=>`<div class="fc-scale-metric"><strong>${mEsc(FINANCE_CHART_META[metric].title)}${metric==='leadCost'?' (нижняя граница, сумма без минуса)':''}</strong><div class="fc-scale-grid">${Object.entries(FINANCE_CHART_PERIOD_META).map(([period,item])=>`<label><span>${mEsc(item.label)}</span><input data-scale-kind="${metric}" data-scale-period="${period}" type="number" min="0" step="1" value="${Number(CHART_SCALE[metric]?.[period])||''}"></label>`).join('')}</div></div>`).join('');
   ovl.innerHTML='<div class="money-modal"><div class="mm-h"><h3>Настройки: '+mEsc(FINANCE_CHART_META[kind].title)+'</h3><span class="mm-x" onclick="document.getElementById(\'financeAccessOvl\').remove()">✕</span></div>'
     +'<div class="mm-b"><p>Максимум вертикальной шкалы</p>'+scales
     +'<div style="font-size:10.5px;color:var(--text-3);margin-top:4px">Оставьте пустым — масштаб будет рассчитываться автоматически.</div>'
