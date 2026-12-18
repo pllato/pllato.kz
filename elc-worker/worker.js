@@ -9735,6 +9735,16 @@ async function handlePllatoAdSpend(request, env) {
   const points = Math.min(8, Math.max(4, parseInt(query.get('points'), 10) || 8));
   const buckets = buildChartBuckets(period, points);
   const data = await loadPllatoAdSpend(env, buckets, period);
+  // The numerator for an imported current period ends at the report cutoff.
+  // Count CRM inquiries through that same instant, using the public chart's filters.
+  if(data.source==='meta-export'){
+    const pipeline=await env.DB.prepare("SELECT id FROM pipelines WHERE name = ? LIMIT 1").bind("Pllato Старт").first();
+    if(pipeline?.id){
+      const rows=await env.DB.prepare("SELECT bitrix_date_create AS d FROM deals WHERE COALESCE(json_extract(custom_fields, '$.analyticsExcluded'), 0) = 0 AND pipeline_id = ? AND bitrix_date_create >= ?").bind(pipeline.id,buckets[0].start).all();
+      const capped=buckets.map(bucket=>({...bucket,endMs:Math.min(bucket.endMs,data.fetchedAt)}));
+      data.inquiryCounts=countIntoBuckets((rows.results||[]).map(row=>row.d),capped,period).map(point=>point.value);
+    }
+  }
   return json({ ok: true, ...data, periods: buckets.map(b => ({ start: b.startMs, end: b.endMs, label: b.label, partial: b.partial })) }, 200, request);
 }
 
