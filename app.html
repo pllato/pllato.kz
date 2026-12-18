@@ -9194,6 +9194,8 @@ const FINANCE_CHART_META = {
   production: { title:'Активность Производства', sub:'Обращения к Codex и Claude', color:'#0f766e' },
   social: { title:'Количество исходящих постов', sub:'Instagram @pllato.kz · ежедневный учёт', color:'#16a34a' },
   inquiries: { title:'Количество новых обращений', sub:'Pllato Старт · стадия «Новая»', color:'#373d8d' },
+  adSpend: { title:'Расходы на рекламу', sub:'Meta Ads · Platto и Pllato 2', color:'#a16207' },
+  leadCost: { title:'Стоимость обращения', sub:'Расходы Meta ÷ новые обращения CRM Pllato', color:'#2563eb' },
   kep: { title:'Количество людей на КЭП', sub:'От «Создание Демо» до «Аванса» включительно', color:'#7c3aed' },
   callsOut: { title:'IP-звонки', color:'#0f766e', dash:'8 4' },
   waOut: { title:'WhatsApp', color:'#1762a0', dash:'3 4' },
@@ -9477,9 +9479,64 @@ function cashChartValue(n){
   n=Math.round(n||0);
   return n>=1e6 ? (n/1e6).toFixed(2).replace('.',',')+' млн' : n>=1000 ? Math.round(n/1000)+'к' : String(n);
 }
+let PLLATO_SPEND = null;
+function advertisingChart(kind){return kind==='adSpend'||kind==='leadCost';}
+function adMoney(n,currency=PLLATO_SPEND?.currency){
+  if(n===null||n===undefined||!currency)return '—';
+  return Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2})+' '+(currency==='USD'?'$':currency==='KZT'?'₸':currency);
+}
 function financeValue(kind,n){
+  if(advertisingChart(kind))return adMoney(n);
   return kind==='cash' ? cashChartValue(n)+' ₸' : String(Math.round(n||0));
 }
+async function fetchPllatoAdSpend(period){
+  if(!canSeeProjectMoney())return null;
+  const token=getSession()?.token;
+  if(!token)return null;
+  try{
+    const response=await fetch('https://pllato-elc-worker.uurraa.workers.dev/api/charts/pllato-ad-spend?points=8&period='+period,{
+      headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),
+    });
+    if(!response.ok)throw Error('Источник бюджета недоступен');
+    return await response.json();
+  }catch{
+    return {complete:false,accounts:[]};
+  }
+}
+function buildAdvertisingCharts(inquiries,payload){
+  const accounts=payload?.accounts||[];
+  const currencies=[...new Set(accounts.map(a=>a.currency).filter(Boolean))];
+  const complete=payload?.complete===true&&accounts.length===2&&currencies.length>0&&currencies.every(c=>c===currencies[0]||['USD','KZT'].includes(c))&&
+    (currencies.length===1||Number(RATE)>0);
+  const currency=currencies.length===1?currencies[0]:currencies.length>1?'KZT':'';
+  const converted=currencies.length>1&&complete;
+  const points=inquiries.map((point,index)=>{
+    const source=payload?.periods?.[index];
+    const aligned=source&&Number(source.start)===Number(point.start);
+    const spend=complete&&aligned&&accounts.every(a=>Number.isFinite(a.spend?.[index]))
+      ? accounts.reduce((total,a)=>total+a.spend[index]*(converted&&a.currency==='USD'?Number(RATE):1),0):null;
+    const count=point?.unavailable||point.value==null?null:Number(point.value);
+    return {...point,spend,leads:count,cost:spend===null||!count?null:spend/count,
+      accounts:accounts.map(a=>({...a,amount:aligned?a.spend?.[index]:null})),unavailable:spend===null};
+  });
+  return {currency,points,converted,stale:!!payload?.stale,loading:!payload,accounts,complete};
+}
+function advertisingChartCard(kind,series){
+  const meta=FINANCE_CHART_META[kind],model=PLLATO_SPEND;
+  const missing=series.every(p=>p.value===null);
+  const unavailable=(model?.accounts||[]).filter(a=>a.unavailable).map(a=>a.name);
+  const current=series.at(-1)||{};
+  const caption=model?.loading?'Загружаю расходы Meta…':model?.stale?'Показаны последние доступные расходы Meta.':
+    missing?(unavailable.length?'Нет доступа к расходам: '+unavailable.join(', ')+'.':model?.complete&&kind==='leadCost'?'Нет обращений для расчёта.':'Данные бюджета временно недоступны.'):
+    'Текущий период · '+adMoney(current.spend,model.currency)+' · '+(current.leads??'—')+' обращений';
+  return '<article class="fc-card"><div class="fc-card-head"><div><div class="fc-card-title">'+meta.title+'</div><div class="fc-card-sub">'+meta.sub+' · '+financeChartPeriodMeta().suffix+'</div></div><div class="fc-card-actions">'+chartFullscreenButton()+'</div></div>'+
+    '<div class="fc-manager-legend"><span><span style="display:inline-block;width:18px;border-top:3px solid '+meta.color+';vertical-align:middle"></span> Общая</span></div>'+
+    '<div class="fc-plot">'+(missing?'<div class="fc-unavailable">'+mEsc(caption)+'</div>':financeChartSvg(kind,series))+'</div>'+
+    '<div class="fc-labels">'+series.map(p=>'<span>'+mEsc(p.label)+'</span>').join('')+'</div>'+
+    '<div class="fc-notes" style="padding:12px 0;color:var(--text-2);font-size:12px">'+mEsc(caption)+(model?.converted?' · USD пересчитан по текущему курсу App.':'')+
+    (kind==='leadCost'?'<div>Все новые обращения CRM, включая органические.</div>':'')+'</div></article>';
+}
+
 function financeChartSvg(kind,series,activityLines=[]){
   const managers=kind==='kep'?[]:(MANAGER_CHARTS[kind]||[]);
   const showTotal=CHART_EFFECTIVE_ACCESS[kind]?.total!==false;
@@ -9491,6 +9548,15 @@ function financeChartSvg(kind,series,activityLines=[]){
   const x=i=>(i+.5)*100;
   const y=v=>top+(1-Math.min(1,(Number(v)||0)/max))*(vh-top-bottom);
   const completed=series.map((s,i)=>s.partial?null:`${x(i)},${y(s.value).toFixed(1)}`).filter(Boolean).join(' ');
+  const spendSegments=[];
+  if(advertisingChart(kind)){
+    let segment=[];
+    series.forEach((p,i)=>{
+      if(p.partial||p.value===null){if(segment.length)spendSegments.push(segment.join(' '));segment=[];return;}
+      segment.push(`${x(i)},${y(p.value).toFixed(1)}`);
+    });
+    if(segment.length)spendSegments.push(segment.join(' '));
+  }
   const color=FINANCE_CHART_META[kind].color;
   const labelRows=series.map(point=>showTotal && Number(point.value)!==0?[Math.max(10,y(point.value)-14)]:[]);
   const managerLabels=[];
@@ -9517,7 +9583,8 @@ function financeChartSvg(kind,series,activityLines=[]){
     }).join('');
   }).join('');
   const points=series.map((s,i)=>{
-    const title=`${s.label}: ${kind==='cash'?fmtT(s.value):s.value}${s.partial?' · текущий период':''}`;
+    if(advertisingChart(kind)&&s.value===null)return '';
+    const title=`${s.label}: ${advertisingChart(kind)?financeValue(kind,s.value):kind==='cash'?fmtT(s.value):s.value}${s.partial?' · текущий период':''}`;
     const value=financeValue(kind,s.value);
     const labelY=Math.max(10,y(s.value)-14);
     const action=`openFinancePointDetails('${kind}',${Number(s.start)},${Number(s.end)},${Number(s.value)||0})`;
@@ -9538,7 +9605,7 @@ function financeChartSvg(kind,series,activityLines=[]){
     <text x="${vw-8}" y="${y(guide)-38}" text-anchor="end" fill="var(--text-3)" font-size="18" font-weight="700">${mEsc(scaleLabel)}</text>
     <line x1="0" y1="${vh-bottom}" x2="${vw}" y2="${vh-bottom}" stroke="var(--line-2)" vector-effect="non-scaling-stroke"/>
     ${managerLines}
-    <polyline style="display:${showTotal?'block':'none'}" points="${completed}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    ${(advertisingChart(kind)?spendSegments:[completed]).map(segment=>`<polyline style="display:${showTotal?'block':'none'}" points="${segment}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}
     ${showTotal?points:''}${managerLabels.join('')}
     ${activityLines.map(line=>kepActivitySvgLine(line,x,top,vh-bottom,labelRows)).join('')}</svg>`;
 }
@@ -10792,6 +10859,24 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
     +status
     +financeChartsHeader()
     +'<div class="fc-grid fc-aligned-grid">'+kinds.filter(kind=>!['releases','callsOut','waOut'].includes(kind)).map(kind=>financeChartCard(kind,data.charts[kind])).join('')+(data.productionActivity&&window.productionActivity?productionActivity.card(data.productionActivity,Object.values(data.charts).find(Array.isArray)||[],{period:FINANCE_CHART_PERIOD,suffix:financeChartPeriodMeta().suffix,tasksHtml:financeWeekTaskBlock('production',[]),api:apiFetch,refresh:renderFinanceCharts}):'')+(kinds.includes('releases')?financeChartCard('releases',data.charts.releases):'')+'</div>';
+  if(canSeeProjectMoney()&&Array.isArray(data.charts?.inquiries)){
+    PLLATO_SPEND=buildAdvertisingCharts(data.charts.inquiries,data.adSpend);
+    const inquiryCard=[...el.querySelectorAll('.fc-grid > .fc-card')].find(card=>card.querySelector('.fc-card-title')?.textContent===FINANCE_CHART_META.inquiries.title);
+    if(inquiryCard){
+      inquiryCard.insertAdjacentHTML('afterend',advertisingChartCard('adSpend',PLLATO_SPEND.points.map(p=>({...p,value:p.spend})))+
+        advertisingChartCard('leadCost',PLLATO_SPEND.points.map(p=>({...p,value:p.cost}))));
+      const adCards=[inquiryCard.nextElementSibling,inquiryCard.nextElementSibling?.nextElementSibling];
+      if(!data.adSpend){
+        const period=FINANCE_CHART_PERIOD,owner=CURRENT?.email;
+        void fetchPllatoAdSpend(period).then(payload=>{
+          if(!inquiryCard.isConnected||period!==FINANCE_CHART_PERIOD||owner!==CURRENT?.email||!canSeeProjectMoney())return;
+          PLLATO_SPEND=buildAdvertisingCharts(data.charts.inquiries,payload||{complete:false});
+          adCards[0].outerHTML=advertisingChartCard('adSpend',PLLATO_SPEND.points.map(p=>({...p,value:p.spend})));
+          adCards[1].outerHTML=advertisingChartCard('leadCost',PLLATO_SPEND.points.map(p=>({...p,value:p.cost})));
+        });
+      }
+    }
+  }else PLLATO_SPEND=null;
   const analyticsSlot=document.getElementById('leadAnalyticsSlot');
   if(analyticsSlot){
     analyticsSlot.innerHTML=kinds.includes('inquiries')&&kinds.includes('kep')?leadAnalyticsShell():'';
@@ -11339,6 +11424,11 @@ async function openFinancePointDetails(kind,start,end,chartValue,manager=null){
   ovl.addEventListener('click',event=>{if(event.target===ovl)ovl.remove();});
   ovl.innerHTML=`<div class="money-modal fc-detail-modal"><div class="mm-h"><h3>${mEsc(FINANCE_CHART_META[kind].title)}${personal?' · '+mEsc(managerLabel):''}</h3><span class="mm-x" onclick="document.getElementById('financeDetailOvl').remove()">✕</span></div><div class="mm-b"><div class="fc-empty">Загружаю состав точки…</div></div></div>`;
   document.body.appendChild(ovl);
+  if(advertisingChart(kind)){
+    const point=PLLATO_SPEND?.points.find(p=>Number(p.start)===Number(start));
+    ovl.querySelector('.mm-b').innerHTML=point?`<div class="fc-detail-summary"><div class="c"><div class="l">Период</div><div class="v">${mEsc(financeDetailPeriod(start,end))}</div></div><div class="c"><div class="l">Расходы Meta</div><div class="v">${mEsc(adMoney(point.spend))}</div></div><div class="c"><div class="l">Обращения CRM</div><div class="v">${mEsc(point.leads??'—')}</div></div><div class="c"><div class="l">Стоимость обращения</div><div class="v">${mEsc(adMoney(point.cost))}</div></div></div><div class="fc-detail-list">${point.accounts.map(a=>`<div class="fc-detail-row">${mEsc(a.name)} · <b>${mEsc(adMoney(a.amount,a.currency))}</b></div>`).join('')}</div><p class="fc-detail-note">Расходы взяты из Meta Ads. Стоимость = расходы ÷ все обращения CRM Pllato.</p>`:'<p class="fc-detail-empty">Нет данных.</p>';
+    return;
+  }
   try{
     const params=new URLSearchParams({kind,start:String(start),end:String(end)});
     if(personal) params.set('manager',manager);
