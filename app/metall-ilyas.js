@@ -238,7 +238,7 @@ SC.c1=()=>said('1С у нас основная программа: через н
  <div class="box"><h3>Журнал обмена <small>1С:Предприятие 8.3</small></h3>${tbl(['Время','Направление','Что','Статус'],SYNC.map(s=>`<tr><td class="num">${esc(s[0])}</td><td>${esc(s[1])}</td><td>${esc(s[2])}</td><td>${tag(esc(s[3]),'ok')}</td></tr>`))}<div class="btns"><button class="bt" onclick="syncNow()">Обменяться сейчас</button></div></div>`;
 SC.rights=()=>`<div class="box"><h3>Роли и права</h3>${tbl(['Роль','Кто','Что может'],Object.entries(ROLES).map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${esc(v.n)}</td><td>${esc(v.note)}</td></tr>`))}<p class="note">Менеджер видит своих клиентов и общий список, чтобы не было дублей. Правила ИИ, KPI и передачу клиентов меняет только директор. Битрикс для лидов с сайта можно оставить — лиды придут сюда.</p></div>`+
  `<div class="box"><h3>Масштабирование на другие филиалы</h3><p style="font-size:13px">Система рассчитана на один филиал (Уральск, 6 менеджеров). Подключение других филиалов — отдельной опцией: свой склад, свои менеджеры, общий справочник металла и общий директорский отчёт.</p></div>`;
-SC.launch=()=>strip([['Портал','2 500 000 ₸','4–6 недель + полировка'],['Обмен с 1С','800 000 ₸','полный, в обе стороны'],['ИИ-ассистент','400 000 ₸','правила без программиста'],['Итого','3 700 000 ₸','30 / 40 / 30']])+
+SC.launch=()=>strip([['Портал','2 500 000 ₸','4–6 недель + полировка'],['Обмен с 1С','800 000 ₸','полный, в обе стороны'],['ИИ-ассистент','400 000 ₸','правила без программиста'],['Итого','3 700 000 ₸','10 / 45 / 45']])+
  `<div class="box"><h3>Что входит</h3><div class="kv"><span>Рабочее место менеджера, карточка, память клиента, дела</span><b>портал</b></div><div class="kv"><span>Воронка, счета с калькулятором, спецзаказ, сетка, доставка, KPI</span><b>портал</b></div><div class="kv"><span>WhatsApp, IP-телефония с записью, лиды из Битрикс</span><b>портал</b></div><div class="kv"><span>Счета, реализации, контрагенты → 1С; остатки, цены, оплаты ← 1С</span><b>обмен с 1С</b></div><div class="kv"><span>Сводки звонков, дела из разговоров, сводка к планёрке</span><b>ИИ-ассистент</b></div>
  <p class="note">Ежемесячно провайдерам: токены ИИ ≈ 10–50 $ на менеджера, WhatsApp ≈ 5 000 ₸, IP-телефония 15–20 тыс. ₸, сервер 0–15 тыс. ₸. Подписки за систему нет.</p></div>`;
 
@@ -258,6 +258,6 @@ const TOUR=[['ws','1 · Рабочее место: дела, карточка с
 let ti=-1,tRun=false;function tour(){if(tRun){tRun=false;return}tRun=true;ti=-1;step()}
 function step(){if(!tRun)return;ti++;if(ti>=TOUR.length){tRun=false;toast('Сценарий закончен — всё кликается.');return}const [k,m]=TOUR[ti];if(!allowed(k))switchRole('Директор отдела продаж');cur=k;build();toast('<b>'+m+'</b>');setTimeout(step,5200)}
 function stopTour(){tRun=false}
-(function(){renderRoles();document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();tRun=false}});
+window.addEventListener('DOMContentLoaded',function(){renderRoles();document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();tRun=false}});
  let q='';try{q=new URLSearchParams(location.search).get('s')||''}catch(e){}
- if(q&&SECOF[q]){const r=Object.keys(ROLES).find(k=>ROLES[k].s.indexOf(q)>=0);if(r){cur=q;enter(r)}}})();
+ if(q&&SECOF[q]){const r=Object.keys(ROLES).find(k=>ROLES[k].s.indexOf(q)>=0);if(r){cur=q;enter(r)}}});
