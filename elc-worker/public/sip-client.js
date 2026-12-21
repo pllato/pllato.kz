@@ -554,6 +554,11 @@ export async function createSipClient(config) {
         }
         // Если overlay уже открыт — обновляем UI
         if (currentOverlay) updateOverlayState('Terminated');
+        // A remote CANCEL before acceptance has no established-session listener.
+        if (session === invitation && sessionMeta && !sessionMeta.establishedAt && !sessionMeta._localHangup) {
+          finalizeCall(invitation);
+          return;
+        }
         // Если ещё нет sessionMeta (CANCEL пришёл во время резолва) —
         // просто чистим bottombar; popup откроется уже Terminated.
         if (!session || session === invitation) {
@@ -602,6 +607,13 @@ export async function createSipClient(config) {
       startedAt: new Date().toISOString(),
     });
     callId = ev?.id || null;
+    // The caller may cancel while CRM is persisting the initial ringing event.
+    if (_incomingTerminated) {
+      if (callId) void logCallEvent({callId,status:'missed',endedAt:new Date().toISOString(),durationSec:0});
+      session = null; sessionMeta = null;
+      setBottomBarState('registered','Готов к звонкам');
+      return;
+    }
 
     sessionMeta = {
       phone, contactName: contactInfo.name || contactInfo.fullName || '',
