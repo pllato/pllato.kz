@@ -210,6 +210,7 @@ test('communication workspace isolates Pllato, includes missed and archived even
   const DB=fakeD1(), env={...envSecrets,DB};
   for(const sql of [
     'CREATE TABLE deals(id TEXT,pipeline_id TEXT,contact_id TEXT,archived INTEGER,closed INTEGER,bitrix_date_create TEXT)',
+    'CREATE INDEX idx_deals_contact ON deals(contact_id)',
     'CREATE TABLE contacts(id TEXT,name TEXT,last_name TEXT,phones TEXT)',
     'CREATE TABLE wa_chats(id TEXT,instance_id TEXT,phone TEXT,is_group INTEGER,last_message_at INTEGER,last_message_text TEXT,last_message_from TEXT)',
     'CREATE TABLE wa_messages(id TEXT,chat_id TEXT,ts INTEGER,direction TEXT,text TEXT,caption TEXT,sender_name TEXT,media_url TEXT,media_kind TEXT)',

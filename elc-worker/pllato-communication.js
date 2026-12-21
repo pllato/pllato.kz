@@ -4,10 +4,10 @@ const LINE = 'binotel-1918';
 const PIPELINE = 'pipeline_r22lrm';
 const MISSED = "('missed','no_answer','busy','cancelled','rejected','unresolved')";
 const callScope = alias => `(${alias}.sip_line_id=? OR (${alias}.sip_line_id IS NULL AND ${alias}.direction='in' AND (
-  ${alias}.deal_id IN (SELECT id FROM deals WHERE pipeline_id='${PIPELINE}') OR
+  EXISTS(SELECT 1 FROM deals linked WHERE linked.id=${alias}.deal_id AND linked.pipeline_id='${PIPELINE}') OR
   (coalesce(${alias}.deal_id,'')='' AND ${alias}.contact_id IS NOT NULL
-    AND EXISTS(SELECT 1 FROM deals d WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id='${PIPELINE}')
-    AND NOT EXISTS(SELECT 1 FROM deals d WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id!='${PIPELINE}'))
+    AND EXISTS(SELECT 1 FROM deals d INDEXED BY idx_deals_contact WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id='${PIPELINE}')
+    AND NOT EXISTS(SELECT 1 FROM deals d INDEXED BY idx_deals_contact WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id!='${PIPELINE}'))
 )))`;
 const callStatus = alias => `CASE WHEN ${alias}.direction='in' AND ${alias}.status='ringing' AND unixepoch(${alias}.started_at)<unixepoch('now')-120 THEN 'unresolved' ELSE ${alias}.status END`;
 const normalize = value => String(value || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
