@@ -1,11 +1,11 @@
-// Сборка партнёрского соглашения PRT-2026-01 (Satoo): DOCX + HTML (PDF — pdf.js).
+// Сборка партнёрского соглашения PRT-2026-01 (SATOO SALES DEPARTMENT): DOCX + HTML (PDF — pdf.js).
 // Запуск: NODE_PATH=/opt/node-tools/node_modules node tools/sales-kit/projects/partner-satoo/build.js
 const fs = require('fs'), path = require('path');
 const D = require('docx');
 const { NUM, DATEW, PL, PA, MAIN, NDA } = require('./content');
 const ROOT = path.resolve(__dirname, '../../../..');
 const OUT = path.join(ROOT, 'app'), BASE = 'partner-satoo';
-const TITLE = 'Партнёрское соглашение № ' + NUM + ' · Pllato × Satoo';
+const TITLE = 'Партнёрское соглашение № ' + NUM + ' · Pllato × SATOO SALES DEPARTMENT';
 
 // ---------- DOCX ----------
 const FONT = 'Arial', SZ = 18, W = 10206; // 9pt, поля 1,5 см
@@ -18,7 +18,7 @@ const noB = Object.fromEntries(['top', 'bottom', 'left', 'right', 'insideHorizon
 const two = (L, R) => new D.Table({ layout: D.TableLayoutType.FIXED, width: { size: W, type: D.WidthType.DXA }, columnWidths: [W / 2, W / 2], borders: noB,
   rows: [new D.TableRow({ children: [L, R].map(col => new D.TableCell({ width: { size: W / 2, type: D.WidthType.DXA }, borders: noB, margins: { right: 200 }, children: col })) })] });
 const side = (lbl, lines, short) => [para(lbl, { bold: true, after: 20, align: D.AlignmentType.LEFT }), ...lines.map((x, i) => para(x, { bold: i === 0, after: 0, size: 16, align: D.AlignmentType.LEFT })), para('', { after: 160 }), para('_______________ / ' + short + ' /', { after: 0, align: D.AlignmentType.LEFT, size: 16 }), para('М.П. (при наличии)', { size: 14, color: '6B7B88', align: D.AlignmentType.LEFT })];
-const sigs = (full) => two(side('Pllato', full ? PL : PL.slice(0, 1), 'Цай П. Л.'), side('Партнёр', full ? PA : PA.slice(0, 1), '______________'));
+const sigs = (full) => two(side('Pllato', full ? PL : PL.slice(0, 1), 'Цай П. Л.'), side('Партнёр', full ? PA : PA.slice(0, 1), 'Бекбосын С. Б.'));
 const kids = [];
 kids.push(para('ПАРТНЁРСКОЕ СОГЛАШЕНИЕ № ' + NUM, { bold: true, size: 26, align: D.AlignmentType.CENTER, after: 20 }));
 kids.push(para('о рекомендации клиентов', { size: 18, color: '4A5560', align: D.AlignmentType.CENTER, after: 80 }));
@@ -49,7 +49,7 @@ D.Packer.toBuffer(doc).then(buf => { fs.writeFileSync(path.join(OUT, BASE + '.do
 // ---------- HTML ----------
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>');
 const sideH = (lbl, lines, short) => `<div><div class="sl">${lbl}</div>${lines.map((x, i) => `<div class="${i ? '' : 'nm'}">${esc(x)}</div>`).join('')}<div class="ln">_______________ / ${esc(short)} /</div><div class="mp">М.П. (при наличии)</div></div>`;
-const sigH = full => `<div class="req">${sideH('Pllato', full ? PL : PL.slice(0, 1), 'Цай П. Л.')}${sideH('Партнёр', full ? PA : PA.slice(0, 1), '______________')}</div>`;
+const sigH = full => `<div class="req">${sideH('Pllato', full ? PL : PL.slice(0, 1), 'Цай П. Л.')}${sideH('Партнёр', full ? PA : PA.slice(0, 1), 'Бекбосын С. Б.')}</div>`;
 const h = [];
 h.push(`<section class="pg"><h1>ПАРТНЁРСКОЕ СОГЛАШЕНИЕ № ${NUM}</h1><div class="sub">о рекомендации клиентов</div><div class="place"><span>г. Алматы</span><span>${DATEW}</span></div>`);
 for (const b of MAIN) {
