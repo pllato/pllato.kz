@@ -152,7 +152,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
   if (['communication','timeline','handled'].includes(route)) {
     await ensureSchema(env.DB);
-    if (route === 'communication' && request.method === 'GET') return json({items:await communicationList(env.DB,url.searchParams.get('q'))},200,request);
+    if (route === 'communication' && request.method === 'GET') return json(await communicationList(env.DB,url.searchParams.get('q'),url.searchParams.get('filter')||'all',url.searchParams.get('page')),200,request);
     const phone=url.searchParams.get('phone') || '';
     if (!PHONE_PATTERN.test(phone)) return json({error:'Некорректный номер.'},400,request);
     if (route==='timeline' && request.method==='GET') return json(await communicationThread(env.DB,phone,url.searchParams.get('before'),url.searchParams.get('beforeId')),200,request);
