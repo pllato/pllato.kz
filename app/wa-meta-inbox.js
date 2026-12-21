@@ -1,125 +1,106 @@
-const STATUS = { sent: 'Отправлено', delivered: 'Доставлено', read: 'Прочитано', failed: 'Не доставлено' };
-const dateFormat = new Intl.DateTimeFormat('ru', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Almaty',
-});
+const STATUS = {sent:'Отправлено',delivered:'Доставлено',read:'Прочитано',failed:'Ошибка доставки',missed:'Пропущен',no_answer:'Нет ответа',busy:'Занято',cancelled:'Отменён',rejected:'Отклонён',ringing:'Вызов',connected:'Разговор',ended:'Завершён',attempted:'Попытка звонка'};
+const date = new Intl.DateTimeFormat('ru',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Almaty'});
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const validUrl = value => /^https?:\/\//i.test(value || '') ? esc(value) : '';
+const title = item => item?.name || '+' + item?.phone;
+const missed = item => item.kind==='call' && ['missed','no_answer','busy','cancelled','rejected'].includes(item.status);
+const time = ts => ts ? date.format(Number(ts)) : '';
 
-export function openMetaInbox({ baseUrl, getToken }) {
-  const existing = document.getElementById('wa-meta-inbox');
-  if (existing) return;
-  const dialog = document.createElement('dialog');
-  dialog.id = 'wa-meta-inbox';
-  dialog.setAttribute('aria-labelledby', 'wa-meta-inbox-title');
-  dialog.style.cssText = 'width:min(850px,94vw);max-height:90dvh;padding:20px;border:1px solid var(--b1);border-radius:12px;background:var(--bg2);color:var(--t1)';
-  dialog.innerHTML = `
-    <header style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <h2 id="wa-meta-inbox-title" style="margin:0;font-size:18px">WhatsApp · +7 707 332‑03‑17</h2>
-      <button type="button" class="btn btn-sm" data-close aria-label="Закрыть">×</button>
-    </header>
-    <p data-notice role="status" style="min-height:1.4em;margin:8px 0"></p>
-    <label>Переписка <select data-chats aria-label="Номер собеседника"></select></label>
-    <button type="button" class="btn btn-sm" data-refresh>Обновить</button>
-    <div data-messages role="log" aria-label="Сообщения" style="height:min(48dvh,440px);overflow:auto;margin:12px 0;padding:8px;border:1px solid var(--b1);border-radius:8px"></div>
-    <form data-send style="display:flex;gap:8px;align-items:end">
-      <textarea rows="2" required maxlength="4096" name="text" aria-label="Сообщение" placeholder="Сообщение" style="flex:1;min-width:0;resize:vertical"></textarea>
-      <button class="btn btn-sm btn-primary" disabled>Отправить</button>
-    </form>`;
-  document.body.append(dialog);
-  dialog.showModal();
-
-  const find = selector => dialog.querySelector(selector);
-  const notice = find('[data-notice]');
-  const chats = find('[data-chats]');
-  const messages = find('[data-messages]');
-  const form = find('[data-send]');
-  const send = form.querySelector('button');
-  let rendered = '';
-  let busy = false;
-  let loading = false;
-
-  async function api(path, body) {
-    const response = await fetch(`${baseUrl}/api/wa/meta-inbox/${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/json' },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Не удалось загрузить WhatsApp.');
-    return result;
+export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCall}) {
+  const parent=list.parentElement;
+  parent.classList.add('pllato-inbox');
+  const style=document.createElement('style');
+  style.textContent=`.pllato-inbox #chats-list{flex:0 0 min(360px,40%)!important}.pllato-inbox #chat-thread{min-width:0!important}.pi-bar{padding:12px;border-bottom:1px solid var(--b1);display:grid;gap:8px}.pi-bar input,.pi-bar select,.pi-compose textarea,.pi-compose select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--b1);border-radius:6px;color:var(--t1);background:var(--bg2);font:inherit}.pi-list{overflow:auto;flex:1;min-height:0}.pi-item{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--b1);padding:12px;color:var(--t1);background:transparent;cursor:pointer;font:inherit}.pi-item:hover,.pi-item[aria-selected=true]{background:var(--acbg)}.pi-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pi-muted{color:var(--t3);font-size:11px}.pi-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}.pi-tag{font-size:11px;color:#b45309;font-weight:600}.pi-head{padding:12px 16px;border-bottom:1px solid var(--b1);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.pi-actions{display:flex;flex-wrap:wrap;gap:5px}.pi-history{flex:1;min-height:0;overflow:auto;padding:12px;background:var(--bg1)}.pi-event{width:fit-content;max-width:88%;margin:7px 0;padding:8px 12px;border-radius:8px;background:var(--bg2);border:1px solid var(--b1);overflow-wrap:anywhere}.pi-event.out{margin-left:auto;background:var(--acbg)}.pi-event.call{margin-inline:auto;text-align:center;background:var(--bg2);border:1px solid var(--b1)}.pi-event.missed{border-color:#d97706;color:#b45309}.pi-text{white-space:pre-wrap;margin:5px 0}.pi-compose{padding:9px 12px;border-top:1px solid var(--b1);display:grid;gap:7px}.pi-compose form{display:flex;align-items:end;gap:8px}.pi-compose textarea{resize:vertical;min-height:44px;max-height:140px}.pi-notice{font-size:12px;color:var(--t3);padding:0 12px}.pi-back{display:none}.pi-empty{margin:auto;text-align:center;color:var(--t3);padding:20px}.pi-history audio{max-width:100%}@media(max-width:760px){.pllato-inbox{height:calc(100dvh - 200px)!important;min-height:350px!important;gap:0!important}.pllato-inbox #chats-list{flex:1!important;width:100%}.pllato-inbox #chat-thread{display:none!important}.pllato-inbox.pi-open #chats-list{display:none!important}.pllato-inbox.pi-open #chat-thread{display:flex!important;width:100%}.pllato-inbox .pi-back{display:inline-block}}`;
+  document.head.append(style);
+  list.innerHTML=`<div class="pi-bar"><div class="pi-row"><strong>WhatsApp Pllato · 0317</strong><button class="btn btn-sm" data-switch>Другие линии</button></div><input data-search type="search" placeholder="Имя или телефон" aria-label="Поиск клиента"><select data-filter aria-label="Фильтр"><option value="all">Все клиенты</option><option value="unanswered">Ждут ответа</option><option value="missedPending">Пропущенные звонки</option><option value="failed">Ошибки доставки</option></select><div class="pi-row"><span class="pi-muted" data-count></span><button class="btn btn-sm" data-refresh>Обновить</button></div></div><div class="pi-list" data-list></div><div class="pi-notice" data-list-error role="status"></div>`;
+  thread.innerHTML='<div class="pi-empty">Выберите клиента, чтобы увидеть историю общения.</div>';
+  const $=selector=>list.querySelector(selector);
+  let active=true, items=[], selected='', events=[], older=false, loadingList=false, loadingThread=false, sending=false, queryTimer, listVersion=0, threadVersion=0;
+  let templateList=null;
+  const drafts=new Map();
+  function attached(){return active&&list.isConnected&&thread.isConnected;}
+  async function api(path,body){
+    const r=await fetch(`${baseUrl}/api/wa/meta-inbox/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${await getToken()}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+    const data=await r.json(); if(!r.ok)throw Error(data.error||`HTTP ${r.status}`);return data;
   }
-
-  async function refresh() {
-    if (loading || busy || !dialog.open || document.hidden) return;
-    loading = true;
-    try {
-      const { items } = await api('chats');
-      if (!dialog.open) return;
-      const selected = chats.value;
-      chats.replaceChildren(...items.map(chat => new Option(`+${chat.phone}`, chat.phone)));
-      if (items.some(chat => chat.phone === selected)) chats.value = selected;
-      send.disabled = !chats.value;
-      if (!chats.value) {
-        messages.textContent = 'Переписка появится после первого сообщения клиента на этот номер.';
-        return;
-      }
-      const phone = chats.value;
-      const thread = await api(`messages?phone=${encodeURIComponent(phone)}`);
-      if (phone !== chats.value || !dialog.open) return;
-      const signature = JSON.stringify([phone, thread.items]);
-      if (rendered === signature) return;
-      const nearEnd = rendered === '' || messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
-      rendered = signature;
-      const rows = thread.items.map(item => {
-        const article = document.createElement('article');
-        article.style.cssText = 'width:fit-content;max-width:88%;margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--bg3)';
-        if (item.direction === 'out') {
-          article.style.marginLeft = 'auto';
-          article.style.background = 'var(--acbg)';
-        }
-        const text = document.createElement('div');
-        text.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere';
-        text.textContent = item.text;
-        const meta = document.createElement('small');
-        meta.textContent = [dateFormat.format(item.ts), STATUS[item.status]].filter(Boolean).join(' · ');
-        article.append(text, meta);
-        return article;
-      });
-      messages.replaceChildren(...rows);
-      if (nearEnd) messages.scrollTop = messages.scrollHeight;
-    } catch (error) {
-      notice.textContent = error.message;
-    } finally {
-      loading = false;
-    }
+  function drawList(){
+    const filter=$('[data-filter]').value;
+    const view=items.filter(i=>filter==='all'||(filter==='failed'?i.status==='failed':i[filter]));
+    $('[data-count]').textContent=`${view.length} клиентов · ${items.filter(i=>i.unanswered||i.missedPending).length} требуют внимания`;
+    const el=$('[data-list]'), scroll=el.scrollTop;
+    el.innerHTML=view.map(i=>`<button class="pi-item" data-phone="${esc(i.phone)}" aria-selected="${selected===i.phone}"><div class="pi-row"><strong>${esc(title(i))}</strong><span class="pi-muted">${esc(time(i.ts))}</span></div><div class="pi-preview">${esc(i.kind==='call'?`${i.preview}: ${STATUS[i.status]||i.status||''}`:(i.direction==='out'?'Вы: ':'')+(i.preview||'Вложение'))}</div><div class="pi-row"><span class="pi-muted">${esc(i.channel)}${i.name?' · +'+esc(i.phone):''}</span><span class="pi-tag">${i.missedPending?'Пропущен ':''}${i.unanswered?'Ждёт ответа':''}${i.status==='failed'?' Не доставлено':''}</span></div></button>`).join('')||'<div class="pi-empty">Ничего не найдено</div>';
+    el.scrollTop=scroll;
   }
-
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (busy || !chats.value) return;
-    busy = true;
-    send.disabled = true;
-    chats.disabled = true;
-    try {
-      await api('send', { phone: chats.value, text: form.elements.text.value });
-      form.reset();
-      notice.textContent = 'Сообщение принято Meta.';
-    } catch (error) {
-      notice.textContent = error.message;
-    } finally {
-      busy = false;
-      chats.disabled = false;
-      send.disabled = !chats.value;
-      await refresh();
+  async function refreshList(){
+    if(!attached()||document.hidden||loadingList)return;
+    const version=++listVersion,q=$('[data-search]').value.trim();loadingList=true;
+    try{const data=await api('communication?q='+encodeURIComponent(q));if(!attached()||version!==listVersion)return;items=data.items||[];drawList();$('[data-list-error]').textContent='';}
+    catch(e){if(attached())$('[data-list-error]').textContent=e.message;}
+    finally{loadingList=false;if(attached()&&q!==$('[data-search]').value.trim())void refreshList();}
+  }
+  function drawEvents(scrollMode){
+    const el=thread.querySelector('[data-history]');if(!el)return;
+    const atEnd=el.scrollHeight-el.scrollTop-el.clientHeight<70,oldHeight=el.scrollHeight,oldTop=el.scrollTop;
+    let day=''; const html=[];
+    for(const i of events){
+      const d=time(i.ts).split(',')[0];if(d!==day){day=d;html.push(`<div class="pi-muted" style="text-align:center;margin:12px">${esc(day)}</div>`);}
+      const call=i.kind==='call';const author=i.author||(i.direction==='in'?(items.find(x=>x.phone===selected)?.name||'Клиент'):'Pllato · автор не указан');
+      html.push(`<article class="pi-event ${call?'call':''} ${missed(i)?'missed':''} ${i.direction==='out'?'out':''}"><small class="pi-muted">${esc(i.channel)} · ${esc(author)}</small><div class="pi-text">${esc(call?`${i.direction==='in'?'Входящий':'Исходящий'} звонок · ${STATUS[i.status]||i.status||'Статус неизвестен'}${i.duration?' · '+i.duration+' сек.':''}`:i.text||'Вложение')}</div>${validUrl(i.recording)?`<audio controls preload="none" src="${validUrl(i.recording)}"></audio>`:''}${validUrl(i.media)?`<a href="${validUrl(i.media)}" target="_blank" rel="noopener">Открыть вложение</a>`:''}<div class="pi-muted">${esc(time(i.ts))}${!call&&i.status?' · '+esc(STATUS[i.status]||i.status):''}</div></article>`);
     }
-  });
-  chats.addEventListener('change', () => {
-    form.reset();
-    rendered = '';
-    messages.replaceChildren();
-    void refresh();
-  });
-  find('[data-close]').addEventListener('click', () => dialog.close());
-  find('[data-refresh]').addEventListener('click', () => { notice.textContent = ''; void refresh(); });
-  const timer = setInterval(refresh, 8000);
-  dialog.addEventListener('close', () => { clearInterval(timer); dialog.remove(); }, { once: true });
-  void refresh();
+    if(el.querySelector('audio:not([paused])')&&Array.from(el.querySelectorAll('audio')).some(a=>!a.paused)&&scrollMode!=='older')return;
+    const content=(older?'<button class="btn btn-sm" data-older>Загрузить предыдущие события</button>':'')+html.join('');
+    if(el.dataset.signature===content)return;el.dataset.signature=content;el.innerHTML=content||'<div class="pi-empty">История пока пуста</div>';
+    el.querySelector('[data-older]')?.addEventListener('click',()=>refreshThread('older'));
+    if(scrollMode==='older')el.scrollTop=oldTop+el.scrollHeight-oldHeight;else if(scrollMode==='initial'||atEnd)el.scrollTop=el.scrollHeight;
+  }
+  async function refreshThread(mode='poll'){
+    if(!attached()||!selected||loadingThread||sending||document.hidden)return;
+    const phone=selected,version=++threadVersion;loadingThread=true;
+    try{
+      const before=mode==='older'?`&before=${events[0]?.ts||''}&beforeId=${encodeURIComponent(events[0]?.id||'')}`:'';
+      const r=await api(`timeline?phone=${encodeURIComponent(phone)}${before}`);
+      if(!attached()||phone!==selected||version!==threadVersion)return;
+      const merged=new Map((mode==='initial'?[]:events).map(e=>[e.id,e]));for(const i of r.items||[])merged.set(i.id,i);
+      events=[...merged.values()].sort((a,b)=>a.ts-b.ts||a.id.localeCompare(b.id));
+      if(mode!=='poll'||events.length<=200)older=!!r.hasMore;drawEvents(mode);
+      const latest=events.filter(i=>i.kind==='message'&&i.channel==='WhatsApp · 0317'&&i.direction==='in').at(-1);
+      const open=latest&&Date.now()-latest.ts<86400000;
+      const state=thread.querySelector('[data-window]');if(state)state.textContent=open?'Можно ответить обычным сообщением':'Окно WhatsApp закрыто. Выберите одобренный шаблон.';
+      thread.querySelector('[data-text]').disabled=!open;thread.querySelector('[data-send]').disabled=!open;
+    }catch(e){const notice=thread.querySelector('[data-error]');if(notice&&phone===selected)notice.textContent=e.message;}
+    finally{loadingThread=false;if(attached()&&selected!==phone)void refreshThread('initial');}
+  }
+  async function sendMessage(body){
+    if(sending||!selected)return;const phone=selected; sending=true;
+    const notice=thread.querySelector('[data-error]');notice.textContent='Отправляем…';
+    try{await api('send',{phone,...body});drafts.delete(phone);if(selected===phone){thread.querySelector('[data-text]').value='';notice.textContent='Принято WhatsApp';}}
+    catch(e){notice.textContent=e.message;}
+    finally{sending=false;void refreshThread();void refreshList();}
+  }
+  function select(phone){
+    if(sending)return;if(phone===selected){parent.classList.add('pi-open');return;}const previous=thread.querySelector('[data-text]');if(selected&&previous)drafts.set(selected,previous.value);
+    selected=phone;events=[];older=false;const item=items.find(i=>i.phone===phone);if(!item)return;parent.classList.add('pi-open');drawList();
+    thread.innerHTML=`<div class="pi-head"><div><button class="btn btn-sm pi-back" data-back>← Клиенты</button><strong>${esc(title(item))}</strong><div class="pi-muted">+${esc(phone)} · Алматы</div></div><div class="pi-actions">${item.deal_id?'<button class="btn btn-sm" data-deal>Сделка</button>':''}<button class="btn btn-sm" data-call>Позвонить</button><button class="btn btn-sm" data-handled>Обработано</button></div></div><div class="pi-history" data-history><div class="pi-empty">Загрузка истории…</div></div><div class="pi-compose"><div class="pi-muted" data-window></div><form data-form><textarea data-text rows="2" placeholder="Сообщение в WhatsApp · 0317" maxlength="4096" disabled></textarea><button class="btn btn-primary" data-send disabled>Отправить</button></form><div class="pi-actions"><button class="btn btn-sm" data-templates>Шаблоны WhatsApp</button></div><div data-template-box></div><div class="pi-notice" data-error role="status"></div></div>`;
+    const find=s=>thread.querySelector(s);find('[data-text]').value=drafts.get(phone)||'';
+    find('[data-back]')?.addEventListener('click',()=>parent.classList.remove('pi-open'));
+    find('[data-deal]')?.addEventListener('click',()=>onDeal(item.deal_id));
+    find('[data-call]').onclick=()=>onCall({phone:'+'+phone,dealId:item.deal_id,contactName:item.name});
+    find('[data-handled]').onclick=async()=>{try{await api('handled?phone='+encodeURIComponent(phone),{ts:Math.max(item.ts,...events.map(e=>e.ts))});find('[data-error]').textContent='Отмечено как обработанное';void refreshList();}catch(e){find('[data-error]').textContent=e.message;}};
+    find('[data-form]').onsubmit=e=>{e.preventDefault();const text=find('[data-text]').value.trim();if(text&&!find('[data-text]').disabled)void sendMessage({text});};
+    find('[data-templates]').onclick=async()=>{
+      const box=find('[data-template-box]');if(box.childNodes.length){box.replaceChildren();return;}
+      try{templateList=templateList||((await api('templates')).templates||[]).filter(t=>t.approved);if(phone!==selected)return;
+        box.innerHTML=templateList.map((t,i)=>`<button class="btn btn-sm" data-template="${i}" title="${esc(t.text)}">${esc(t.label)}</button>`).join(' ')||'Нет одобренных шаблонов';
+        box.querySelectorAll('[data-template]').forEach(btn=>btn.onclick=()=>{const t=templateList[Number(btn.dataset.template)];if(confirm('Отправить клиенту шаблон?\n\n'+t.text))void sendMessage({template:t.name,text:t.text});});
+      }catch(e){find('[data-error]').textContent=e.message;}
+    };
+    void refreshThread('initial');
+  }
+  $('[data-list]').addEventListener('click',e=>{const button=e.target.closest('[data-phone]');if(button)select(button.dataset.phone);});
+  $('[data-filter]').onchange=drawList;$('[data-search]').oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(refreshList,300);};
+  $('[data-refresh]').onclick=()=>{void refreshList();void refreshThread();};$('[data-switch]').onclick=onClose;
+  const listTimer=setInterval(()=>{if(attached())void refreshList();else dispose();},30000);
+  const threadTimer=setInterval(()=>{if(attached())void refreshThread();else dispose();},10000);
+  function dispose(){active=false;clearInterval(listTimer);clearInterval(threadTimer);clearTimeout(queryTimer);style.remove();parent.classList.remove('pllato-inbox','pi-open');}
+  void refreshList();return dispose;
 }

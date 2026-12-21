@@ -32,7 +32,7 @@
   // Для Meta-лидов это особенно опасно: старый код использовал отсутствующий
   // bitrixId и показывал «сохранено», хотя запись уходила в deal_null/deal_.
   // При выпуске новой team.html одновременно обновить team-build.json.
-  const TEAM_APP_BUILD = '2026-11-26.callback-calendar-v8';
+  const TEAM_APP_BUILD = '2026-12-21.pllato-communication-v1';
   window.__TEAM_APP_BUILD__ = TEAM_APP_BUILD;
   let teamAppReloading = false;
 
@@ -21905,7 +21905,8 @@ async function renderChats(el) {
   });
   await ensureUsersLoaded();
   if (chatsState.tab === 'whatsapp') {
-    await loadAndRenderWaChats();
+    if (window.currentUser?.role === 'admin') await openPllatoMetaInbox();
+    else await loadAndRenderWaChats();
   } else if (chatsState.tab === 'group') {
     // Унифицированный «Сотрудники» — секции WhatsApp + Команда в одной левой
     // панели, единый thread справа адаптируется под тип выбранного чата.
@@ -22290,6 +22291,8 @@ function openCreateTeamDmModal() {
 }
 
 function stopWaChatsPolling() {
+  chatsState.metaInboxDispose?.();
+  chatsState.metaInboxDispose = null;
   if (chatsState.waListPollTimer) { clearInterval(chatsState.waListPollTimer); chatsState.waListPollTimer = null; }
   if (chatsState.waMsgsPollTimer) { clearInterval(chatsState.waMsgsPollTimer); chatsState.waMsgsPollTimer = null; }
 }
@@ -22493,8 +22496,16 @@ async function openOpenlinesSession(sessionId) {
 // ═════════════════════════════════════════════════════════════════════════
 
 async function openPllatoMetaInbox() {
-  const { openMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261207');
-  openMetaInbox({ baseUrl: WORKER_BASE_URL, getToken: () => fbAuth.currentUser.getIdToken() });
+  const list = document.getElementById('chats-list');
+  const thread = document.getElementById('chat-thread');
+  if (!list || !thread) return;
+  stopWaChatsPolling();
+  chatsState.waSelectedChatId = null;
+  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221');
+  if (!list.isConnected || chatsState.tab !== 'whatsapp') return;
+  chatsState.metaInboxDispose = mountMetaInbox({ list, thread, baseUrl: WORKER_BASE_URL,
+    getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall,
+    onClose: () => { stopWaChatsPolling(); thread.innerHTML = '<div style="margin:auto;color:var(--t3)">Выберите чат слева</div>'; loadAndRenderWaChats(); } });
 }
 
 async function loadAndRenderWaChats({ silent = false } = {}) {
@@ -22528,6 +22539,7 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
+    if (!listEl.isConnected || chatsState.metaInboxDispose) return;
     const label = listEl.querySelector('[data-wa-inbox-label]');
     if (label) label.hidden = !data.allowedInstance;
     if (data.allowedInstance && chatsState.waSelectedChatId
@@ -22540,6 +22552,7 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
       .sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
     renderWaChatsList();
   } catch (e) {
+    if (chatsState.metaInboxDispose || !listEl.isConnected) return;
     const scroll = listEl.querySelector('#wa-list-scroll') || listEl;
     scroll.innerHTML = `<div style="padding:14px;color:var(--rd);font-size:12px">Ошибка: ${escapeHtml(e.message)}</div>`;
   }
