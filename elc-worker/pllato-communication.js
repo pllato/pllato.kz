@@ -25,15 +25,17 @@ export async function ensureCommunicationSchema(db) {
 export async function communicationList(db, query, filter = 'all', page = 0) {
   const offset = Math.max(0,Math.min(1000000,parseInt(page,10)||0))*200;
   const q = String(query || '').trim().slice(0,100).toLowerCase();
-  const titleCase=q.replace(/(^|\s)\S/g,c=>c.toUpperCase());
-  // These are local persisted events. No polling of either WhatsApp provider.
-  const {results} = await db.prepare(`WITH events AS (
+  const digits = normalize(q);
+  // Both queries only read persisted CRM records. Join contacts in memory to
+  // avoid a quadratic D1 scan of a materialized chat/name cross product.
+  const [events,contacts] = await Promise.all([
+    db.prepare(`WITH events AS (
     SELECT phone,ts,substr(text,1,180) AS preview,direction,'message' AS kind,'WhatsApp · 0317' AS channel,
       coalesce(d.status,'') AS status FROM wa_meta_inbox_messages m LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id
     UNION ALL SELECT phone,ts,'Звонок WhatsApp','in','call','WhatsApp · 0317',CASE WHEN phase='ringing' AND ts<unixepoch('now')*1000-120000 THEN 'unresolved' ELSE phase END FROM wa_inbox_calls
     UNION ALL SELECT ${canonical('phone')},last_message_at,substr(last_message_text,1,180),
       CASE WHEN last_message_from='me' THEN 'out' ELSE 'in' END,'message','WhatsApp · архив',
-      CASE WHEN last_message_text LIKE '%Сообщение не синхронизировано%' THEN 'unsynced' ELSE '' END
+      CASE WHEN instr(coalesce(last_message_text,''),'Сообщение не синхронизировано')>0 THEN 'unsynced' ELSE '' END
       FROM wa_chats WHERE instance_id=? AND is_group=0 AND last_message_at IS NOT NULL
     UNION ALL SELECT ${canonical('l.phone')},unixepoch(l.started_at)*1000,'Звонок',l.direction,'call','IP-телефония',${callStatus('l')}
       FROM call_log l WHERE ${callScope('l')}
@@ -46,25 +48,28 @@ export async function communicationList(db, query, filter = 'all', page = 0) {
       max(CASE WHEN kind='call' AND direction='in' AND status IN ${MISSED} THEN ts ELSE 0 END) AS missed,
       max(CASE WHEN kind='call' AND status='connected' THEN ts ELSE 0 END) AS connected
     FROM latest GROUP BY phone
-  ), names AS (
-    SELECT ${canonical("CASE WHEN json_valid(c.phones) THEN coalesce(json_extract(c.phones,'$[0].value'),json_extract(c.phones,'$[0].VALUE'),json_extract(c.phones,'$[0]')) END")} AS phone,
-      trim(coalesce(c.name,'')||' '||coalesce(c.last_name,'')) AS name,d.id AS deal_id,
-      row_number() OVER(PARTITION BY ${canonical("CASE WHEN json_valid(c.phones) THEN coalesce(json_extract(c.phones,'$[0].value'),json_extract(c.phones,'$[0].VALUE'),json_extract(c.phones,'$[0]')) END")} ORDER BY d.closed ASC,d.bitrix_date_create DESC) AS rn
-    FROM deals d JOIN contacts c ON c.id=d.contact_id WHERE d.pipeline_id=? AND d.archived=0
-  ), conversations AS (SELECT l.phone,l.ts,l.preview,l.direction,l.kind,l.channel,l.status,n.name,n.deal_id,
-      a.incoming,a.outgoing,a.missed,a.connected,coalesce(h.ts,0) AS handled,
-      a.incoming>max(a.outgoing,coalesce(h.ts,0)) AS unanswered,
-      a.missed>max(a.connected,a.outgoing,coalesce(h.ts,0)) AS missedPending,
-      l.status='failed' AND l.ts>coalesce(h.ts,0) AS failedPending
-    FROM latest l JOIN activity a ON a.phone=l.phone LEFT JOIN names n ON n.phone=l.phone AND n.rn=1
-    LEFT JOIN wa_pllato_inbox_handled h ON h.phone=l.phone WHERE l.rn=1
-    AND (?='' OR instr(lower(coalesce(n.name,'')),?)>0 OR instr(coalesce(n.name,''),?)>0 OR instr(coalesce(n.name,''),?)>0 OR instr(l.phone,?)>0)
-  ) SELECT *,count(*) OVER() AS total, sum(CASE WHEN unanswered OR missedPending OR failedPending THEN 1 ELSE 0 END) OVER() AS attention
-    FROM conversations WHERE length(phone) BETWEEN 7 AND 15 AND substr(phone,1,1) BETWEEN '1' AND '9'
-      AND phone NOT GLOB '*[^0-9]*' AND (?='all' OR (?='unanswered' AND unanswered) OR (?='missedPending' AND missedPending) OR (?='failed' AND failedPending))
-    ORDER BY ts DESC,phone LIMIT 200 OFFSET ?`).bind(PLLATO_TECH_INSTANCE,LINE,PIPELINE,q,q,titleCase,q.toUpperCase(),normalize(q)||q,filter,filter,filter,filter,offset).all();
-  return {items:results.map(({total,attention,...r})=>({...r,unanswered:!!r.unanswered,missedPending:!!r.missedPending,failedPending:!!r.failedPending})),
-    total:results[0]?.total||0,attention:results[0]?.attention||0};
+  ) SELECT l.phone,l.ts,l.preview,l.direction,l.kind,l.channel,l.status,
+      a.incoming,a.outgoing,a.missed,a.connected,coalesce(h.ts,0) AS handled
+    FROM latest l JOIN activity a ON a.phone=l.phone LEFT JOIN wa_pllato_inbox_handled h ON h.phone=l.phone
+    WHERE l.rn=1 ORDER BY l.ts DESC,l.phone`).bind(PLLATO_TECH_INSTANCE,LINE).all(),
+    db.prepare(`SELECT c.phones,trim(coalesce(c.name,'')||' '||coalesce(c.last_name,'')) AS name,d.id AS deal_id
+      FROM deals d INDEXED BY idx_deals_pipeline_stage JOIN contacts c ON c.id=d.contact_id
+      WHERE d.pipeline_id=? AND d.archived=0 ORDER BY d.closed ASC,d.bitrix_date_create DESC`).bind(PIPELINE).all(),
+  ]);
+  const names = new Map();
+  for (const contact of contacts.results) {
+    let phones;
+    try { phones=JSON.parse(contact.phones||'[]'); } catch { continue; }
+    if (!Array.isArray(phones)) continue;
+    for(const value of phones){const phone=normalize(typeof value==='string'?value:value?.value??value?.VALUE);if(phone&&!names.has(phone))names.set(phone,{name:contact.name,deal_id:contact.deal_id});}
+  }
+  const rows=events.results.filter(r=>/^[1-9]\d{6,14}$/.test(r.phone)).map(r=>({...r,...names.get(r.phone),
+    unanswered:r.incoming>Math.max(r.outgoing,r.handled),
+    missedPending:r.missed>Math.max(r.connected,r.outgoing,r.handled),
+    failedPending:r.status==='failed'&&r.ts>r.handled,
+  })).filter(r=>!q||r.name?.toLowerCase().includes(q)||digits&&r.phone.includes(digits))
+    .filter(r=>filter==='all'||(filter==='failed'?r.failedPending:r[filter]===true));
+  return {items:rows.slice(offset,offset+200),total:rows.length,attention:rows.filter(r=>r.unanswered||r.missedPending||r.failedPending).length};
 }
 
 export async function communicationThread(db, phone, before, beforeId) {
