@@ -1,5 +1,5 @@
 import { metaGraph, validMetaSignature } from './wa-meta-test.js';
-import { communicationList, communicationThread, ensureCommunicationSchema } from './pllato-communication.js';
+import { communicationList, communicationThread, communicationRevision, ensureCommunicationSchema } from './pllato-communication.js';
 
 const PHONE_ID = '1456458850891178';
 const WABA_ID = '4476428785970438';
@@ -150,12 +150,22 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   const token = env.WA_META_INBOX_ACCESS_TOKEN;
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
-  if (['communication','timeline','handled'].includes(route)) {
+  if (['communication','timeline','handled','seen','revision'].includes(route)) {
     await ensureSchema(env.DB);
-    if (route === 'communication' && request.method === 'GET') return json(await communicationList(env.DB,url.searchParams.get('q'),url.searchParams.get('filter')||'all',url.searchParams.get('page')),200,request);
+    const uid=guard.me.canonicalUid||guard.me.firebaseUid||guard.me.email||'';
+    if (route==='revision' && request.method==='GET') return json({revision:await communicationRevision(env.DB,uid)},200,request);
+    if (route === 'communication' && request.method === 'GET') return json(await communicationList(env.DB,url.searchParams.get('q'),url.searchParams.get('filter')||'all',url.searchParams.get('page'),uid),200,request);
     const phone=url.searchParams.get('phone') || '';
     if (!PHONE_PATTERN.test(phone)) return json({error:'Некорректный номер.'},400,request);
     if (route==='timeline' && request.method==='GET') return json(await communicationThread(env.DB,phone,url.searchParams.get('before'),url.searchParams.get('beforeId')),200,request);
+    if (route==='seen' && request.method==='POST') {
+      if(!uid)return json({error:'Пользователь не определён.'},403,request);
+      const body=await request.json();
+      const ts=Number(body.ts);
+      if (!Number.isSafeInteger(ts) || ts<0 || ts>Date.now()+60000) return json({error:'Некорректное время.'},400,request);
+      await env.DB.prepare('INSERT INTO wa_pllato_inbox_reads(uid,phone,ts) VALUES (?,?,?) ON CONFLICT(uid,phone) DO UPDATE SET ts=max(ts,excluded.ts)').bind(uid,phone,ts).run();
+      return json({ok:true},200,request);
+    }
     if (route==='handled' && request.method==='POST') {
       const body=await request.json();
       const ts=Number(body.ts);

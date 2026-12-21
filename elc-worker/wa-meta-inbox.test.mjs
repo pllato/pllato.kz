@@ -11,7 +11,7 @@ const envSecrets = {
   WA_META_INBOX_ACCESS_TOKEN: 'test-access-token',
 };
 const allow = {
-  requireAdmin: async () => ({ me: { role: 'admin' } }),
+  requireAdmin: async () => ({ me: { role: 'admin', canonicalUid: 'admin-a' } }),
   json: (body, status) => Response.json(body, { status }),
 };
 
@@ -244,4 +244,21 @@ test('communication workspace isolates Pllato, includes missed and archived even
   const second=await (await handleMetaInbox(request('communication?page=1'),env,allow)).json();
   assert.equal(first.total,203);assert.equal(first.items.length,200);assert.equal(second.items.length,3);assert.equal(second.items.find(i=>i.phone==='77030000000').unanswered,false);
   const waiting=await (await handleMetaInbox(request('communication?filter=unanswered'),env,allow)).json();assert.equal(waiting.total,201);
+  // Unread state is per viewer and independent from the shared handling queue.
+  const unreadBefore=await (await handleMetaInbox(request('communication?filter=unread&q='+phone),env,allow)).json();
+  assert.equal(unreadBefore.items[0].unreadCount,5);
+  await DB.prepare('ALTER TABLE call_log ADD COLUMN ended_at TEXT').run();
+  const initialRevision=(await (await handleMetaInbox(request('revision'),env,allow)).json()).revision;
+  const seen=await handleMetaInbox(request('seen?phone='+phone,{method:'POST',body:JSON.stringify({ts:now+2000})}),env,allow);
+  assert.equal(seen.status,200);
+  const read=await (await handleMetaInbox(request('communication?filter=unread&q='+phone),env,allow)).json();assert.equal(read.total,0);
+  const otherViewer={...allow,requireAdmin:async()=>({me:{role:'admin',canonicalUid:'admin-b'}})};
+  const other=await (await handleMetaInbox(request('communication?filter=unread&q='+phone),env,otherViewer)).json();assert.equal(other.items[0].unreadCount,5);
+  assert.notEqual((await (await handleMetaInbox(request('revision'),env,allow)).json()).revision,initialRevision);
+  // A replied-to or handled chat still has its own per-user unread marker.
+  await DB.prepare("INSERT INTO wa_meta_inbox_messages VALUES('fresh',?,'in','Снова входящее',?)").bind(phone,now+3000).run();
+  const fresh=await (await handleMetaInbox(request('communication?filter=unread'),env,allow)).json();
+  assert.equal(fresh.items[0].phone,phone);assert.equal(fresh.items[0].unreadCount,1);
+  const afterNew=await (await handleMetaInbox(request('communication?filter=unread&q='+phone),env,allow)).json();assert.equal(afterNew.total,1);
+
 });
