@@ -30,7 +30,7 @@ function fakeD1() {
     prepare(sql) {
       function bind(...args) {
         return {
-          run: async () => sqlite.prepare(sql).run(...args),
+          run: async () => {const result=sqlite.prepare(sql).run(...args);return {...result,meta:{changes:result.changes}};},
           batchRun: () => /^SELECT/i.test(sql.trim()) ? {results:sqlite.prepare(sql).all(...args)} : sqlite.prepare(sql).run(...args),
           first: async () => sqlite.prepare(sql).get(...args),
           all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
@@ -261,4 +261,40 @@ test('communication workspace isolates Pllato, includes missed and archived even
   assert.equal(fresh.items[0].phone,phone);assert.equal(fresh.items[0].unreadCount,1);
   const afterNew=await (await handleMetaInbox(request('communication?filter=unread&q='+phone),env,allow)).json();assert.equal(afterNew.total,1);
 
+});
+
+test('production inbound WhatsApp creates one new deal, preserves existing numbers and appears unread', async () => {
+  const {ensureMetaInboundDeal}=await import('./wa-meta-leads.js');
+  const DB=fakeD1(), env={...envSecrets,DB};
+  const now=Date.now(), timestamp=String(Math.floor(now/1000));
+  for (const sql of [
+    'CREATE TABLE contacts(id TEXT PRIMARY KEY,name,last_name,phones,source_description,bitrix_date_create,bitrix_date_modify)',
+    'CREATE TABLE deals(id TEXT PRIMARY KEY,title,pipeline_id,stage_id,responsible_uid,contact_id,source_description,closed,bitrix_id,bitrix_date_create,bitrix_date_modify,stage_changed_at,custom_fields,archived DEFAULT 0)',
+    'CREATE INDEX idx_deals_pipeline_stage ON deals(pipeline_id)',
+    'CREATE INDEX idx_deals_contact ON deals(contact_id)',
+    'CREATE TABLE pipelines(id,name,is_active)',
+    "INSERT INTO pipelines VALUES('pipeline_r22lrm','Pllato Старт',1)",
+    'CREATE TABLE call_log(id,phone,direction,started_at,ended_at,status,sip_line_id,deal_id,contact_id)',
+    'CREATE TABLE wa_chats(id,phone,last_message_at,last_message_text,last_message_from,instance_id,is_group)',
+    `INSERT INTO contacts VALUES('legacy','Старый','Клиент','[{"value":"8 (701) 234-56-78"}]',NULL,NULL,NULL)`,
+    "INSERT INTO deals(id,title,pipeline_id,contact_id,closed,bitrix_date_modify) VALUES('existing','Старый клиент','pipeline_r22lrm','legacy',0,'2026-12-01')"
+  ]) await DB.prepare(sql).run();
+  let notifications=0;
+  const deps={getFirstStageId:async()=> 'new',assignLeadManagers:async()=>({leadUid:'manager',kepUid:'closer'}),
+    resolveInboundResponsibleUid:async()=>null,ensureStageChangedAtColumn:async()=>{},logStageEvent:async()=>{},
+    notifyPllatoStartNewLead:async()=>{notifications++;}};
+  const onInbound=(env,message)=>ensureMetaInboundDeal(env,message,deps);
+  const other='77019876543';
+  const message=(id,from)=>({id,from,timestamp,type:'text',text:{body:'Здравствуйте'}});
+  const body=payload([message('existing-message',phone),message('new-message',other)]);
+  body.entry[0].changes[0].value.contacts=[{wa_id:other,profile:{name:'Новый Клиент'}}];
+  for(let i=0;i<2;i++) assert.equal((await handleMetaInbox(eventRequest(body),env,{...allow,onInbound})).status,200);
+  const rows=(await DB.prepare('SELECT id,title,stage_id,responsible_uid,source_description FROM deals ORDER BY id').all()).results;
+  assert.equal(rows.length,2); assert.equal(notifications,1);
+  assert.equal(rows[0].title,'WhatsApp: Новый Клиент'); assert.equal(rows[0].stage_id,'new'); assert.equal(rows[0].responsible_uid,'manager');
+  const listing=await handleMetaInbox(request('communication?filter=unread'),env,allow);
+  const {items}=await listing.json();
+  assert.equal(items.find(item=>item.phone===other).unreadCount,1);
+  assert.equal(items.find(item=>item.phone===other).deal_id,rows[0].id);
+  assert.equal((await DB.prepare('SELECT count(*) AS n FROM contacts').first()).n,2);
 });
