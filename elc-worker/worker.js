@@ -8,6 +8,7 @@ import {handleAstanaAdmissions,ASTANA_PIPELINE,astanaAllowed,astanaEditTargetAll
 import {handleCalendarUpcoming} from './calendar-upcoming.js';
 import { META_TEST, isMetaTestChat, handleMetaTest, sendMetaTest, ensureMetaTestSchema } from './wa-meta-test.js';
 import { handleMetaConversation, handleMetaInbox, ingestMetaInbox, incomingFeed } from './wa-meta-inbox.js';
+import { ensureMetaInboundDeal } from './wa-meta-leads.js';
 export { HRWhatsApp } from './hr-whatsapp.js';
 import {waDeliveryStatus,WaChannelUnavailable} from './wa-delivery-status.js';
 import {writtenPlacement} from './written-placement.js';
@@ -5046,6 +5047,11 @@ async function getWaChannel(env, channelId) {
 
 async function getWaChannelByInstance(env, instanceId) {
   return await env.DB.prepare("SELECT * FROM wa_channels WHERE id_instance = ? LIMIT 1").bind(String(instanceId)).first();
+}
+
+async function createPllatoMetaInboundDeal(env, message) {
+  return ensureMetaInboundDeal(env,message,{getFirstStageId,assignLeadManagers,resolveInboundResponsibleUid,
+    ensureStageChangedAtColumn,logStageEvent,notifyPllatoStartNewLead});
 }
 
 // Найти / создать contact по phone (нормализованному).
@@ -13194,7 +13200,7 @@ export default {
       return handleCfSchemaDelete(request, env, cfItemMatch[1], cfItemMatch[2]);
     }
 
-    if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: ingestMetaInbox });
+    if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: (env, body) => ingestMetaInbox(env, body, createPllatoMetaInboundDeal) });
     if (path === '/api/wa/incoming' && request.method === 'GET') {
       const auth = await requireAuthFlexible(request, env);
       if (auth.error) return json({error:auth.error}, auth.status, request);
@@ -13207,7 +13213,7 @@ export default {
       response.headers.set('Cache-Control', 'private, no-store');
       return response;
     }
-    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json });
+    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json, onInbound: createPllatoMetaInboundDeal });
     const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|templates|send)$/);
     if (dealMeta && request.method === (dealMeta[2] === 'send' ? 'POST' : 'GET')) {
       return handleDealMetaConversation(request, env, dealMeta[1], dealMeta[2]);

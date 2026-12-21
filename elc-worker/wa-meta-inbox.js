@@ -79,15 +79,20 @@ export function inboxEvents(body, field = 'messages') {
     .map(change => change.value);
 }
 
-export async function ingestMetaInbox(env, body) {
+export async function ingestMetaInbox(env, body, onInbound) {
   const db = env.DB;
   const changes = [];
+  const inbound = new Map();
   for (const event of inboxEvents(body)) {
     for (const m of event.messages || []) {
       const ts = Number(m.timestamp) * 1000;
       if (!PHONE_PATTERN.test(m.from) || !m.id || !Number.isSafeInteger(ts) || ts <= 0) continue;
       const text = m.type === 'text' ? m.text?.body : 'Получено сообщение с вложением';
       changes.push(saveMessage(db, m.id, m.from, 'in', String(text || '').slice(0, 4096), ts));
+      const prior = inbound.get(m.from);
+      const name = event.contacts?.find(c=>c.wa_id===m.from)?.profile?.name;
+      if (!prior || ts < prior.ts) inbound.set(m.from, {id:m.id,phone:m.from,ts,latestTs:Math.max(ts,prior?.latestTs || 0),name:name || prior?.name});
+      else { prior.latestTs = Math.max(prior.latestTs,ts); prior.name ||= name; }
     }
     for (const delivery of event.statuses || []) {
       const rank = DELIVERY_RANK[delivery.status];
@@ -115,9 +120,12 @@ export async function ingestMetaInbox(env, body) {
   for (let offset = 0; offset < changes.length; offset += 50) {
     await db.batch(changes.slice(offset, offset + 50));
   }
+  if (onInbound) {
+    for (const message of inbound.values()) await onInbound(env, message);
+  }
 }
 
-export async function handleMetaInbox(request, env, { requireAdmin, json }) {
+export async function handleMetaInbox(request, env, { requireAdmin, json, onInbound }) {
   const url = new URL(request.url);
   const route = url.pathname.split('/').pop();
   if (route === 'webhook') {
@@ -142,7 +150,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
     let body;
     try { body = JSON.parse(new TextDecoder().decode(raw)); }
     catch { return new Response('Invalid JSON', { status: 400 }); }
-    await ingestMetaInbox(env, body);
+    await ingestMetaInbox(env, body, onInbound);
     return new Response('EVENT_RECEIVED');
   }
 
