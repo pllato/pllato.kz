@@ -15,6 +15,7 @@ export function watchIncoming(user, base, openDeal) {
     header,article>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
     header{padding:6px 14px;position:sticky;top:0;background:white;border-bottom:1px solid #edf1f7}
     article{padding:12px 14px;border-bottom:1px solid #edf1f7;overflow-wrap:anywhere}
+    .pipeline{display:block;color:#44588d;font-size:12px;font-weight:650;margin-bottom:5px}
     b{color:#007859} .hot b{color:#b63717}
     small,time{font-size:12px;color:#53647a}
     p{margin:5px 0;white-space:pre-line}
@@ -24,7 +25,7 @@ export function watchIncoming(user, base, openDeal) {
     @media(max-width:760px){:host{top:auto;bottom:calc(78px + env(safe-area-inset-bottom));right:12px;display:flex;flex-direction:column-reverse}section{margin:0 0 6px;max-height:55dvh}}
   </style>
   <button id="count" aria-expanded="false" aria-live="polite"></button>
-  <section hidden aria-label="Входящие Pllato"><header><strong>Входящие · за сутки</strong><button aria-label="Свернуть">✕</button></header><main></main></section>`;
+  <section hidden aria-label="Входящие по воронкам"><header><strong>Входящие · за сутки</strong><button aria-label="Свернуть">✕</button></header><main></main></section>`;
   host.hidden = true;
   document.body.append(host);
   const count = root.querySelector('#count'), panel = root.querySelector('section'), main = root.querySelector('main');
@@ -44,7 +45,7 @@ export function watchIncoming(user, base, openDeal) {
     const groups = new Map();
     for (const e of items) {
       if (seen[e.key]) continue;
-      const id = e.kind==='message' ? e.phone : e.key;
+      const id = e.kind==='message' && e.phone ? JSON.stringify([e.pipelineId,e.phone,e.dealId]) : e.key;
       if (!groups.has(id)) groups.set(id,[]);
       groups.get(id).push(e);
     }
@@ -55,6 +56,7 @@ export function watchIncoming(user, base, openDeal) {
     const hot = e => ['missed','ringing'].includes(e.kind);
     count.classList.toggle('hot',rows.some(([e])=>hot(e)));
     count.textContent = first.kind==='ringing' ? '☎ Входящий звонок' : 'Входящие · '+rows.length;
+    count.title = [...new Set(rows.map(([e])=>e.pipelineName))].join(', ');
     const signature = JSON.stringify(rows);
     if (previous === signature) return;
     previous = signature;
@@ -62,17 +64,18 @@ export function watchIncoming(user, base, openDeal) {
     for (const group of rows) {
       const e = group[0], card = document.createElement('article');
       card.classList.toggle('hot',hot(e));
-      card.innerHTML = '<div><b></b><time></time></div><p></p><small></small><div><button>Открыть сделку</button><a>Позвонить</a><button title="Скрыть у меня на этом устройстве">Просмотрено</button></div>';
+      card.innerHTML = '<span class="pipeline"></span><div><b></b><time></time></div><p></p><small></small><div><button>Открыть сделку</button><a>Позвонить</a><button title="Скрыть у меня на этом устройстве">Просмотрено</button></div>';
+      card.querySelector('.pipeline').textContent = e.pipelineName || '';
       card.querySelector('b').textContent = labels[e.kind]+(group.length>1?' · '+group.length:'');
       card.querySelector('time').textContent = new Date(e.ts).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
       card.querySelector('p').textContent = [e.title,e.preview].filter(Boolean).join('\n');
-      card.querySelector('small').textContent = e.channel+' · +'+e.phone;
+      card.querySelector('small').textContent = [e.channel,e.phone && '+'+e.phone].filter(Boolean).join(' · ');
       const [open,ack] = card.querySelectorAll('button');
       open.hidden = !e.dealId;
       open.onclick = () => { expand(false); openDeal(e.dealId); };
       const link = card.querySelector('a');
       link.href = 'tel:+'+e.phone;
-      link.hidden = e.kind==='ringing'||e.kind==='message' && !!e.dealId;
+      link.hidden = !e.phone || e.kind==='ringing'||e.kind==='message' && !!e.dealId;
       ack.onclick = () => {
         for (const row of group) seen[row.key]=row.ts;
         for (const key in seen) if (seen[key]<Date.now()-86400000) delete seen[key];
@@ -88,7 +91,7 @@ export function watchIncoming(user, base, openDeal) {
     try {
       const token = await user.getIdToken();
       const response = await fetch(base+'/api/wa/incoming',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(12000)});
-      if (!response.ok) { if ([401,403].includes(response.status)) host.hidden=true; return; }
+      if (!response.ok) { if ([401,403].includes(response.status)) { items=[]; draw(); main.replaceChildren(); } return; }
       const data = await response.json();
       if (stopped) return;
       const known = new Set(items.map(e=>e.key));

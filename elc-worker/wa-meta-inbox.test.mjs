@@ -167,15 +167,32 @@ test('Pllato feed scopes messages and phone calls, clears replies and handles la
   for(const sql of [
     'CREATE TABLE deals(id,title,contact_id,pipeline_id,closed,archived,bitrix_date_create,responsible_uid)',
     'CREATE TABLE contacts(id,phones)',
-    'CREATE TABLE call_log(id,direction,phone,started_at,deal_id,status)',
+    'CREATE TABLE call_log(id,direction,phone,started_at,deal_id,status,contact_id)',
+    'CREATE TABLE pipelines(id,name,is_active)',
+    "INSERT INTO pipelines VALUES('pipeline_r22lrm','Pllato Старт',1),('other','Other',1)",
+    'CREATE TABLE wa_channels(id_instance,active,default_pipeline_id)',
+    'CREATE TABLE wa_chats(id,phone,last_message_at,last_message_text,deal_id,contact_id,instance_id,last_message_from,is_group)',
     "INSERT INTO deals VALUES('deal_1','Test','c','pipeline_r22lrm',0,0,NULL,'owner')",
     `INSERT INTO contacts VALUES('c','[{"value":"+7 701 234 56 78"}]')`,
-    `INSERT INTO call_log VALUES(1,'in','${phone}','${new Date(now).toISOString()}','deal_1','missed')`
+    `INSERT INTO call_log VALUES(1,'in','${phone}','${new Date(now).toISOString()}','deal_1','missed','c')`
   ]) await DB.prepare(sql).run();
-  const feed=(uid='owner')=>incomingFeed(DB,{role:'agent'},{where:' AND responsible_uid=?',params:[uid]},n=>n.replace(/\D/g,''),now);
+  const feed=(uid='owner')=>incomingFeed(DB,['pipeline_r22lrm'],{where:' AND responsible_uid=?',params:[uid]},n=>n.replace(/\D/g,''),now);
   const m={id:'in',from:phone,timestamp,type:'text',text:{body:'Тест'}};
   await ingestMetaInbox({DB},payload([m,m]));
-  assert.equal((await feed('other')).length,0);
+  const limited=await feed('other');
+  assert.equal(limited.length,2);
+  assert.ok(limited.every(e=>!e.preview && !e.phone && !e.dealId));
+  const team=ids=>incomingFeed(DB,ids,{where:'',params:[]},n=>String(n||'').replace(/\D/g,''),now);
+  assert.deepEqual(await team(['other']),[]);
+  await DB.prepare("INSERT INTO wa_channels VALUES('i',1,'other')").run();
+  await DB.prepare("INSERT INTO deals VALUES('deal_2','Other','c','other',0,0,NULL,'other')").run();
+  await DB.prepare("INSERT INTO wa_chats VALUES('chat',?,?,'Other message','deal_2','c','i','them',0)").bind(phone,now).run();
+  await DB.prepare("INSERT INTO call_log VALUES(2,'in',?,?,'deal_2','ringing','c'),(3,'in',?,?,NULL,'missed','c')").bind(phone,new Date(now).toISOString(),phone,new Date(now).toISOString()).run();
+  const other=await team(['other']);
+  assert.equal(other.length,2);
+  assert.ok(other.every(e=>e.pipelineName==='Other' && e.dealId==='deal_2'));
+  assert.equal((await team(['other','pipeline_r22lrm'])).length,4);
+  assert.deepEqual(await team([]),[]);
   assert.deepEqual((await feed()).map(e=>e.kind).sort(),['message','missed']);
   await DB.prepare("INSERT INTO wa_meta_inbox_messages VALUES('out',?,'out','reply',?)").bind(phone,now+1).run();
   assert.equal((await feed()).length,1);

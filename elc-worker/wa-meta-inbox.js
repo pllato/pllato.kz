@@ -247,65 +247,103 @@ export async function handleMetaConversation(request, env, {
 }
 
 const indexedCallLogs = new WeakSet();
-export async function incomingFeed(db, me, access, normalize, now = Date.now()) {
-  const pipeline = 'pipeline_r22lrm';
-  const allowed = me.orgPerms?.pipelineIds;
-  if (Array.isArray(allowed) && !allowed.includes(pipeline)) return [];
-  await ensureSchema(db);
+export async function incomingFeed(db, teams, access, normalize, now = Date.now(), greenScope={sql:'',params:[]}) {
+  if (!teams.length) return [];
+  const {results} = await db.prepare('SELECT id,name FROM pipelines WHERE is_active=1 AND id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(teams)).all();
+  const names = new Map(results.map(p=>[p.id,p.name]));
+  if (!names.size) return [];
+  const meta = 'pipeline_r22lrm';
+  const scope = JSON.stringify([...names.keys()]);
   if (!indexedCallLogs.has(db)) {
     await db.prepare("CREATE INDEX IF NOT EXISTS call_incoming_recent ON call_log(direction,started_at DESC)").run();
     indexedCallLogs.add(db);
   }
   const since = now - 86400000;
-  const [messages, calls, sip] = await db.batch([
-    db.prepare(`SELECT id,phone,ts,substr(text,1,140) AS preview FROM wa_meta_inbox_messages m
-      WHERE ts>=? AND direction='in' AND NOT EXISTS (
-        SELECT 1 FROM wa_meta_inbox_messages r WHERE r.phone=m.phone AND r.ts>m.ts AND r.direction='out'
-        AND NOT EXISTS (SELECT 1 FROM wa_meta_inbox_delivery d WHERE d.id=r.id AND d.status='failed'))
-      ORDER BY ts DESC LIMIT 200`).bind(since),
-    db.prepare('SELECT id,phone,ts,phase FROM wa_inbox_calls WHERE ts>=? ORDER BY ts DESC LIMIT 100').bind(since),
-    db.prepare(`SELECT id,phone,started_at,deal_id,status FROM call_log
-      WHERE direction='in' AND started_at>=? ORDER BY started_at DESC LIMIT 200`).bind(new Date(since).toISOString())
+  const events = [];
+  if (names.has(meta)) {
+    await ensureSchema(db);
+    const [messages,calls] = await db.batch([
+      db.prepare(`SELECT id,phone,ts,substr(text,1,140) AS preview FROM wa_meta_inbox_messages m
+        WHERE ts>=? AND direction='in' AND NOT EXISTS (
+          SELECT 1 FROM wa_meta_inbox_messages r WHERE r.phone=m.phone AND r.ts>m.ts AND r.direction='out'
+          AND NOT EXISTS (SELECT 1 FROM wa_meta_inbox_delivery d WHERE d.id=r.id AND d.status='failed'))
+        ORDER BY ts DESC LIMIT 200`).bind(since),
+      db.prepare('SELECT id,phone,ts,phase FROM wa_inbox_calls WHERE ts>=? ORDER BY ts DESC LIMIT 100').bind(since)
+    ]);
+    events.push(...messages.results.map(m=>({...m,pipeline:meta,kind:'message',source:'wa'})),
+      ...calls.results.map(c=>({...c,pipeline:meta,kind:c.phase,source:'call'})));
+  }
+  // Unlinked calls can only be routed by a contact if all its current deals
+  // agree on one pipeline. Never infer the tenant from the viewer's permissions.
+  const [sip,green] = await db.batch([
+    db.prepare(`SELECT l.id,l.phone,l.started_at,l.status,l.deal_id,l.contact_id,
+        CASE WHEN l.deal_id IS NOT NULL AND l.deal_id!='' THEN d.pipeline_id ELSE
+          (SELECT MIN(pipeline_id) FROM deals WHERE contact_id=l.contact_id AND archived=0
+           HAVING COUNT(DISTINCT pipeline_id)=1) END AS pipeline
+      FROM call_log l LEFT JOIN deals d ON d.id=l.deal_id AND d.archived=0
+      WHERE l.direction='in' AND l.started_at>=? AND pipeline IN (SELECT value FROM json_each(?))
+      ORDER BY l.started_at DESC LIMIT 200`).bind(new Date(since).toISOString(),scope),
+    db.prepare(`SELECT w.rowid AS id,w.phone,w.last_message_at AS ts,substr(w.last_message_text,1,140) AS preview,
+        w.deal_id,w.contact_id,ch.default_pipeline_id AS pipeline
+      FROM wa_chats w JOIN wa_channels ch ON ch.id_instance=w.instance_id AND ch.active=1
+      LEFT JOIN deals d ON d.id=w.deal_id
+      WHERE w.last_message_at>=? AND w.last_message_from='them' AND w.is_group=0
+        AND ch.default_pipeline_id IN (SELECT value FROM json_each(?))
+        AND (d.id IS NULL OR d.pipeline_id=ch.default_pipeline_id)
+        ${greenScope.sql} ORDER BY w.last_message_at DESC LIMIT 200`).bind(since,scope,...greenScope.params)
   ]);
-  const events = [
-    ...messages.results.map(m=>({...m,kind:'message',source:'wa'})),
-    ...calls.results.map(c=>({...c,kind:c.phase,source:'call'})),
-    ...sip.results.map(c=>({...c,ts:Date.parse(c.started_at),phone:normalize(c.phone),source:'sip',
-      kind:['no_answer','missed','busy','cancelled','rejected'].includes(c.status) ? 'missed' :
-        ['ringing','connected'].includes(c.status) ? c.status : 'ended'}))
-  ].filter(e=>PHONE_PATTERN.test(e.phone) && e.ts>=since && e.ts<=now+60000);
+  for (const c of sip.results) {
+    const kind = ['no_answer','missed','busy','cancelled','rejected'].includes(c.status) ? 'missed' :
+      ['ringing','connected'].includes(c.status) ? c.status : 'ended';
+    events.push({...c,ts:Date.parse(c.started_at),phone:normalize(c.phone),source:'sip',kind});
+  }
+  for (const c of green.results) events.push({...c,id:c.id+':'+c.ts,phone:normalize(c.phone),source:'green',kind:'message'});
   if (!events.length) return [];
-  // Start with the scoped pipeline, never scan the whole contacts table.
-  const numbers = [...new Set(events.flatMap(e=>/^7\d{10}$/.test(e.phone)
-    ? [e.phone,'8'+e.phone.slice(1)] : [e.phone]))];
-  const {results} = await db.prepare(`WITH scoped AS (
-      SELECT id,contact_id,title,closed,bitrix_date_create FROM deals
-      WHERE pipeline_id=? AND archived=0${access.where}
-    ), candidates AS (
-      SELECT d.*, CASE WHEN json_valid(c.phones) THEN
-        coalesce(json_extract(c.phones,'$[0].value'),json_extract(c.phones,'$[0]')) END AS phone
-      FROM scoped d LEFT JOIN contacts c ON c.id=d.contact_id
-    )
-    SELECT id,title,phone FROM candidates WHERE id IN (SELECT value FROM json_each(?))
-      OR replace(replace(replace(replace(replace(phone,'+',''),' ',''),'-',''),'(',''),')','')
+
+  // A team alert does not grant access to another manager's restricted deal.
+  const numbers = [...new Set(events.filter(e=>e.pipeline===meta && !e.deal_id && !e.contact_id)
+    .flatMap(e=>/^7\d{10}$/.test(e.phone) ? [e.phone,'8'+e.phone.slice(1)] : [e.phone]))];
+  // Use indexed lookups for linked events. Phone matching belongs only
+  // to the Meta pipeline, never scan every deal in other teams.
+  const linkedIds = [...new Set(events.map(e=>e.deal_id).filter(Boolean))];
+  const contactIds = [...new Set(events.filter(e=>!e.deal_id).map(e=>e.contact_id).filter(Boolean))];
+  const rows = [];
+  if (linkedIds.length || contactIds.length) {
+    const linked = await db.prepare(`SELECT id,pipeline_id,title,contact_id,
+        CASE WHEN 1=1${access.where} THEN 1 ELSE 0 END AS readable
+      FROM deals WHERE archived=0 AND pipeline_id IN (SELECT value FROM json_each(?))
+        AND (id IN (SELECT value FROM json_each(?)) OR contact_id IN (SELECT value FROM json_each(?)))
+      ORDER BY closed ASC,bitrix_date_create DESC`)
+      .bind(...access.params,scope,JSON.stringify(linkedIds),JSON.stringify(contactIds)).all();
+    rows.push(...linked.results);
+  }
+  if (numbers.length) {
+    const matched = await db.prepare(`WITH candidates AS (
+        SELECT d.id,d.pipeline_id,d.title,d.contact_id,d.closed,d.bitrix_date_create,
+          CASE WHEN json_valid(c.phones) THEN coalesce(json_extract(c.phones,'$[0].value'),
+            json_extract(c.phones,'$[0].VALUE'),json_extract(c.phones,'$[0]')) END AS phone,
+          CASE WHEN 1=1${access.where} THEN 1 ELSE 0 END AS readable
+        FROM (SELECT * FROM deals WHERE archived=0 AND pipeline_id=?) d
+        LEFT JOIN (SELECT id AS cid,phones FROM contacts) c ON c.cid=d.contact_id
+      )
+      SELECT * FROM candidates WHERE replace(replace(replace(replace(replace(phone,'+',''),' ',''),'-',''),'(',''),')','')
         IN (SELECT value FROM json_each(?))
-    ORDER BY closed ASC,bitrix_date_create DESC`)
-    .bind(pipeline,...access.params,JSON.stringify(events.map(e=>e.deal_id).filter(Boolean)),
-      JSON.stringify(numbers)).all();
-  const byId = new Map(), byPhone = new Map();
-  for (const row of results) {
-    byId.set(row.id,row);
-    const phone = normalize(row.phone);
-    if (phone && !byPhone.has(phone)) byPhone.set(phone,row);
+      ORDER BY closed ASC,bitrix_date_create DESC`)
+      .bind(...access.params,meta,JSON.stringify(numbers)).all();
+    rows.push(...matched.results);
   }
   const output = [];
   for (const e of events.sort((a,b)=>b.ts-a.ts)) {
-    const deal = e.deal_id ? byId.get(e.deal_id) : byPhone.get(e.phone);
-    if (!deal && (me.role !== 'admin' || e.source === 'sip' || Array.isArray(allowed))) continue;
-    const kind = e.kind === 'ringing' && now-e.ts>90000 ? 'ended' : e.kind;
-    output.push({key:e.source+':'+e.id+':'+kind,kind,phone:e.phone,ts:e.ts,
-      channel:e.source==='sip'?'Телефония':'WhatsApp',preview:e.preview||'',
-      dealId:deal?.id || null,title:deal?.title || ''});
+    if (!names.has(e.pipeline) || !PHONE_PATTERN.test(e.phone) || !(e.ts>=since && e.ts<=now+60000)) continue;
+    const deal = rows.find(d=>d.pipeline_id===e.pipeline && (e.deal_id ? d.id===e.deal_id :
+      e.contact_id ? d.contact_id===e.contact_id : d.phone && normalize(d.phone)===e.phone));
+    const hidden = deal ? !deal.readable : !!(e.deal_id || e.contact_id);
+    const kind = e.kind==='ringing' && now-e.ts>90000 ? 'ended' : e.kind;
+    output.push({key:e.source+':'+e.id+':'+kind,kind,phone:hidden?'':e.phone,ts:e.ts,
+      pipelineId:e.pipeline,pipelineName:names.get(e.pipeline),
+      channel:e.source==='sip'?'Телефония':'WhatsApp',preview:hidden?'':e.preview||'',
+      dealId:hidden?null:deal?.id || null,title:hidden?'У ответственного менеджера':deal?.title || ''});
   }
   return output;
 }
