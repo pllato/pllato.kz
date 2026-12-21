@@ -1,3 +1,4 @@
+import {CONTRACT_NOTICE_PHONE,contractNoticeText,ensureContractNoticeSchema,drainContractNotices,sendMetaContractNotice,prepareContractNoticeTemplate} from './contract-sign-notice.js';
 import {ADMIN_SCALE_COLLECTION,handleAdminScale} from './admin-scale.js';
 import {notifyTask,taskRecipients,validateTaskSchedule,handleTaskReminders} from './chart-task-reminders.js';
 import {TASK_COMMENTS_COLLECTION,handleTaskDiscussion,handleTaskDiscussionSummaries,sharedTaskEditable} from './chart-task-discussion.js';
@@ -1297,6 +1298,7 @@ async function ensureContractsTables(env) {
   catch (_e) { /* колонка уже есть */ }
   try { await db.prepare(`CREATE INDEX IF NOT EXISTS idx_contracts_public_token ON contracts(public_token)`).run(); }
   catch (_e) { /* индекс уже есть */ }
+  await ensureContractNoticeSchema(db);
   contractsTablesReady = true;
 }
 
@@ -8800,7 +8802,19 @@ async function handle1cPullPayments(request, env, actor) {
   return result;
 }
 
+async function processContractSignNotices(env) {
+  await ensureContractsTables(env);
+  const db=requireStoreDb(env);
+  await prepareContractNoticeTemplate(env,db);
+  await drainContractNotices(db,row=>env.CONTRACT_OTP_META_ACCESS_TOKEN
+    ?sendMetaContractNotice(env,row)
+    :sendContractOtp(env,CONTRACT_NOTICE_PHONE,contractNoticeText(row)));
+}
+function scheduleContractSignNotices(env,ctx) {
+  ctx.waitUntil(processContractSignNotices(env).catch(error=>console.warn('[contract-notice]',error?.message)));
+}
 export default {
+  async scheduled(_controller,env,ctx) { scheduleContractSignNotices(env,ctx); },
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders(request, env) });
@@ -9255,7 +9269,9 @@ export default {
       if (request.method === "POST" && contractSignMatch) {
         await loadActorContext(request, env, { strictTeamCheck: true });
         try {
-          return json(request, env, await handleContractSignOwner(request, env, contractSignMatch[1]));
+          const result=await handleContractSignOwner(request, env, contractSignMatch[1]);
+          scheduleContractSignNotices(env,ctx);
+          return json(request,env,result);
         } catch (error) {
           throw publicSigningError(error);
         }
@@ -9292,7 +9308,9 @@ export default {
 
       const otpRoute = path.match(/^\/api\/sign\/(c\/)?([a-zA-Z0-9_-]+)\/otp\/(request|verify)$/);
       if (request.method === 'POST' && otpRoute) {
-        return json(request,env,await contractOtpRoute(request,env,otpRoute[2],!!otpRoute[1],otpRoute[3]));
+        const result=await contractOtpRoute(request,env,otpRoute[2],!!otpRoute[1],otpRoute[3]);
+        if(otpRoute[3]==='verify') scheduleContractSignNotices(env,ctx);
+        return json(request,env,result);
       }
 
       // Публичное скачивание подписи (.p7s) любой из сторон — по той же ссылке,
@@ -9332,7 +9350,9 @@ export default {
       }
       if (request.method === "POST" && signCMatch) {
         try {
-          return json(request, env, await handleSignPostByContract(request, env, signCMatch[1]));
+          const result=await handleSignPostByContract(request, env, signCMatch[1]);
+          scheduleContractSignNotices(env,ctx);
+          return json(request,env,result);
         } catch (error) {
           throw publicSigningError(error);
         }
@@ -9349,7 +9369,9 @@ export default {
       }
       if (request.method === "POST" && signTokenMatch) {
         try {
-          return json(request, env, await handleSignPost(request, env, signTokenMatch[1]));
+          const result=await handleSignPost(request, env, signTokenMatch[1]);
+          scheduleContractSignNotices(env,ctx);
+          return json(request,env,result);
         } catch (error) {
           throw publicSigningError(error);
         }
