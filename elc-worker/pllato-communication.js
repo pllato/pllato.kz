@@ -15,7 +15,8 @@ export async function ensureCommunicationSchema(db) {
   ]);
 }
 
-export async function communicationList(db, query) {
+export async function communicationList(db, query, filter = 'all', page = 0) {
+  const offset = Math.max(0,Math.min(1000000,parseInt(page,10)||0))*200;
   const q = String(query || '').trim().slice(0,100).toLowerCase();
   const titleCase=q.replace(/(^|\s)\S/g,c=>c.toUpperCase());
   // These are local persisted events. No polling of either WhatsApp provider.
@@ -24,7 +25,8 @@ export async function communicationList(db, query) {
       coalesce(d.status,'') AS status FROM wa_meta_inbox_messages m LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id
     UNION ALL SELECT phone,ts,'Звонок WhatsApp','in','call','WhatsApp · 0317',phase FROM wa_inbox_calls
     UNION ALL SELECT ${canonical('phone')},last_message_at,substr(last_message_text,1,180),
-      CASE WHEN last_message_from='me' THEN 'out' ELSE 'in' END,'message','WhatsApp · архив',''
+      CASE WHEN last_message_from='me' THEN 'out' ELSE 'in' END,'message','WhatsApp · архив',
+      CASE WHEN last_message_text LIKE '%Сообщение не синхронизировано%' THEN 'unsynced' ELSE '' END
       FROM wa_chats WHERE instance_id=? AND is_group=0 AND last_message_at IS NOT NULL
     UNION ALL SELECT ${canonical('phone')},unixepoch(started_at)*1000,'Звонок',direction,'call','IP-телефония',status
       FROM call_log WHERE (sip_line_id=? OR (sip_line_id IS NULL AND direction='in' AND deal_id IN (SELECT id FROM deals WHERE pipeline_id='pipeline_r22lrm')))
@@ -32,8 +34,8 @@ export async function communicationList(db, query) {
     SELECT *,row_number() OVER(PARTITION BY phone ORDER BY ts DESC,kind,channel,preview) AS rn FROM events
     WHERE phone!='' AND ts IS NOT NULL
   ), activity AS (
-    SELECT phone,max(CASE WHEN kind='message' AND direction='in' THEN ts ELSE 0 END) AS incoming,
-      max(CASE WHEN kind='message' AND direction='out' AND status!='failed' THEN ts ELSE 0 END) AS outgoing,
+    SELECT phone,max(CASE WHEN kind='message' AND direction='in' AND status!='unsynced' THEN ts ELSE 0 END) AS incoming,
+      max(CASE WHEN kind='message' AND direction='out' AND status NOT IN ('failed','unsynced') THEN ts ELSE 0 END) AS outgoing,
       max(CASE WHEN kind='call' AND direction='in' AND status IN ${MISSED} THEN ts ELSE 0 END) AS missed,
       max(CASE WHEN kind='call' AND status='connected' THEN ts ELSE 0 END) AS connected
     FROM latest GROUP BY phone
@@ -42,14 +44,20 @@ export async function communicationList(db, query) {
       trim(coalesce(c.name,'')||' '||coalesce(c.last_name,'')) AS name,d.id AS deal_id,
       row_number() OVER(PARTITION BY ${canonical("CASE WHEN json_valid(c.phones) THEN coalesce(json_extract(c.phones,'$[0].value'),json_extract(c.phones,'$[0].VALUE'),json_extract(c.phones,'$[0]')) END")} ORDER BY d.closed ASC,d.bitrix_date_create DESC) AS rn
     FROM deals d JOIN contacts c ON c.id=d.contact_id WHERE d.pipeline_id=? AND d.archived=0
-  ) SELECT l.phone,l.ts,l.preview,l.direction,l.kind,l.channel,l.status,n.name,n.deal_id,
-      a.incoming,a.outgoing,a.missed,a.connected,coalesce(h.ts,0) AS handled
+  ), conversations AS (SELECT l.phone,l.ts,l.preview,l.direction,l.kind,l.channel,l.status,n.name,n.deal_id,
+      a.incoming,a.outgoing,a.missed,a.connected,coalesce(h.ts,0) AS handled,
+      a.incoming>max(a.outgoing,coalesce(h.ts,0)) AS unanswered,
+      a.missed>max(a.connected,a.outgoing,coalesce(h.ts,0)) AS missedPending,
+      l.status='failed' AND l.ts>coalesce(h.ts,0) AS failedPending
     FROM latest l JOIN activity a ON a.phone=l.phone LEFT JOIN names n ON n.phone=l.phone AND n.rn=1
     LEFT JOIN wa_pllato_inbox_handled h ON h.phone=l.phone WHERE l.rn=1
     AND (?='' OR instr(lower(coalesce(n.name,'')),?)>0 OR instr(coalesce(n.name,''),?)>0 OR instr(coalesce(n.name,''),?)>0 OR instr(l.phone,?)>0)
-    ORDER BY l.ts DESC,l.phone LIMIT 1000`).bind(PLLATO_TECH_INSTANCE,LINE,PIPELINE,q,q,titleCase,q.toUpperCase(),normalize(q)||q).all();
-  return results.filter(r=>/^[1-9]\d{6,14}$/.test(r.phone)).map(r=>({...r,
-    unanswered:r.incoming>Math.max(r.outgoing,r.handled), missedPending:r.missed>Math.max(r.connected,r.outgoing,r.handled)}));
+  ) SELECT *,count(*) OVER() AS total, sum(CASE WHEN unanswered OR missedPending OR failedPending THEN 1 ELSE 0 END) OVER() AS attention
+    FROM conversations WHERE length(phone) BETWEEN 7 AND 15 AND substr(phone,1,1) BETWEEN '1' AND '9'
+      AND phone NOT GLOB '*[^0-9]*' AND (?='all' OR (?='unanswered' AND unanswered) OR (?='missedPending' AND missedPending) OR (?='failed' AND failedPending))
+    ORDER BY ts DESC,phone LIMIT 200 OFFSET ?`).bind(PLLATO_TECH_INSTANCE,LINE,PIPELINE,q,q,titleCase,q.toUpperCase(),normalize(q)||q,filter,filter,filter,filter,offset).all();
+  return {items:results.map(({total,attention,...r})=>({...r,unanswered:!!r.unanswered,missedPending:!!r.missedPending,failedPending:!!r.failedPending})),
+    total:results[0]?.total||0,attention:results[0]?.attention||0};
 }
 
 export async function communicationThread(db, phone, before, beforeId) {

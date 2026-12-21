@@ -12,11 +12,11 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
   const style=document.createElement('style');
   style.textContent=`.pllato-inbox #chats-list{flex:0 0 min(360px,40%)!important}.pllato-inbox #chat-thread{min-width:0!important}.pi-bar{padding:12px;border-bottom:1px solid var(--b1);display:grid;gap:8px}.pi-bar input,.pi-bar select,.pi-compose textarea,.pi-compose select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--b1);border-radius:6px;color:var(--t1);background:var(--bg2);font:inherit}.pi-list{overflow:auto;flex:1;min-height:0}.pi-item{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--b1);padding:12px;color:var(--t1);background:transparent;cursor:pointer;font:inherit}.pi-item:hover,.pi-item[aria-selected=true]{background:var(--acbg)}.pi-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pi-muted{color:var(--t3);font-size:11px}.pi-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}.pi-tag{font-size:11px;color:#b45309;font-weight:600}.pi-head{padding:12px 16px;border-bottom:1px solid var(--b1);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.pi-actions{display:flex;flex-wrap:wrap;gap:5px}.pi-history{flex:1;min-height:0;overflow:auto;padding:12px;background:var(--bg1)}.pi-event{width:fit-content;max-width:88%;margin:7px 0;padding:8px 12px;border-radius:8px;background:var(--bg2);border:1px solid var(--b1);overflow-wrap:anywhere}.pi-event.out{margin-left:auto;background:var(--acbg)}.pi-event.call{margin-inline:auto;text-align:center;background:var(--bg2);border:1px solid var(--b1)}.pi-event.missed{border-color:#d97706;color:#b45309}.pi-text{white-space:pre-wrap;margin:5px 0}.pi-compose{padding:9px 12px;border-top:1px solid var(--b1);display:grid;gap:7px}.pi-compose form{display:flex;align-items:end;gap:8px}.pi-compose textarea{resize:vertical;min-height:44px;max-height:140px}.pi-notice{font-size:12px;color:var(--t3);padding:0 12px}.pi-back{display:none}.pi-empty{margin:auto;text-align:center;color:var(--t3);padding:20px}.pi-history audio{max-width:100%}@media(max-width:760px){.pllato-inbox{height:calc(100dvh - 200px)!important;min-height:350px!important;gap:0!important}.pllato-inbox #chats-list{flex:1!important;width:100%}.pllato-inbox #chat-thread{display:none!important}.pllato-inbox.pi-open #chats-list{display:none!important}.pllato-inbox.pi-open #chat-thread{display:flex!important;width:100%}.pllato-inbox .pi-back{display:inline-block}}`;
   document.head.append(style);
-  list.innerHTML=`<div class="pi-bar"><div class="pi-row"><strong>WhatsApp Pllato · 0317</strong><button class="btn btn-sm" data-switch>Другие линии</button></div><input data-search type="search" placeholder="Имя или телефон" aria-label="Поиск клиента"><select data-filter aria-label="Фильтр"><option value="all">Все клиенты</option><option value="unanswered">Ждут ответа</option><option value="missedPending">Пропущенные звонки</option><option value="failed">Ошибки доставки</option></select><div class="pi-row"><span class="pi-muted" data-count></span><button class="btn btn-sm" data-refresh>Обновить</button></div></div><div class="pi-list" data-list></div><div class="pi-notice" data-list-error role="status"></div>`;
+  list.innerHTML=`<div class="pi-bar"><div class="pi-row"><strong>WhatsApp Pllato · 0317</strong><button class="btn btn-sm" data-switch>Другие линии</button></div><input data-search type="search" placeholder="Имя или телефон" aria-label="Поиск клиента"><select data-filter aria-label="Фильтр"><option value="all">Все клиенты</option><option value="unanswered">Ждут ответа</option><option value="missedPending">Пропущенные звонки</option><option value="failed">Ошибки доставки</option></select><div class="pi-row"><span class="pi-muted" data-count></span><button class="btn btn-sm" data-refresh>Обновить</button></div></div><div class="pi-list" data-list></div><div class="pi-bar pi-row" style="display:flex;border-top:1px solid var(--b1)"><button class="btn btn-sm" data-prev aria-label="Предыдущая страница">←</button><span class="pi-muted" data-page></span><button class="btn btn-sm" data-next aria-label="Следующая страница">→</button></div><div class="pi-notice" data-list-error role="status"></div>`;
   thread.innerHTML='<div class="pi-empty">Выберите клиента, чтобы увидеть историю общения.</div>';
   const $=selector=>list.querySelector(selector);
   let active=true, items=[], selected='', events=[], older=false, loadingList=false, loadingThread=false, sending=false, queryTimer, listVersion=0, threadVersion=0;
-  let templateList=null;
+  let templateList=null, page=0,total=0,attention=0;
   const drafts=new Map();
   function attached(){return active&&list.isConnected&&thread.isConnected;}
   async function api(path,body){
@@ -24,19 +24,20 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     const data=await r.json(); if(!r.ok)throw Error(data.error||`HTTP ${r.status}`);return data;
   }
   function drawList(){
-    const filter=$('[data-filter]').value;
-    const view=items.filter(i=>filter==='all'||(filter==='failed'?i.status==='failed':i[filter]));
-    $('[data-count]').textContent=`${view.length} клиентов · ${items.filter(i=>i.unanswered||i.missedPending).length} требуют внимания`;
+    const view=items;
+    $('[data-count]').textContent=`${total} клиентов · ${attention} требуют внимания`;
+    $('[data-page]').textContent=total?`${page*200+1}–${Math.min(total,(page+1)*200)} из ${total}`:'0 клиентов';
+    $('[data-prev]').disabled=page===0; $('[data-next]').disabled=(page+1)*200>=total;
     const el=$('[data-list]'), scroll=el.scrollTop;
-    el.innerHTML=view.map(i=>`<button class="pi-item" data-phone="${esc(i.phone)}" aria-selected="${selected===i.phone}"><div class="pi-row"><strong>${esc(title(i))}</strong><span class="pi-muted">${esc(time(i.ts))}</span></div><div class="pi-preview">${esc(i.kind==='call'?`${i.preview}: ${STATUS[i.status]||i.status||''}`:(i.direction==='out'?'Вы: ':'')+(i.preview||'Вложение'))}</div><div class="pi-row"><span class="pi-muted">${esc(i.channel)}${i.name?' · +'+esc(i.phone):''}</span><span class="pi-tag">${i.missedPending?'Пропущен ':''}${i.unanswered?'Ждёт ответа':''}${i.status==='failed'?' Не доставлено':''}</span></div></button>`).join('')||'<div class="pi-empty">Ничего не найдено</div>';
+    el.innerHTML=view.map(i=>`<button class="pi-item" data-phone="${esc(i.phone)}" aria-selected="${selected===i.phone}"><div class="pi-row"><strong>${esc(title(i))}</strong><span class="pi-muted">${esc(time(i.ts))}</span></div><div class="pi-preview">${esc(i.kind==='call'?`${i.preview}: ${STATUS[i.status]||i.status||''}`:(i.direction==='out'?'Вы: ':'')+(i.preview||'Вложение'))}</div><div class="pi-row"><span class="pi-muted">${esc(i.channel)}${i.name?' · +'+esc(i.phone):''}</span><span class="pi-tag">${i.missedPending?'Пропущен ':''}${i.unanswered?'Ждёт ответа':''}${i.failedPending?' Не доставлено':''}${i.status==='unsynced'?' Архив не синхронизирован':''}</span></div></button>`).join('')||'<div class="pi-empty">Ничего не найдено</div>';
     el.scrollTop=scroll;
   }
   async function refreshList(){
     if(!attached()||document.hidden||loadingList)return;
-    const version=++listVersion,q=$('[data-search]').value.trim();loadingList=true;
-    try{const data=await api('communication?q='+encodeURIComponent(q));if(!attached()||version!==listVersion)return;items=data.items||[];drawList();$('[data-list-error]').textContent='';}
+    const version=++listVersion,q=$('[data-search]').value.trim(),filter=$('[data-filter]').value,requestedPage=page;loadingList=true;
+    try{const data=await api('communication?q='+encodeURIComponent(q)+'&filter='+encodeURIComponent(filter)+'&page='+requestedPage);if(!attached()||version!==listVersion||page!==requestedPage||filter!==$('[data-filter]').value||q!==$('[data-search]').value.trim())return;items=data.items||[];total=data.total||0;attention=data.attention||0;if(!items.length&&page>0){page--;return;}drawList();$('[data-list-error]').textContent='';}
     catch(e){if(attached())$('[data-list-error]').textContent=e.message;}
-    finally{loadingList=false;if(attached()&&q!==$('[data-search]').value.trim())void refreshList();}
+    finally{loadingList=false;if(attached()&&(q!==$('[data-search]').value.trim()||filter!==$('[data-filter]').value||requestedPage!==page))void refreshList();}
   }
   function drawEvents(scrollMode){
     const el=thread.querySelector('[data-history]');if(!el)return;
@@ -97,7 +98,10 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     void refreshThread('initial');
   }
   $('[data-list]').addEventListener('click',e=>{const button=e.target.closest('[data-phone]');if(button)select(button.dataset.phone);});
-  $('[data-filter]').onchange=drawList;$('[data-search]').oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(refreshList,300);};
+  function resetList(){page=0;$('[data-list]').scrollTop=0;void refreshList();}
+  $('[data-filter]').onchange=resetList;$('[data-search]').oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(resetList,300);};
+  $('[data-prev]').onclick=()=>{if(page>0){page--;$('[data-list]').scrollTop=0;void refreshList();}};
+  $('[data-next]').onclick=()=>{if((page+1)*200<total){page++;$('[data-list]').scrollTop=0;void refreshList();}};
   $('[data-refresh]').onclick=()=>{void refreshList();void refreshThread();};$('[data-switch]').onclick=onClose;
   const listTimer=setInterval(()=>{if(attached())void refreshList();else dispose();},30000);
   const threadTimer=setInterval(()=>{if(attached())void refreshThread();else dispose();},10000);
