@@ -8,7 +8,7 @@ const OUT = path.join(ROOT, 'app');
 const FONT = 'Arial', SZ = 20; // 10pt
 const W = 9638; // ширина текста A4 при полях 2 см
 const runs = (s, o = {}) => s.split(/(<b>.*?<\/b>)/).filter(Boolean).map(t => t.startsWith('<b>') ? new D.TextRun({ text: t.slice(3, -4), bold: true, font: FONT, size: o.size || SZ }) : new D.TextRun({ text: t, bold: !!o.bold, font: FONT, size: o.size || SZ, color: o.color }));
-const para = (s, o = {}) => new D.Paragraph({ children: runs(s, o), alignment: o.align || D.AlignmentType.JUSTIFIED, spacing: { after: o.after ?? 80, before: o.before || 0, line: 264 }, indent: o.indent, keepNext: o.keepNext });
+const para = (s, o = {}) => new D.Paragraph({ heading: o.hd, children: runs(s, o), alignment: o.align || D.AlignmentType.JUSTIFIED, spacing: { after: o.after ?? 80, before: o.before || 0, line: 264 }, indent: o.indent, keepNext: o.keepNext });
 const cell = (s, w, o = {}) => new D.TableCell({ width: { size: w, type: D.WidthType.DXA }, shading: o.fill ? { type: D.ShadingType.CLEAR, color: 'auto', fill: o.fill } : undefined, margins: { top: 60, bottom: 60, left: 90, right: 90 }, children: [para(s, { align: o.r ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT, after: 0, bold: o.bold, size: o.size || 18 })] });
 const brd = { style: D.BorderStyle.SINGLE, size: 4, color: 'BFC7CF' };
 function table(b) {
@@ -25,9 +25,9 @@ const two = (L, R) => new D.Table({ layout: D.TableLayoutType.FIXED, width: { si
 const sig = (lbl, name, short) => [para(lbl, { bold: true, after: 40, align: D.AlignmentType.LEFT }), para(name, { after: 260, align: D.AlignmentType.LEFT }), para('_______________ / ' + short + ' /', { after: 20, align: D.AlignmentType.LEFT }), para('М.П.', { size: 16, color: '6B7B88', align: D.AlignmentType.LEFT })];
 const kids = [];
 for (const b of B) {
-  if (b.t === 'title') { kids.push(para(b.x, { bold: true, size: 30, align: D.AlignmentType.CENTER, after: 40 }), para(b.y, { bold: true, size: 22, align: D.AlignmentType.CENTER, after: 40 }), para(b.z, { size: 20, color: '4A5560', align: D.AlignmentType.CENTER, after: 200 })); }
+  if (b.t === 'title') { kids.push(para(b.x, { hd: D.HeadingLevel.TITLE, bold: true, size: 30, align: D.AlignmentType.CENTER, after: 40 }), para(b.y, { bold: true, size: 22, align: D.AlignmentType.CENTER, after: 40 }), para(b.z, { size: 20, color: '4A5560', align: D.AlignmentType.CENTER, after: 200 })); }
   else if (b.t === 'place') { kids.push(two([para(b.l, { align: D.AlignmentType.LEFT, after: 0 })], [para(b.r, { align: D.AlignmentType.RIGHT, after: 0 })])); kids.push(para('', { after: 120 })); }
-  else if (b.t === 'h') kids.push(para(b.x, { bold: true, size: 22, before: 180, after: 100, align: D.AlignmentType.LEFT, keepNext: true }));
+  else if (b.t === 'h') kids.push(para(b.x, { hd: D.HeadingLevel.HEADING_1, bold: true, size: 22, before: 180, after: 100, align: D.AlignmentType.LEFT, keepNext: true }));
   else if (b.t === 'sub') kids.push(para(b.x, { bold: true, before: 60, align: D.AlignmentType.LEFT, keepNext: true }));
   else if (b.t === 'cl') kids.push(new D.Paragraph({ children: [new D.TextRun({ text: b.n + '\t', bold: true, font: FONT, size: SZ }), ...runs(b.x)], alignment: D.AlignmentType.JUSTIFIED, tabStops: [{ type: D.TabStopType.LEFT, position: 680 }], indent: { left: 680, hanging: 680 }, spacing: { after: 80, line: 264 } }));
   else if (b.t === 'p') kids.push(para(b.x));
@@ -36,15 +36,15 @@ for (const b of B) {
   else if (b.t === 'ul') b.items.forEach(x => kids.push(new D.Paragraph({ children: [new D.TextRun({ text: '•\t', font: FONT, size: SZ }), ...runs(x)], alignment: D.AlignmentType.LEFT, tabStops: [{ type: D.TabStopType.LEFT, position: 340 }], indent: { left: 340, hanging: 340 }, spacing: { after: 50, line: 264 } })));
   else if (b.t === 'meta') kids.push(para(b.x, { size: 18, color: '8A4B00', align: D.AlignmentType.CENTER, after: 160 }));
   else if (b.t === 'req') { kids.push(two([para('Исполнитель', { bold: true, after: 40, align: D.AlignmentType.LEFT }), ...b.ex.map((x, i) => para(x, { bold: i === 0, after: 20, size: 18, align: D.AlignmentType.LEFT })), para('', { after: 260 }), para('_______________ / ' + b.exs + ' /', { after: 20, align: D.AlignmentType.LEFT }), para('М.П.', { size: 16, color: '6B7B88', align: D.AlignmentType.LEFT })], [para('Заказчик', { bold: true, after: 40, align: D.AlignmentType.LEFT }), ...b.cu.map((x, i) => para(x, { bold: i === 0, after: 20, size: 18, align: D.AlignmentType.LEFT })), para('', { after: 260 }), para('_______________ / ' + b.cus + ' /', { after: 20, align: D.AlignmentType.LEFT }), para('М.П.', { size: 16, color: '6B7B88', align: D.AlignmentType.LEFT })])); }
-  else if (b.t === 'apptitle') kids.push(para(b.k, { size: 18, color: '4A5560', align: D.AlignmentType.RIGHT, after: 120 }), para(b.x, { bold: true, size: 28, align: D.AlignmentType.CENTER, after: 40 }), para(b.y, { size: 20, color: '4A5560', align: D.AlignmentType.CENTER, after: 200 }));
-  else if (b.t === 'tzh') kids.push(para(b.x, { bold: true, size: 22, before: 160, after: 80, align: D.AlignmentType.LEFT, keepNext: true }));
-  else if (b.t === 'tzm') kids.push(para(b.m, { bold: true, after: 30, align: D.AlignmentType.LEFT, keepNext: true }), para(b.x, { after: 90 }));
+  else if (b.t === 'apptitle') kids.push(para(b.k, { size: 18, color: '4A5560', align: D.AlignmentType.RIGHT, after: 120 }), para(b.x, { hd: D.HeadingLevel.TITLE, bold: true, size: 28, align: D.AlignmentType.CENTER, after: 40 }), para(b.y, { size: 20, color: '4A5560', align: D.AlignmentType.CENTER, after: 200 }));
+  else if (b.t === 'tzh') kids.push(para(b.x, { hd: D.HeadingLevel.HEADING_2, bold: true, size: 22, before: 160, after: 80, align: D.AlignmentType.LEFT, keepNext: true }));
+  else if (b.t === 'tzm') kids.push(para(b.m, { hd: D.HeadingLevel.HEADING_3, bold: true, after: 30, align: D.AlignmentType.LEFT, keepNext: true }), para(b.x, { after: 90 }));
   else if (b.t === 'act') kids.push(para(b.x, { bold: true, align: D.AlignmentType.CENTER, after: 100 }), para(b.y, { after: 160 }));
   else if (b.t === 'signs2') { kids.push(para('', { after: 120 })); kids.push(two(sig('Исполнитель', b.ex, b.exs), sig('Заказчик', b.cu, b.cus))); }
 }
 const doc = new D.Document({
   creator: 'Pllato', title: TITLE,
-  styles: { default: { document: { run: { font: FONT, size: SZ } } } },
+  styles: { default: { document: { run: { font: FONT, size: SZ } }, title: { run: { font: FONT, color: '1B2229' } }, heading1: { run: { font: FONT, color: '1B2229', size: 22, bold: true } }, heading2: { run: { font: FONT, color: '1B2229', size: 22, bold: true } }, heading3: { run: { font: FONT, color: '1B2229', size: SZ, bold: true } } } },
   sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
     footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.RIGHT, children: [new D.TextRun({ text: DOCNAME + ' · стр. ', font: FONT, size: 16, color: '6B7B88' }), new D.TextRun({ children: [D.PageNumber.CURRENT], font: FONT, size: 16, color: '6B7B88' }), new D.TextRun({ text: ' из ', font: FONT, size: 16, color: '6B7B88' }), new D.TextRun({ children: [D.PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: '6B7B88' })] })] }) },
     children: kids }]

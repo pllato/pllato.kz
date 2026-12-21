@@ -157,4 +157,10 @@ function tzBody(B) {
   ]);
 }
 
-module.exports = { tzBody, TZDATE, NUM, B: [], OUTBASE: 'tz-azs-viktor', DOCNAME: 'ТЗ · ' + NUM, TITLE: 'ТЗ · ИП Эзау В. В.' };
+const B = [];
+B.push({ t: 'apptitle', k: `Приложение № 1 к Договору № ${NUM} от ${DATE}`, x: 'Техническое задание', y: `Система управления для ${CU.name} · редакция 1.0 от ${TZDATE}` });
+tzBody(B);
+B.push({ t: 'h', x: '6. Подписи Сторон' });
+B.push({ t: 'p', x: `Техническое задание является неотъемлемой частью Договора № ${NUM} от ${DATE} и подписывается Сторонами одновременно с ним.` });
+B.push({ t: 'signs2', exs: EX.short, cus: CU.short, ex: EX.name, cu: CU.name });
+module.exports = { tzBody, TZDATE, NUM, B, OUTBASE: 'tz-azs-viktor', DOCNAME: 'Приложение № 1 к Договору № ' + NUM + ' · Техническое задание', TITLE: 'Техническое задание · Приложение № 1 к Договору № ' + NUM };
