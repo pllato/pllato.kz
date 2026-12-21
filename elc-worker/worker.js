@@ -422,6 +422,32 @@ async function applyPipelineAccessConfig(env, structure, ids, basePipelineIds, v
   return Array.from(allowed);
 }
 
+// Team subscriptions are narrower than permission to browse every pipeline.
+function incomingTeams(me, structure, config, appSession) {
+  const ids = new Set([me.canonicalUid, me.firebaseUid, ...(me.matchUids || [])].filter(Boolean));
+  const allowed = me.orgPerms?.pipelineIds;
+  const teams = new Set();
+  if (!ids.size || me.userRecord?.active === 0) return [];
+  function visit(node) {
+    if (!node) return;
+    if (ids.has(node.headUid) || node.memberUids?.some(id => ids.has(id))) {
+      for (const id of node.permissions?.pipelineIds || []) teams.add(id);
+    }
+    for (const child of node.subDepartments || node.departments || []) visit(child);
+  }
+  for (const branch of structure?.branches || []) visit(branch);
+  if (appSession && Array.isArray(allowed)) for (const id of allowed) teams.add(id);
+  for (const [id, cfg] of Object.entries(config || {})) {
+    if (cfg?.accessMode === 'restricted') {
+      const member = cfg.accessMemberUids?.some(uid => ids.has(uid)) ||
+        cfg.accessNodeIds?.some(node => orgNodeContainsAnyUid(findOrgNodeById(structure,node), ids));
+      if (member) teams.add(id);
+      else teams.delete(id);
+    } else if (cfg?.viewAllMemberUids?.some(uid => ids.has(uid))) teams.add(id);
+  }
+  return [...teams].filter(id => allowed === null || allowed?.includes(id));
+}
+
 // ── Audit log helper ──────────────────────────────────────
 // Best-effort запись события (если падает — не блокируем основной запрос).
 async function auditLog(env, me, action, targetType, targetId, meta) {
@@ -13129,7 +13155,10 @@ export default {
       const auth = await requireAuthFlexible(request, env);
       if (auth.error) return json({error:auth.error}, auth.status, request);
       const me = await resolveCanonicalUser(env, auth.claims);
-      const items = await incomingFeed(env.DB, me, dealAccessSql(me), normalizeWaPhone);
+      const {results} = await env.DB.prepare("SELECT k,v FROM kv WHERE k IN ('org:structure','org:fieldConfig')").all();
+      const settings = Object.fromEntries(results.map(row => [row.k, JSON.parse(row.v)]));
+      const teams = incomingTeams(me, settings['org:structure'], settings['org:fieldConfig'], auth.claims.app_session);
+      const items = await incomingFeed(env.DB, teams, dealAccessSql(me), normalizeWaPhone, Date.now(), waInstanceFilter(me,'w.instance_id'));
       const response = json({items}, 200, request);
       response.headers.set('Cache-Control', 'private, no-store');
       return response;
