@@ -1,4 +1,4 @@
-const STATUS = {sent:'Отправлено',delivered:'Доставлено',read:'Прочитано',failed:'Ошибка доставки',missed:'Пропущен',no_answer:'Нет ответа',busy:'Занято',cancelled:'Отменён',rejected:'Отклонён',ringing:'Вызов',unresolved:'Исход звонка не зафиксирован',connected:'Разговор',ended:'Завершён',attempted:'Попытка звонка'};
+const STATUS = {sent:'Отправлено',delivered:'Доставлено',read:'Прочитано',failed:'Ошибка доставки',missed:'Пропущен',no_answer:'Нет ответа',busy:'Занято',cancelled:'Отменён',rejected:'Отклонён',ringing:'Вызов',unresolved:'Исход звонка не зафиксирован',answered_elsewhere:'Принят на другом устройстве',connected:'Разговор',ended:'Завершён',attempted:'Попытка звонка'};
 const date = new Intl.DateTimeFormat('ru',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Almaty'});
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const validUrl = value => /^https?:\/\//i.test(value || '') ? esc(value) : '';

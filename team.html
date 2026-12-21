@@ -32,7 +32,7 @@
   // Для Meta-лидов это особенно опасно: старый код использовал отсутствующий
   // bitrixId и показывал «сохранено», хотя запись уходила в deal_null/deal_.
   // При выпуске новой team.html одновременно обновить team-build.json.
-  const TEAM_APP_BUILD = '2026-12-21.pllato-inbox-unread-v1';
+  const TEAM_APP_BUILD = '2026-12-21.pllato-parallel-calls-v1';
   window.__TEAM_APP_BUILD__ = TEAM_APP_BUILD;
   let teamAppReloading = false;
 
@@ -11322,7 +11322,7 @@ async function loadTelephonyCalls() {
 
 function callStatusLabel(s) {
   return ({ connected:'Разговор', ringing:'Звонит', attempted:'Исходящий', missed:'Пропущен',
-    no_answer:'Нет ответа', busy:'Занято', cancelled:'Отменён', rejected:'Отклонён', failed:'Ошибка' })[s] || s || '—';
+    no_answer:'Нет ответа', answered_elsewhere:'Принят на другом устройстве', busy:'Занято', cancelled:'Отменён', rejected:'Отклонён', failed:'Ошибка' })[s] || s || '—';
 }
 
 async function updateMissedCallsBadge() {
@@ -22501,7 +22501,7 @@ async function openPllatoMetaInbox() {
   if (!list || !thread) return;
   stopWaChatsPolling();
   chatsState.waSelectedChatId = null;
-  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221-4');
+  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221-5');
   if (!list.isConnected || chatsState.tab !== 'whatsapp') return;
   chatsState.metaInboxDispose = mountMetaInbox({ list, thread, baseUrl: WORKER_BASE_URL,
     getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall,

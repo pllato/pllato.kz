@@ -42,7 +42,7 @@ export async function communicationList(db, query, filter = 'all', page = 0, uid
       CASE WHEN instr(coalesce(last_message_text,''),'Сообщение не синхронизировано')>0 THEN 'unsynced' ELSE '' END
       FROM wa_chats WHERE instance_id=? AND is_group=0 AND last_message_at IS NOT NULL
     UNION ALL SELECT ${canonical('l.phone')},unixepoch(l.started_at)*1000,'Звонок',l.direction,'call','IP-телефония',${callStatus('l')}
-      FROM call_log l WHERE ${callScope('l')}
+      FROM call_log l WHERE ${callScope('l')} AND coalesce(l.status,'')!='answered_elsewhere'
   ), latest AS (
     SELECT *,row_number() OVER(PARTITION BY phone ORDER BY ts DESC,kind,channel,preview) AS rn FROM events
     WHERE phone!='' AND ts IS NOT NULL
