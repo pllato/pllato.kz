@@ -2379,7 +2379,9 @@ async function handleCallEvent(request, env) {
         note: "note",
       })[k];
       if (!col) continue;
-      updates.push(`${col} = ?`);
+      if(col==='status' && ['ringing','missed','no_answer','cancelled','rejected'].includes(v)) {
+        updates.push("status = CASE WHEN status='answered_elsewhere' THEN status ELSE ? END");
+      } else updates.push(`${col} = ?`);
       vals.push(v);
     }
     if (!updates.length) return json({ ok: true, noop: true }, 200, request);
@@ -11494,7 +11496,17 @@ async function handleSipRecordingUpload(request, env) {
   await env.FILES.put(key,audio,{httpMetadata:{contentType:'audio/wav'},customMetadata:{phoneTail:phone.slice(-4),duration:String(duration)}});
   const {results:candidates}=await env.DB.prepare("SELECT * FROM call_log WHERE direction=? AND started_at BETWEEN ? AND ? AND (recording_url IS NULL OR recording_url='')")
     .bind(direction,new Date(Date.parse(startedAt)-120000).toISOString(),new Date(Date.parse(startedAt)+120000).toISOString()).all();
-  const recent=findRecordingCall(candidates,{phone,direction,startedAt});
+  // Parallel ringing generates cancelled browser legs when another device
+  // answers. A completed PBX recording is authoritative for that same invite.
+  const isPllatoAnswered = lineId === 'binotel-1918' && direction === 'in' && duration > 0;
+  const browserLegs = isPllatoAnswered ? candidates.filter(row => row.provider === 'sip-webrtc'
+    && normalPhone(row.phone) === normalPhone(phone)
+    && (!row.sip_line_id || row.sip_line_id === lineId)
+    && Math.abs(Date.parse(row.started_at) - Date.parse(startedAt)) <= 5000) : [];
+  const answeredElsewhere = browserLegs.filter(row => ['ringing','missed','no_answer','cancelled','rejected'].includes(row.status));
+  const recent = isPllatoAnswered
+    ? findRecordingCall(browserLegs.filter(row=>row.status==='connected'),{phone,direction,startedAt})
+    : findRecordingCall(candidates,{phone,direction,startedAt});
   const links=await lookupRecordingLinks(env,phone);
   if(recent){
     await env.DB.prepare(`UPDATE call_log SET recording_url=?,recording_r2_key=?,duration_sec=?,status='connected',
@@ -11506,6 +11518,13 @@ async function handleSipRecordingUpload(request, env) {
       SELECT 'asterisk',?,?,?,?,?,'connected','asterisk-binotel',?,?,?,?,?, 'Запись IP-телефонии'
       WHERE NOT EXISTS(SELECT 1 FROM call_log WHERE recording_r2_key=?)`)
       .bind(direction,phone,startedAt,endedAt,duration,recordingUrl,key,links.contactId,links.dealId,lineId,key).run();
+  }
+  if (answeredElsewhere.length) {
+    // Keep each browser's history, but never count an answered overall call as missed.
+    const ids = JSON.stringify(answeredElsewhere.map(row=>row.id));
+    await env.DB.prepare(`UPDATE call_log SET status='answered_elsewhere',sip_line_id=COALESCE(sip_line_id,?)
+      WHERE id IN (SELECT value FROM json_each(?)) AND status IN ('ringing','missed','no_answer','cancelled','rejected')
+        AND (recording_url IS NULL OR recording_url='')`).bind(lineId,ids).run();
   }
   return json({ ok: true, recordingUrl }, 200, request);
 }

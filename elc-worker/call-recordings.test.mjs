@@ -29,7 +29,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {lookupRecordingLinks} from './call-recordings.js';
 const worker=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
 const uploadSource=worker.slice(worker.indexOf('async function handleSipRecordingUpload('),worker.indexOf('async function handleSipRecordingGet('));
-const upload=new Function('json','findRecordingCall','recordingToken','lookupRecordingLinks',uploadSource+';return handleSipRecordingUpload;')((x,status)=>Response.json(x,{status}),findRecordingCall,recordingToken,lookupRecordingLinks);
+const upload=new Function('json','findRecordingCall','recordingToken','lookupRecordingLinks','normalPhone',uploadSource+';return handleSipRecordingUpload;')((x,status)=>Response.json(x,{status}),findRecordingCall,recordingToken,lookupRecordingLinks,normalPhone);
 function fixture(){
  const db=new DatabaseSync(':memory:');
  db.exec(`CREATE TABLE contacts(id TEXT,phones TEXT);CREATE TABLE deals(id TEXT,contact_id TEXT,closed INTEGER);
@@ -105,4 +105,15 @@ test('only Pllato 1918 routes to the registered Grandstream in parallel with CRM
  assert.ok(!extensions.split('[from-line-1935]')[1].includes('2199'));
  const pjsip=await (await config(new Request('https://pllato-elc-worker.uurraa.workers.dev/api/sip/asterisk-config?secret=test&file=pjsip'),env)).text();
  assert.ok(pjsip.includes('#tryinclude "/etc/asterisk/pllato-grandstream-pjsip.conf"'));
+});
+
+test('a Pllato desk answer resolves parallel cancelled browser calls without creating a false missed call',async()=>{
+ const f=fixture();f.db.exec("INSERT INTO sip_lines VALUES('binotel-1918')");
+ for(const id of [101,102])f.db.prepare("INSERT INTO call_log(id,caller_uid,direction,phone,started_at,status,provider) VALUES(?,'manager','in','996553940000',?,'missed','sip-webrtc')").run(id,new Date((1700000000+1)*1000).toISOString());
+ f.db.prepare("INSERT INTO call_log(id,caller_uid,direction,phone,started_at,status,provider) VALUES(103,'manager','in','996553940000',?,'missed','sip-webrtc')").run(new Date((1700000000+20)*1000).toISOString());
+ const req=new Request(f.request('&lineId=binotel-1918').url.replace('direction=out','direction=in'),{method:'POST',body:new Uint8Array(500)});
+ assert.equal((await upload(req,f.env)).status,200);
+ const rows=f.db.prepare('SELECT status,provider,sip_line_id,recording_url FROM call_log ORDER BY id').all();
+ assert.deepEqual(rows.map(r=>r.status),['answered_elsewhere','answered_elsewhere','missed','connected']);
+ assert.equal(rows[3].provider,'asterisk-binotel');assert.equal(rows[3].sip_line_id,'binotel-1918');assert.ok(rows[3].recording_url);
 });
