@@ -166,6 +166,7 @@ test('Pllato feed scopes messages and phone calls, clears replies and handles la
   const DB=fakeD1(), now=Date.now(), timestamp=Math.floor(now/1000);
   for(const sql of [
     'CREATE TABLE deals(id,title,contact_id,pipeline_id,closed,archived,bitrix_date_create,responsible_uid)',
+    'CREATE INDEX idx_deals_pipeline_stage ON deals(pipeline_id)',
     'CREATE TABLE contacts(id,phones)',
     'CREATE TABLE call_log(id,direction,phone,started_at,deal_id,status,contact_id)',
     'CREATE TABLE pipelines(id,name,is_active)',

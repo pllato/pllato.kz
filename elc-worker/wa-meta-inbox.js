@@ -313,7 +313,11 @@ export async function incomingFeed(db, teams, access, normalize, now = Date.now(
     const linked = await db.prepare(`SELECT id,pipeline_id,title,contact_id,
         CASE WHEN 1=1${access.where} THEN 1 ELSE 0 END AS readable
       FROM deals WHERE archived=0 AND pipeline_id IN (SELECT value FROM json_each(?))
-        AND (id IN (SELECT value FROM json_each(?)) OR contact_id IN (SELECT value FROM json_each(?)))
+        AND rowid IN (
+          SELECT d.rowid FROM json_each(?) ids CROSS JOIN deals d ON d.id=ids.value
+          UNION ALL
+          SELECT d.rowid FROM json_each(?) ids CROSS JOIN deals d ON d.contact_id=ids.value
+        )
       ORDER BY closed ASC,bitrix_date_create DESC`)
       .bind(...access.params,scope,JSON.stringify(linkedIds),JSON.stringify(contactIds)).all();
     rows.push(...linked.results);
@@ -324,7 +328,7 @@ export async function incomingFeed(db, teams, access, normalize, now = Date.now(
           CASE WHEN json_valid(c.phones) THEN coalesce(json_extract(c.phones,'$[0].value'),
             json_extract(c.phones,'$[0].VALUE'),json_extract(c.phones,'$[0]')) END AS phone,
           CASE WHEN 1=1${access.where} THEN 1 ELSE 0 END AS readable
-        FROM (SELECT * FROM deals WHERE archived=0 AND pipeline_id=?) d
+        FROM (SELECT * FROM deals INDEXED BY idx_deals_pipeline_stage WHERE archived=0 AND pipeline_id=?) d
         LEFT JOIN (SELECT id AS cid,phones FROM contacts) c ON c.cid=d.contact_id
       )
       SELECT * FROM candidates WHERE replace(replace(replace(replace(replace(phone,'+',''),' ',''),'-',''),'(',''),')','')
