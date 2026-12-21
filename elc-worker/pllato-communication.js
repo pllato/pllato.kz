@@ -2,7 +2,14 @@ import { PLLATO_TECH_INSTANCE } from './wa-channel-policy.js';
 
 const LINE = 'binotel-1918';
 const PIPELINE = 'pipeline_r22lrm';
-const MISSED = "('missed','no_answer','busy','cancelled','rejected')";
+const MISSED = "('missed','no_answer','busy','cancelled','rejected','unresolved')";
+const callScope = alias => `(${alias}.sip_line_id=? OR (${alias}.sip_line_id IS NULL AND ${alias}.direction='in' AND (
+  ${alias}.deal_id IN (SELECT id FROM deals WHERE pipeline_id='${PIPELINE}') OR
+  (coalesce(${alias}.deal_id,'')='' AND ${alias}.contact_id IS NOT NULL
+    AND EXISTS(SELECT 1 FROM deals d WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id='${PIPELINE}')
+    AND NOT EXISTS(SELECT 1 FROM deals d WHERE d.contact_id=${alias}.contact_id AND d.archived=0 AND d.pipeline_id!='${PIPELINE}'))
+)))`;
+const callStatus = alias => `CASE WHEN ${alias}.direction='in' AND ${alias}.status='ringing' AND unixepoch(${alias}.started_at)<unixepoch('now')-120 THEN 'unresolved' ELSE ${alias}.status END`;
 const normalize = value => String(value || '').replace(/\D/g, '').replace(/^8(\d{10})$/, '7$1');
 const phoneSql = col => `replace(replace(replace(replace(replace(${col},'+',''),' ',''),'-',''),'(',''),')','')`;
 const canonical = col => `CASE WHEN length(${phoneSql(col)})=11 AND substr(${phoneSql(col)},1,1)='8' THEN '7'||substr(${phoneSql(col)},2) ELSE ${phoneSql(col)} END`;
@@ -23,13 +30,13 @@ export async function communicationList(db, query, filter = 'all', page = 0) {
   const {results} = await db.prepare(`WITH events AS (
     SELECT phone,ts,substr(text,1,180) AS preview,direction,'message' AS kind,'WhatsApp · 0317' AS channel,
       coalesce(d.status,'') AS status FROM wa_meta_inbox_messages m LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id
-    UNION ALL SELECT phone,ts,'Звонок WhatsApp','in','call','WhatsApp · 0317',phase FROM wa_inbox_calls
+    UNION ALL SELECT phone,ts,'Звонок WhatsApp','in','call','WhatsApp · 0317',CASE WHEN phase='ringing' AND ts<unixepoch('now')*1000-120000 THEN 'unresolved' ELSE phase END FROM wa_inbox_calls
     UNION ALL SELECT ${canonical('phone')},last_message_at,substr(last_message_text,1,180),
       CASE WHEN last_message_from='me' THEN 'out' ELSE 'in' END,'message','WhatsApp · архив',
       CASE WHEN last_message_text LIKE '%Сообщение не синхронизировано%' THEN 'unsynced' ELSE '' END
       FROM wa_chats WHERE instance_id=? AND is_group=0 AND last_message_at IS NOT NULL
-    UNION ALL SELECT ${canonical('phone')},unixepoch(started_at)*1000,'Звонок',direction,'call','IP-телефония',status
-      FROM call_log WHERE (sip_line_id=? OR (sip_line_id IS NULL AND direction='in' AND deal_id IN (SELECT id FROM deals WHERE pipeline_id='pipeline_r22lrm')))
+    UNION ALL SELECT ${canonical('l.phone')},unixepoch(l.started_at)*1000,'Звонок',l.direction,'call','IP-телефония',${callStatus('l')}
+      FROM call_log l WHERE ${callScope('l')}
   ), latest AS (
     SELECT *,row_number() OVER(PARTITION BY phone ORDER BY ts DESC,kind,channel,preview) AS rn FROM events
     WHERE phone!='' AND ts IS NOT NULL
@@ -70,14 +77,14 @@ export async function communicationThread(db, phone, before, beforeId) {
       d.status,a.author,NULL AS duration,NULL AS recording,NULL AS media,NULL AS media_kind
     FROM wa_meta_inbox_messages m LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id
       LEFT JOIN wa_meta_inbox_authors a ON a.id=m.id WHERE m.phone=? AND m.ts<?
-    UNION ALL SELECT 'wa-call:'||id,ts,'in','Звонок WhatsApp','call','WhatsApp · 0317',phase,NULL,NULL,NULL,NULL,NULL
+    UNION ALL SELECT 'wa-call:'||id,ts,'in','Звонок WhatsApp','call','WhatsApp · 0317',CASE WHEN phase='ringing' AND ts<unixepoch('now')*1000-120000 THEN 'unresolved' ELSE phase END,NULL,NULL,NULL,NULL,NULL
       FROM wa_inbox_calls WHERE phone=? AND ts<?
     UNION ALL SELECT 'green:'||m.id,m.ts,m.direction,coalesce(m.text,m.caption,''),'message','WhatsApp · архив',NULL,
       m.sender_name,NULL,NULL,m.media_url,m.media_kind FROM wa_chats w JOIN wa_messages m ON m.chat_id=w.id
       WHERE w.instance_id=? AND w.is_group=0 AND w.phone IN (SELECT value FROM json_each(?)) AND m.ts<?
-    UNION ALL SELECT 'sip:'||l.id,unixepoch(l.started_at)*1000,l.direction,'Звонок','call','IP-телефония',l.status,
+    UNION ALL SELECT 'sip:'||l.id,unixepoch(l.started_at)*1000,l.direction,'Звонок','call','IP-телефония',${callStatus('l')},
       nullif(trim(coalesce(u.name,'')||' '||coalesce(u.last_name,'')),''),l.duration_sec,l.recording_url,NULL,NULL
-      FROM call_log l LEFT JOIN users u ON u.uid=l.caller_uid WHERE (l.sip_line_id=? OR (l.sip_line_id IS NULL AND l.direction='in' AND l.deal_id IN (SELECT id FROM deals WHERE pipeline_id='pipeline_r22lrm')))
+      FROM call_log l LEFT JOIN users u ON u.uid=l.caller_uid WHERE ${callScope('l')}
       AND ${canonical('l.phone')}=? AND l.started_at < ?
   ) SELECT * FROM events WHERE ts IS NOT NULL AND (ts<? OR (ts=? AND id<?)) ORDER BY ts DESC,id DESC LIMIT 201`)
     .bind(phone,inclusive,phone,inclusive,PLLATO_TECH_INSTANCE,JSON.stringify(variants),inclusive,LINE,phone,new Date(Math.min(inclusive,253402300799999)).toISOString(),bound,bound,cursorId).all();

@@ -32,7 +32,7 @@
   // Для Meta-лидов это особенно опасно: старый код использовал отсутствующий
   // bitrixId и показывал «сохранено», хотя запись уходила в deal_null/deal_.
   // При выпуске новой team.html одновременно обновить team-build.json.
-  const TEAM_APP_BUILD = '2026-12-21.pllato-communication-v2';
+  const TEAM_APP_BUILD = '2026-12-21.pllato-communication-v3';
   window.__TEAM_APP_BUILD__ = TEAM_APP_BUILD;
   let teamAppReloading = false;
 
@@ -16930,7 +16930,7 @@ const WORKER_BASE_URL = 'https://pllato-elc-worker.uurraa.workers.dev';
 //   pllato/pllato.kz/elc-worker/public/sip-client.js
 // При обновлении модуля → wrangler deploy на elc-worker, оба CRM
 // подхватывают изменения автоматически.
-const SIP_CLIENT_URL = `${WORKER_BASE_URL}/sip-client.js`;
+const SIP_CLIENT_URL = `${WORKER_BASE_URL}/sip-client.js?v=20261221-3`;
 // Ждём пока Firebase восстановит сессию (fbAuth.currentUser != null). На
 // телефоне/медленном интернете это занимает 1-3с после загрузки скрипта,
 // поэтому слепой setTimeout-pre-warm падал с «null is not an object
@@ -22501,7 +22501,7 @@ async function openPllatoMetaInbox() {
   if (!list || !thread) return;
   stopWaChatsPolling();
   chatsState.waSelectedChatId = null;
-  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221-2');
+  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221-3');
   if (!list.isConnected || chatsState.tab !== 'whatsapp') return;
   chatsState.metaInboxDispose = mountMetaInbox({ list, thread, baseUrl: WORKER_BASE_URL,
     getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall,

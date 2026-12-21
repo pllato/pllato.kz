@@ -213,7 +213,7 @@ test('communication workspace isolates Pllato, includes missed and archived even
     'CREATE TABLE contacts(id TEXT,name TEXT,last_name TEXT,phones TEXT)',
     'CREATE TABLE wa_chats(id TEXT,instance_id TEXT,phone TEXT,is_group INTEGER,last_message_at INTEGER,last_message_text TEXT,last_message_from TEXT)',
     'CREATE TABLE wa_messages(id TEXT,chat_id TEXT,ts INTEGER,direction TEXT,text TEXT,caption TEXT,sender_name TEXT,media_url TEXT,media_kind TEXT)',
-    'CREATE TABLE call_log(id INTEGER,phone TEXT,started_at TEXT,direction TEXT,status TEXT,sip_line_id TEXT,deal_id TEXT,caller_uid TEXT,duration_sec INTEGER,recording_url TEXT)',
+    'CREATE TABLE call_log(id INTEGER,phone TEXT,started_at TEXT,direction TEXT,status TEXT,sip_line_id TEXT,deal_id TEXT,caller_uid TEXT,duration_sec INTEGER,recording_url TEXT,contact_id TEXT)',
     'CREATE TABLE users(uid TEXT,name TEXT,last_name TEXT)'
   ])await DB.prepare(sql).run();
   const now=Date.now()-10000;
@@ -223,11 +223,14 @@ test('communication workspace isolates Pllato, includes missed and archived even
   await DB.prepare("INSERT INTO wa_inbox_calls VALUES('call-1',?,?,'missed')").bind(phone,now+1000).run();
   await DB.prepare("INSERT INTO wa_chats VALUES('green-1','770022696546',?,0,?,'Архив','them'),('other','other-instance',?,0,?,'Чужой','them')").bind(phone,now-1000,'77020000000',now).run();
   await DB.prepare("INSERT INTO wa_messages VALUES('old','green-1',?,'in','Архив',NULL,NULL,NULL,NULL)").bind(now-1000).run();
-  await DB.prepare("INSERT INTO call_log VALUES(1,?,?,'in','missed','binotel-1918',NULL,'u',0,NULL),(2,?,?,'in','missed','another-line',NULL,'u',0,NULL)").bind(phone,new Date(now+2000).toISOString(),'77020000000',new Date(now).toISOString()).run();
+  await DB.prepare("INSERT INTO call_log VALUES(1,?,?,'in','missed','binotel-1918',NULL,'u',0,NULL,NULL),(2,?,?,'in','missed','another-line',NULL,'u',0,NULL,NULL)").bind(phone,new Date(now+2000).toISOString(),'77020000000',new Date(now).toISOString()).run();
   const list=await (await handleMetaInbox(request('communication'),env,allow)).json();
   assert.equal(list.items.length,1);assert.equal(list.total,1);assert.equal(list.items[0].name,'Ирина Клиент');assert.equal(list.items[0].unanswered,true);assert.equal(list.items[0].missedPending,true);
   const thread=await (await handleMetaInbox(request('timeline?phone='+phone),env,allow)).json();
   assert.deepEqual(thread.items.map(i=>i.id),['green:old','meta:inbox-1','wa-call:call-1','sip:1']);
+  await DB.prepare("INSERT INTO call_log VALUES(3,?,?,'in','ringing',NULL,NULL,'u',NULL,NULL,'contact-1')").bind(phone,new Date(now-180000).toISOString()).run();
+  const withHistorical=await (await handleMetaInbox(request('timeline?phone='+phone),env,allow)).json();
+  assert.equal(withHistorical.items.find(i=>i.id==='sip:3').status,'unresolved');
   await handleMetaInbox(request('handled?phone='+phone,{method:'POST',body:JSON.stringify({ts:now+2000})}),env,allow);
   const after=await (await handleMetaInbox(request('communication'),env,allow)).json();
   assert.equal(after.items[0].missedPending,false);assert.equal(after.items[0].unanswered,false);
