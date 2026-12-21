@@ -101,7 +101,7 @@ test('only Pllato 1918 routes to the registered Grandstream in parallel with CRM
  const env={SIP_ROUTE_SECRET:'test',DB:{prepare(sql){return {all:async()=>({results:sql.includes('sip_lines')?[{id:'binotel-1918',number:'1918'},{id:'other',number:'1935'}]:[]})}}}};
  const extensions=await (await config(new Request('https://pllato-elc-worker.uurraa.workers.dev/api/sip/asterisk-config?secret=test&file=extensions'),env)).text();
  const own=extensions.split('[from-line-1918]')[1].split('[from-line-1935]')[0];
- assert.ok(own.includes('PJSIP_DIAL_CONTACTS(2199)'));assert.ok(own.includes('Set(CRM_TARGETS=${CRM_TARGETS}&${PL_DESK_TARGET})'));assert.ok(own.includes('Dial(${CRM_TARGETS},25)'));
+ assert.ok(own.includes('PJSIP_DIAL_CONTACTS(2199)'));assert.ok(own.includes('Set(CRM_TARGETS=${CRM_TARGETS}&${PL_DESK_TARGET})'));assert.ok(own.includes('Dial(${CRM_TARGETS},10)'));assert.ok(extensions.split('[from-line-1935]')[1].includes('Dial(${CRM_TARGETS},25)'));
  assert.ok(!extensions.split('[from-line-1935]')[1].includes('2199'));
  assert.ok(own.includes('GotoIf($["${CRM_TARGETS}"=""]?mobile)'));
  assert.ok(own.includes('GotoIf($["${DIALSTATUS}"="ANSWER"]?done)'));
