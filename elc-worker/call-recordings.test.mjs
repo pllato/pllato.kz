@@ -103,6 +103,12 @@ test('only Pllato 1918 routes to the registered Grandstream in parallel with CRM
  const own=extensions.split('[from-line-1918]')[1].split('[from-line-1935]')[0];
  assert.ok(own.includes('PJSIP_DIAL_CONTACTS(2199)'));assert.ok(own.includes('Set(CRM_TARGETS=${CRM_TARGETS}&${PL_DESK_TARGET})'));assert.ok(own.includes('Dial(${CRM_TARGETS},25)'));
  assert.ok(!extensions.split('[from-line-1935]')[1].includes('2199'));
+ assert.ok(own.includes('GotoIf($["${CRM_TARGETS}"=""]?mobile)'));
+ assert.ok(own.includes('GotoIf($["${DIALSTATUS}"="ANSWER"]?done)'));
+ assert.ok(own.includes('same => n(mobile),Goto(pllato-mobile-fallback,s,1)'));
+ assert.ok(!own.includes('format=mobile'));
+ assert.ok(extensions.includes('#tryinclude "/etc/asterisk/pllato-mobile-fallback.conf"'));
+ assert.ok(extensions.split('[from-line-1935]')[1].includes('format=mobile'));
  const pjsip=await (await config(new Request('https://pllato-elc-worker.uurraa.workers.dev/api/sip/asterisk-config?secret=test&file=pjsip'),env)).text();
  assert.ok(pjsip.includes('#tryinclude "/etc/asterisk/pllato-grandstream-pjsip.conf"'));
 });
