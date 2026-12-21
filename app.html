@@ -6842,6 +6842,21 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
         <span class="tool-badge new">Для сотрудников</span>
       </div>
 
+      <div class="tool-card" data-app-id="partner_satoo" data-created="2026-12-21" data-updated="2026-12-21">
+        <div class="tool-icon" style="background:#2f6f5e;color:#fff;font-size:12px;font-weight:800;letter-spacing:.04em">SATOO</div>
+        <h3>Партнёрство Satoo · соглашение + NDA + обзор Pllato</h3>
+        <p>Партнёрское соглашение № PRT-2026-01 от 21.12.2026 между ТОО «ELC ALMATY» (Pllato) и Satoo (Султан): 5 % партнёру от поступлений по договору на разработку, скидка 50 000 ₸ клиенту Satoo, только новые клиенты после подписания, закрепление 6 месяцев. Приложение № 1 — NDA. Плюс обзор «Pllato · кто мы» для команды Satoo (7 страниц).</p>
+        <a class="tool-cta as-link" href="app/partner-satoo.pdf" target="_blank" rel="noopener">Открыть соглашение →</a>
+        <details class="tool-dd"><summary>Материалы</summary><div class="tool-dd-menu">
+          <a class="is-pdf" href="app/partner-satoo.pdf" target="_blank" rel="noopener"><span class="dot"></span>Соглашение + NDA · PDF</a>
+          <a href="app/partner-satoo.docx" target="_blank" rel="noopener"><span class="dot"></span>Соглашение + NDA · Word (DOCX)</a>
+          <a href="app/partner-satoo.html" target="_blank" rel="noopener"><span class="dot"></span>Соглашение + NDA · веб-версия</a>
+          <a class="is-pdf" href="app/pllato-overview.pdf" target="_blank" rel="noopener"><span class="dot"></span>Обзор Pllato · PDF</a>
+          <a href="app/pllato-overview.html" target="_blank" rel="noopener"><span class="dot"></span>Обзор Pllato · веб-версия (без пароля)</a>
+        </div></details>
+        <span class="tool-badge new">Партнёры</span>
+      </div>
+
       <div class="tool-card" data-app-id="sales_plan_2027" data-created="2026-12-13" data-updated="2026-12-13">
         <div class="tool-icon" style="background:#16202a;color:#8ce2b0;font-size:14px;font-weight:800">2027</div>
         <h3>План продаж 2027 год</h3>
@@ -8103,6 +8118,7 @@ function cardAllowed(card){
   if(id === 'pllato_brand_materials' || id === 'client_state_scale') return true;
   if(id === 'hr_personality' && CURRENT?.apps?.hr_hiring) return true;
   if(id === 'sales_plan_2027' && CURRENT?.apps?.strategiya_pllato) return true;
+  if(id === 'partner_satoo' && CURRENT?.apps?.strategiya_pllato) return true;
   return !!(CURRENT?.isAdmin || CURRENT?.apps?.[id]);
 }
 

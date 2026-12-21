@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pllato · кто мы — обзор для партнёров Satoo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16201c;--ink2:#3b4743;--mute:#6c7773;--line:#dcd9d1;--paper:#faf8f3;--acc:#2f6f5e;--accL:#e5efea;--amb:#b8741f;--ambL:#f6ead8;--dark:#14201c}
+*{box-sizing:border-box}
+@page{size:A4;margin:0}
+html,body{margin:0;background:#d9d6ce;color:var(--ink);font:10.4px/1.5 'Golos Text',Arial,sans-serif;font-variant-numeric:tabular-nums}
+.page{width:210mm;height:297mm;margin:10px auto;background:var(--paper);position:relative;overflow:hidden;padding:15mm 15mm 13mm;break-after:page}
+.page:last-child{break-after:auto}
+.serif{font-family:'PT Serif',Georgia,serif}
+.k{font:600 9px 'Golos Text',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
+h1{font:700 40px/1.06 'PT Serif',serif;margin:0;letter-spacing:-.01em}
+h2{font:700 25px/1.15 'PT Serif',serif;margin:4px 0 10px}
+h3{font:600 12.5px/1.3 'Golos Text',sans-serif;margin:0 0 3px}
+p{margin:0 0 7px}
+.lead{font-size:13px;line-height:1.5;color:var(--ink2)}
+.foot{position:absolute;left:15mm;right:15mm;bottom:7mm;display:flex;justify-content:space-between;font-size:8px;color:var(--mute);border-top:1px solid var(--line);padding-top:4px}
+/* cover */
+.cover{background:var(--dark);color:#e9eee9;padding:0}
+.cover .in{padding:18mm 16mm 0}
+.logo{display:flex;align-items:center;gap:10px;font:700 20px 'PT Serif',serif;color:#fff}
+.logo i{width:34px;height:34px;border-radius:8px;background:#e9eee9;color:var(--dark);display:grid;place-items:center;font-style:normal;font:700 20px 'PT Serif',serif}
+.cover h1{color:#fff;font-size:46px;margin:40mm 0 8mm;max-width:165mm}
+.cover h1 em{font-style:normal;color:#9fd3bd}
+.cover .lead{color:#c9d3cd;max-width:150mm;font-size:14px}
+.stats{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#0e1714;border-top:1px solid #2a3832}
+.stats div{padding:9mm 7mm 11mm;border-right:1px solid #2a3832}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font:700 34px/1 'PT Serif',serif;color:#fff;margin-bottom:6px}
+.stats span{font-size:10px;color:#a9b6af;line-height:1.35;display:block}
+.cover .who{margin-top:12mm;font-size:10.5px;color:#9aa8a1}
+/* grids */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 11px}
+.box.acc{background:var(--accL);border-color:#c8ddd3}
+.box.amb{background:var(--ambL);border-color:#ead3b0}
+.big{font:700 30px/1 'PT Serif',serif;color:var(--acc)}
+.mission{font:700 21px/1.32 'PT Serif',serif;border-left:4px solid var(--acc);padding:2px 0 2px 14px;margin:6px 0 14px}
+.calc table{width:100%;border-collapse:collapse;font-size:10.4px}
+.calc td{padding:5px 2px;border-bottom:1px solid #e6e3dc}
+.calc td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+.calc tr:last-child td{border-bottom:0;color:var(--acc)}
+.bars{display:flex;align-items:flex-end;gap:10px;height:42mm;padding:4px 0 0;border-bottom:1px solid var(--line)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.bar i{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0}
+.bar b{font-size:11px;margin-bottom:3px}
+.bar.cur i{background:#8db8a7}
+.blab{display:flex;gap:10px;font-size:9px;color:var(--mute)}.blab span{flex:1;text-align:center}
+.prod{background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px;border-top:3px solid var(--acc)}
+.prod h3{font-size:12px}
+.prod p{font-size:9.6px;color:var(--ink2);margin:0;line-height:1.42}
+.shot{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+.shot img{display:block;width:100%;height:auto}
+.cap{font-size:9px;color:var(--mute);padding:5px 8px;border-top:1px solid var(--line);background:#fff}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin:6px 0 12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+.steps div{padding:9px 8px;border-right:1px solid var(--line)}
+.steps div:last-child{border-right:0}
+.steps b{display:block;font:700 20px 'PT Serif',serif;color:var(--acc);margin-bottom:2px}
+.steps h3{font-size:11px}
+.steps p{font-size:9.2px;color:var(--ink2);margin:0;line-height:1.38}
+.terms{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:6px;font-size:10.4px}
+.terms td{padding:6px 9px;border-bottom:1px solid #ece9e2;vertical-align:top}
+.terms td:first-child{width:36%;color:var(--mute)}
+.terms tr:last-child td{border-bottom:0}
+.case{background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 10px;display:flex;flex-direction:column}
+.case .n{font:600 8.5px 'Golos Text';letter-spacing:.12em;text-transform:uppercase;color:var(--amb);margin-bottom:2px}
+.case h3{font:700 13.5px/1.2 'PT Serif',serif;margin:0 0 5px}
+.case .was{font-size:9.4px;color:var(--mute);margin-bottom:4px;line-height:1.38}
+.case .did{font-size:9.6px;line-height:1.4;margin:0}
+.case .did:before{content:'Сделали: ';font-weight:600;color:var(--acc)}
+.case .was:before{content:'Было: ';font-weight:600}
+.why{display:grid;grid-template-columns:28px 1fr;gap:3px 10px;margin-bottom:9px}
+.why b{font:700 22px/1 'PT Serif',serif;color:var(--acc)}
+.why h3{font-size:12.5px;margin:1px 0 2px}
+.why p{grid-column:2;margin:0;color:var(--ink2);font-size:10.2px}
+.partner{background:var(--dark);color:#e5ece8}
+.partner h2{color:#fff}.partner .k{color:#9fd3bd}
+.partner .box{background:#1d2a25;border-color:#2e3e37;color:#dfe7e2}
+.partner .box.hl{background:#24372f;border-color:#3d5a4d}
+.partner h3{color:#fff}
+.partner ul{margin:4px 0 0;padding-left:16px}.partner li{margin:2px 0}
+.partner .big{color:#9fd3bd}
+.partner .foot{color:#8d9b94;border-color:#2a3832}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:6px 0 10px}
+.flow div{background:#1d2a25;border:1px solid #2e3e37;padding:9px 9px;position:relative}
+.flow div b{font:700 18px 'PT Serif',serif;color:#9fd3bd;display:block}
+.flow div p{margin:2px 0 0;font-size:9.8px;color:#cbd6d0}
+.contact{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid #2e3e37}
+.contact b{font:700 22px 'PT Serif',serif;color:#fff;display:block}
+@media screen and (max-width:820px){.page{width:auto;height:auto;margin:0 0 8px;padding:22px 16px 46px}.g2,.g3,.steps,.flow,.stats{grid-template-columns:1fr}.cover h1{margin-top:40px;font-size:34px}.stats{position:static}.cover .in{padding:22px 16px}}
+@media print{html,body{background:var(--paper)}.page{margin:0}}
+</style>
+</head>
+<body>
+
+<!-- 1. Обложка -->
+<section class="page cover">
+  <div class="in">
+    <div class="logo"><i>P</i>Pllato</div>
+    <h1>Свои системы управления для бизнеса — <em>под процесс клиента, за 4–6 недель</em></h1>
+    <p class="lead">Pllato — студия разработки программ для малого и среднего бизнеса Казахстана. Мы делаем CRM, склады, порталы, финансы и интеграции с 1С так, чтобы собственник видел цифры на одном экране, а команда работала по понятным правилам — а не в Excel и чатах.</p>
+    <div class="who">ТОО «ELC ALMATY» · бренд Pllato · Алматы · pllato.kz<br>Обзор для команды Satoo · декабрь 2026</div>
+  </div>
+  <div class="stats">
+    <div><b>190+</b><span>компаний получили демо или КП с июля 2026</span></div>
+    <div><b>≈50</b><span>проектов в работе одновременно</span></div>
+    <div><b>1 день</b><span>от первой встречи до демо на процессе клиента</span></div>
+    <div><b>4–6 нед.</b><span>от договора до работающей системы</span></div>
+  </div>
+</section>
+
+<!-- 2. Кто мы -->
+<section class="page">
+  <div class="k">01 · Кто мы</div>
+  <h2>Наводим порядок в бизнесе — и считаем результат в часах</h2>
+  <div class="mission">Наша миссия: дать малым и средним компаниям собственную программу под их процессы, чтобы они росли, а не тонули в Excel и мессенджерах.</div>
+  <div class="g2">
+    <div>
+      <div class="box acc"><div class="k">Большая цель</div><p class="serif" style="font-size:16px;line-height:1.35;margin:4px 0 6px"><b>Освободить в бизнесах Казахстана и СНГ 10 миллионов часов ручной работы в год.</b></p><p style="margin:0;color:var(--ink2)">Каждый внедрённый проект забирает у людей рутину: переписать заявку, свести таблицу, найти товар, напомнить об оплате.</p></div>
+      <div class="box calc" style="margin-top:9px"><div class="k" style="margin-bottom:4px">Как считаем на примере компании из 40 человек</div>
+        <table>
+          <tr><td>Ручная работа до запуска: 40 чел. × 1 ч × 250 дней</td><td>10 000 ч/год</td></tr>
+          <tr><td>Система забирает ~70% рутины</td><td>7 000 ч/год</td></tr>
+          <tr><td>Это примерно столько сотрудников, которые теперь продают, а не переписывают</td><td>≈ 3,5 чел.</td></tr>
+        </table></div>
+    </div>
+    <div>
+      <div class="box"><div class="k">Демо и КП по месяцам · 2026</div>
+        <div class="bars" style="margin-top:8px">
+          <div class="bar"><b>9</b><i style="height:22%"></i></div>
+          <div class="bar"><b>23</b><i style="height:57%"></i></div>
+          <div class="bar"><b>34</b><i style="height:85%"></i></div>
+          <div class="bar"><b>40</b><i style="height:100%"></i></div>
+          <div class="bar"><b>37</b><i style="height:92%"></i></div>
+          <div class="bar cur"><b>16</b><i style="height:40%"></i></div>
+        </div>
+        <div class="blab"><span>июл</span><span>авг</span><span>сен</span><span>окт</span><span>ноя</span><span>дек*</span></div>
+        <p style="font-size:8.6px;color:var(--mute);margin:6px 0 0">Клиентские карточки в нашей рабочей системе App с датой создания; *декабрь — по 21.12.2026. Ещё 34 карточки без даты в график не вошли.</p>
+      </div>
+      <div class="g2" style="margin-top:9px">
+        <div class="box"><div class="big">193</div><p style="margin:3px 0 0">клиентские карточки с демо или КП (на 21.12.2026)</p></div>
+        <div class="box"><div class="big">≈60</div><p style="margin:3px 0 0">из них уже с договором или выставленным счётом</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="box amb" style="margin-top:10px"><div class="k" style="color:var(--amb)">С кем работаем</div><p style="margin:3px 0 0">Производство, оптовая торговля и дистрибуция, медицина, стройка и монтаж, логистика и склады, услуги и финансы, образование и спорт, ритейл и интернет-магазины. Клиенты — в Алматы, Астане, Караганде, Уральске, Шымкенте и Бишкеке.</p></div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo</span><span>2</span></div>
+</section>
+
+<!-- 3. Продукты -->
+<section class="page">
+  <div class="k">02 · Что мы делаем</div>
+  <h2>Десять блоков, из которых собирается почти любая система</h2>
+  <p class="lead" style="margin-bottom:10px">Мы не продаём коробку. Под каждого клиента собираем свою систему из проверенных блоков — поэтому демо на процессе клиента готово уже на следующий день после встречи.</p>
+  <div class="g3">
+    <div class="prod"><h3>CRM и воронки продаж</h3><p>Заявки из рекламы, сайта и звонков, карточка клиента со всей историей, задачи и календарь менеджеров.</p></div>
+    <div class="prod"><h3>WhatsApp в системе</h3><p>Переписка менеджеров прямо в карточке клиента, рассылки и напоминания, ничего не теряется в телефонах.</p></div>
+    <div class="prod"><h3>Склад</h3><p>Остатки, приход и отгрузка, адресное хранение по ячейкам, штрихкоды и терминалы сбора данных, сроки годности.</p></div>
+    <div class="prod"><h3>Интеграция с 1С</h3><p>Работа идёт в портале, бухгалтерия остаётся в 1С: документы, остатки и оплаты синхронизируются.</p></div>
+    <div class="prod"><h3>Калькулятор и КП</h3><p>КП из прайса за минуту: наличие, сроки поставки, скидки и маржа считаются сами, PDF уходит клиенту в WhatsApp.</p></div>
+    <div class="prod"><h3>Пульт собственника</h3><p>Выручка, долги, остатки, воронка и KPI в телефоне — без звонков бухгалтеру и сводных таблиц.</p></div>
+    <div class="prod"><h3>Финансы</h3><p>Движение денег, фонды и финплан, бюджет план/факт, P&amp;L, финмодель со сценариями, дебиторка.</p></div>
+    <div class="prod"><h3>Проекты, сервис, выездные бригады</h3><p>Этапы проектов, заявки и выезды, мобильное рабочее место в поле, фото и акты на месте.</p></div>
+    <div class="prod"><h3>Кабинет клиента, сайт, магазин</h3><p>Личный кабинет со счетами и статусами, интернет-магазин, Kaspi, заказы сразу падают в систему.</p></div>
+  </div>
+  <div class="prod" style="margin-top:8px"><h3>ИИ-ассистенты и сбор данных</h3><p>Разбор почты и заявок, распознавание счетов, подсказки менеджеру, парсинг каталогов и сайтов поставщиков.</p></div>
+  <div class="g2" style="margin-top:10px">
+    <div class="shot"><img src="img/kp-azs-viktor/calc.jpg" alt=""><div class="cap">Калькулятор КП: поиск по синонимам, наличие и срок поставки, скидки и маржа</div></div>
+    <div class="shot"><img src="img/kp-sklad-ardak/map.jpg" alt=""><div class="cap">Карта склада: зоны, стеллажи, ярусы и ячейки со штрихкодами</div></div>
+  </div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo</span><span>3</span></div>
+</section>
+
+<!-- 4. Как работаем -->
+<section class="page">
+  <div class="k">03 · Как мы работаем</div>
+  <h2>Клиент видит свою систему раньше, чем платит</h2>
+  <div class="steps">
+    <div><b>1</b><h3>Встреча</h3><p>Zoom 30–45 минут: процессы, боли, цели собственника.</p></div>
+    <div><b>2</b><h3>Демо</h3><p>На следующий день — кликабельное демо на процессе клиента и КП.</p></div>
+    <div><b>3</b><h3>Договор</h3><p>Договор с ТЗ по демо, предоплата 10%.</p></div>
+    <div><b>4</b><h3>База</h3><p>Через 5–10 дней система работает на сервере клиента.</p></div>
+    <div><b>5</b><h3>Полировка</h3><p>2–3 Zoom в неделю, версии до приёмки каждого раздела.</p></div>
+    <div><b>6</b><h3>Сдача</h3><p>Обучение, код и доступы клиенту, 3 месяца поддержки.</p></div>
+  </div>
+  <div class="g2">
+    <table class="terms">
+      <tr><td>Цена</td><td><b>Стандартный пакет от 2,5–2,8 млн ₸</b>, интеграция с 1С — 800 тыс. ₸. Цена фиксируется в договоре.</td></tr>
+      <tr><td>Оплата</td><td><b>Всегда 10 / 45 / 45</b>: предоплата → после запуска базы → после сдачи.</td></tr>
+      <tr><td>Срок</td><td>4–6 недель, запас ~15% на доработки по ходу без доплаты.</td></tr>
+      <tr><td>Собственность</td><td>Код, сервер и данные — у клиента. <b>Без абонентской платы.</b></td></tr>
+      <tr><td>Поддержка</td><td>3 месяца после сдачи бесплатно, дальше по факту — 20 $/ч.</td></tr>
+      <tr><td>Сервер</td><td>Облако около 5 $/мес с ежедневными копиями на 30 дней или сервер клиента.</td></tr>
+    </table>
+    <div>
+      <div class="shot"><img src="img/kp-beton-ermukhammet/dash.jpg" alt=""><div class="cap">Пульт собственника: объёмы, маржа, долги, бюджет план/факт</div></div>
+    </div>
+  </div>
+  <div class="box acc" style="margin-top:10px"><div class="k">Команда</div><p style="margin:3px 0 0">На каждый проект закрепляется инженер, который ведёт его от начала до сдачи, и глава разработки. Платон Цай — руководитель студии, лично ведёт первые встречи и остаётся в чате проекта. Работаем онлайн по всему Казахстану; ответ клиенту — в течение рабочего дня.</p></div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo</span><span>4</span></div>
+</section>
+
+<!-- 5. Кейсы -->
+<section class="page">
+  <div class="k">04 · Клиенты и проекты</div>
+  <h2>Что было — и что мы сделали</h2>
+  <div class="g3">
+    <div class="case"><div class="n">Аптечная сеть · РК и КР</div><h3>Revyline · «Зубная аптека»</h3><div class="was">разные магазины и учёт в двух странах</div><p class="did">интернет-магазины для Казахстана и Кыргызстана на МойСклад и 1С, три языка, NPS-опросы и «подписка на уход» в WhatsApp.</p></div>
+    <div class="case"><div class="n">Дистрибуция эстетической медицины</div><h3>Skinline</h3><div class="was">дебиторка и кассовые разрывы, ТЗ на 12 разделов</div><p class="did">CRM с калькулятором экономики сделки, лимитами и блокировками, напоминаниями по долгам, банком и финмоделью.</p></div>
+    <div class="case"><div class="n">Агрохолдинг · 20 000 га</div><h3>ДАЛА · ТОО «Аграрное»</h3><div class="was">поля, склады, ГСМ и скот — на бумаге и в WhatsApp</div><p class="did">цифровое хозяйство: поля и агрооперации, склады зерна, ГСМ и АЗС, техника и запчасти, скот и убойный цех, планшеты.</p></div>
+    <div class="case"><div class="n">Сеть медцентров</div><h3>Центр Бубновского</h3><div class="was">пациенты и абонементы вручную в таблицах</div><p class="did">запись, абонементы и отметка визитов, напоминания в WhatsApp, подсветка пропавших пациентов.</p></div>
+    <div class="case"><div class="n">Конный клуб · Алматы</div><h3>Almaty Hills</h3><div class="was">арендная программа с ошибками, ~600 абонементов</div><p class="did">свой портал и приложение всадника: запись, лист ожидания, правила клуба, зарплата тренеров по процентам.</p></div>
+    <div class="case"><div class="n">Поставки подшипников · Караганда</div><h3>Обойма</h3><div class="was">три юрлица, три склада и три базы 1С</div><p class="did">договоры и спецификации, подбор по трём складам, воронка исполнения, обмен с тремя базами 1С.</p></div>
+    <div class="case"><div class="n">Сеть техосмотров</div><h3>Тезосмотр · 22 станции</h3><div class="was">операционный отдел и маркетинг в разрозненных таблицах</div><p class="did">портал по ТЗ клиента: смены, осмотры, ремонты и простои, аудит качества, маркетинг, колл-центр, интеграция с 1С.</p></div>
+    <div class="case"><div class="n">Склады индивидуального хранения</div><h3>Self Storage · SQLAD</h3><div class="was">счета вручную 15 дней в месяц силами двух менеджеров</div><p class="did">массовые счета одной кнопкой, Kaspi с автопривязкой, доступ по оплате, вход по звонку, кабинет арендатора и сайт. Проект сдан, код передан клиенту.</p></div>
+    <div class="case"><div class="n">Ответственное хранение · Астана</div><h3>Astana Logistic Company</h3><div class="was">заявки по почте, склад и бухгалтерия не сходятся</div><p class="did">складская система: адреса ячеек, терминалы сбора данных, отгрузка по срокам, правила клиентов, кабинет клиента и биллинг.</p></div>
+  </div>
+  <div class="g2" style="margin-top:10px">
+    <div class="shot"><img src="img/kp-estetika-diana/plan.jpg" alt=""><div class="cap">Планировщик руководителя продаж: встречи и задачи менеджеров по дням</div></div>
+    <div class="shot"><img src="img/kp-beton-ermukhammet/fm.jpg" alt=""><div class="cap">Финмодель со сценариями для финансового директора</div></div>
+  </div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo · названия клиентов — для внутреннего использования партнёром</span><span>5</span></div>
+</section>
+
+<!-- 6. Почему мы -->
+<section class="page">
+  <div class="k">05 · Почему выбирают нас</div>
+  <h2>Шесть причин, которые клиенты называют сами</h2>
+  <div class="g2" style="gap:6px 22px;margin-top:8px">
+    <div class="why"><b>1</b><h3>Демо до оплаты</h3><p>Клиент видит и кликает свою систему на следующий день после встречи. Решение принимается по факту, а не по презентации.</p></div>
+    <div class="why"><b>2</b><h3>Под процесс, без лишнего</h3><p>Делаем только то, что нужно этому бизнесу. Нет «шума» коробочных CRM, которые подходят всем и никому.</p></div>
+    <div class="why"><b>3</b><h3>Быстро</h3><p>4–6 недель до работающей системы. Разработка с помощью ИИ — быстрее и дешевле, а архитектуру, логику и проверку ведёт инженер.</p></div>
+    <div class="why"><b>4</b><h3>Фиксированная цена</h3><p>Стоимость и состав фиксируются в договоре с ТЗ; запас на доработки уже внутри пакета.</p></div>
+    <div class="why"><b>5</b><h3>Всё принадлежит клиенту</h3><p>Код, сервер, данные и доступы передаём заказчику. Никакой абонентской платы за пользование.</p></div>
+    <div class="why"><b>6</b><h3>Доводим до конца</h3><p>Проект ведёт закреплённый инженер; оплата идёт по факту этапов, клиент принимает каждый раздел по акту.</p></div>
+  </div>
+  <div class="g2" style="margin-top:8px">
+    <div class="box"><div class="k">Что чаще всего просят клиенты</div><p style="margin:4px 0 0">По 178 карточкам клиентов: склад и остатки (62%), CRM и воронки (61%), WhatsApp в системе (59%), интеграция с 1С (55%), документы и согласования (43%), отчёты и аналитика (41%).</p></div>
+    <div class="box"><div class="k">Что решает в пользу покупки</div><p style="margin:4px 0 0">Демо по процессу клиента на следующий день, ЛПР на встрече и готовые договор со счётом к показу. Чаще всего покупают тех, кто показал систему, а не рассказал о ней.</p></div>
+  </div>
+  <div class="g2" style="margin-top:10px">
+    <div class="shot"><img src="img/kp-santeh-ansar/kanban.jpg" alt=""><div class="cap">Канбан заявок с объектов: от заявки прораба до приёмки по накладной</div></div>
+    <div class="shot"><img src="img/kp-sklad-ardak/tpick.jpg" alt=""><div class="cap">Терминал кладовщика: отбор по маршруту ячеек и срокам годности</div></div>
+  </div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo · доли — отчёт «Что запрашивают клиенты», 14.12.2026</span><span>6</span></div>
+</section>
+
+<!-- 7. Для партнёров Satoo -->
+<section class="page partner">
+  <div class="k">06 · Для команды Satoo</div>
+  <h2>Вы строите отдел продаж — мы даём ему систему</h2>
+  <p class="lead" style="color:#c9d3cd">Обученный отдел продаж работает в полную силу, когда у него есть CRM под его методику: воронка, скрипты, задачи и KPI — в одной системе. Вместе мы закрываем задачу клиента целиком.</p>
+  <div class="g2" style="margin-top:8px">
+    <div class="box"><h3>Кому из ваших клиентов нужна система</h3><ul>
+      <li>учёт в Excel, заявки и договорённости теряются в WhatsApp;</li>
+      <li>10+ сотрудников или несколько точек и складов;</li>
+      <li>доход бизнеса от $5 000 в месяц;</li>
+      <li>собственник хочет видеть цифры и контролировать менеджеров;</li>
+      <li>CRM уже пробовали (Битрикс, amoCRM) — и она не прижилась.</li></ul></div>
+    <div class="box"><h3>Как передать клиента</h3>
+      <p style="margin:4px 0 6px">Достаточно контакта и 2–3 строк о задаче в общем чате или WhatsApp Платону. Дальше всё делаем мы:</p>
+      <div class="flow" style="grid-template-columns:repeat(2,1fr)">
+        <div><b>1 день</b><p>подтверждаем фиксацию клиента за вами</p></div>
+        <div><b>24 часа</b><p>назначаем Zoom с клиентом</p></div>
+        <div><b>+1 день</b><p>демо на его процессе и КП</p></div>
+        <div><b>статус</b><p>сообщаем, как идёт сделка</p></div>
+      </div></div>
+  </div>
+  <div class="g2" style="margin-top:10px">
+    <div class="box hl"><div class="big">5 %</div><h3 style="margin-top:4px">Партнёр получает</h3><p style="margin:0">5% от фактически поступивших от клиента денег по договору на разработку — после каждого поступления, в течение 10 рабочих дней. Клиент закреплён за партнёром 6 месяцев.</p></div>
+    <div class="box hl"><div class="big">−50 000 ₸</div><h3 style="margin-top:4px">Клиент Satoo получает</h3><p style="margin:0">Скидку 50 000 ₸ на первый договор разработки — «скидка партнёра Satoo» в КП и договоре. Плюс система, настроенная под методику, которой вы обучили его отдел продаж.</p></div>
+  </div>
+  <div class="box" style="margin-top:10px"><h3>Уже работаем вместе</h3><p style="margin:2px 0 0">Компания по поставке и сервису оборудования для АЗС пришла от Satoo: после двух встреч — демо на 35 экранов (калькулятор КП, проекты и монтаж, сервис с премией по баллам, фонды и финсовет) и подготовленный договор на разработку.</p></div>
+  <p style="font-size:9px;color:#8d9b94;margin:8px 0 0">Условия партнёрства — по Партнёрскому соглашению № PRT-2026-01 и приложению о конфиденциальности (NDA); распространяются на клиентов, переданных после подписания соглашения.</p>
+  <div class="contact">
+    <div><span style="color:#9aa8a1;font-size:10px">Руководитель студии</span><b>Платон Цай</b><span style="color:#c9d3cd">+7 701 123 99 99 · pllato.kz</span></div>
+    <div style="text-align:right;color:#9aa8a1;font-size:10px">ТОО «ELC ALMATY»<br>бренд Pllato · Алматы</div>
+  </div>
+  <div class="foot"><span>Pllato · обзор для партнёров Satoo</span><span>7</span></div>
+</section>
+</body>
+</html>
