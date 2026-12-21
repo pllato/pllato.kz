@@ -1,4 +1,5 @@
 import { metaGraph, validMetaSignature } from './wa-meta-test.js';
+import { communicationList, communicationThread, ensureCommunicationSchema } from './pllato-communication.js';
 
 const PHONE_ID = '1456458850891178';
 const WABA_ID = '4476428785970438';
@@ -26,6 +27,7 @@ async function ensureSchema(db) {
       id TEXT PRIMARY KEY, status TEXT NOT NULL, rank INTEGER NOT NULL
     )`),
   ]);
+  await ensureCommunicationSchema(db);
   initializedDatabases.add(db);
 }
 
@@ -148,6 +150,20 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   const token = env.WA_META_INBOX_ACCESS_TOKEN;
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
+  if (['communication','timeline','handled'].includes(route)) {
+    await ensureSchema(env.DB);
+    if (route === 'communication' && request.method === 'GET') return json({items:await communicationList(env.DB,url.searchParams.get('q'))},200,request);
+    const phone=url.searchParams.get('phone') || '';
+    if (!PHONE_PATTERN.test(phone)) return json({error:'Некорректный номер.'},400,request);
+    if (route==='timeline' && request.method==='GET') return json(await communicationThread(env.DB,phone,url.searchParams.get('before'),url.searchParams.get('beforeId')),200,request);
+    if (route==='handled' && request.method==='POST') {
+      const body=await request.json();
+      const ts=Number(body.ts);
+      if (!Number.isSafeInteger(ts) || ts<0 || ts>Date.now()+60000) return json({error:'Некорректное время.'},400,request);
+      await env.DB.prepare('INSERT INTO wa_pllato_inbox_handled(phone,ts) VALUES (?,?) ON CONFLICT(phone) DO UPDATE SET ts=max(ts,excluded.ts)').bind(phone,ts).run();
+      return json({ok:true},200,request);
+    }
+  }
   if (route === 'chats' && request.method === 'GET') {
     await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(`WITH conversations AS (
@@ -159,7 +175,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json }) {
     ) AS preview FROM conversations ORDER BY last_at DESC, phone`).all();
     return json({ items: results }, 200, request);
   }
-  return handleMetaConversation(request, env, { route, json, token });
+  return handleMetaConversation(request, env, { route, json, token, inbox: true, actor: guard.me });
 }
 
 const dealTemplates = [
@@ -178,11 +194,11 @@ async function loadTemplate(token, item) {
 }
 
 export async function handleMetaConversation(request, env, {
-  route, json, token = env.WA_META_INBOX_ACCESS_TOKEN, dealPhone,
+  route, json, token = env.WA_META_INBOX_ACCESS_TOKEN, dealPhone, inbox = false, actor,
 }) {
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
   const url = new URL(request.url);
-  if (route === 'templates' && dealPhone && request.method === 'GET') {
+  if (route === 'templates' && (dealPhone || inbox) && request.method === 'GET') {
     try {
       const templates = await Promise.all(dealTemplates.map(item => loadTemplate(token, item)));
       return json({ templates }, 200, request);
@@ -208,7 +224,7 @@ export async function handleMetaConversation(request, env, {
       return json({ error: 'Номер контакта изменился. Откройте карточку заново.' }, 409, request);
     }
     const selected = dealTemplates.find(item => item.name === body?.template);
-    if (body?.template !== undefined && (!selected || !dealPhone)) {
+    if (body?.template !== undefined && (!selected || !(dealPhone || inbox))) {
       return json({ error: 'Неизвестный шаблон.' }, 400, request);
     }
     const text = String(body?.text || '').trim();
@@ -240,7 +256,10 @@ export async function handleMetaConversation(request, env, {
     }
     const id = data.messages?.[0]?.id;
     if (!id) return json({ error: 'Meta не вернула ID сообщения.' }, 502, request);
-    await saveMessage(env.DB, id, phone, 'out', text, Date.now()).run();
+    const author = [actor?.userRecord?.name, actor?.userRecord?.last_name].filter(Boolean).join(' ') || actor?.email || '';
+    const statements = [saveMessage(env.DB, id, phone, 'out', text, Date.now())];
+    if (author) statements.push(env.DB.prepare('INSERT OR IGNORE INTO wa_meta_inbox_authors(id,author) VALUES (?,?)').bind(id,author));
+    await env.DB.batch(statements);
     return json({ ok: true, id }, 200, request);
   }
   return json({ error: 'Not found' }, 404, request);

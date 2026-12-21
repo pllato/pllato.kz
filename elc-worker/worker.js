@@ -5808,7 +5808,7 @@ async function handleDealMetaConversation(request, env, dealId, route) {
   const primary = Array.isArray(phones) ? phones[0] : null;
   const phone = normalizeWaPhone(typeof primary === 'string' ? primary : primary?.value);
   if (!phone) return json({ error: 'У контакта не указан номер WhatsApp.' }, 400, request);
-  return handleMetaConversation(request, env, { route, json, dealPhone: phone });
+  return handleMetaConversation(request, env, { route, json, dealPhone: phone, actor: me });
 }
 
 async function handleWaSend(request, env) {
