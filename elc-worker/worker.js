@@ -9188,7 +9188,10 @@ ${cid ? ` same => n,Set(CALLERID(num)=${cid})\n` : ''} same => n,Dial(PJSIP/\${E
   // Grandstream 2199 — самостоятельный PJSIP endpoint на линии Pllato.
   // Binotel 1918 remains the only trunk; no second registration of that account.
   for (const l of lines) {
-    const deskRoute = l.id === 'binotel-1918' || String(l.number) === '1918' ? ` same => n,Set(PL_DESK_TARGET=\${PJSIP_DIAL_CONTACTS(2199)})
+    const isPllatoLine = l.id === 'binotel-1918' || String(l.number) === '1918';
+    const deskRoute = isPllatoLine ? ` same => n,GotoIf(\$["\${CRM_TARGETS}"!=""]?desk)
+ same => n,Set(CRM_TARGETS=\${PJSIP_DIAL_CONTACTS(2104)})
+ same => n(desk),Set(PL_DESK_TARGET=\${PJSIP_DIAL_CONTACTS(2199)})
  same => n,GotoIf(\$["\${PL_DESK_TARGET}"=""]?dial-crm)
  same => n,GotoIf(\$["\${CRM_TARGETS}"=""]?desk-only)
  same => n,Set(CRM_TARGETS=\${CRM_TARGETS}&\${PL_DESK_TARGET})
@@ -9207,14 +9210,17 @@ exten => _X.,1,NoOp(In on line ${l.number} from \${CALLERID(num)})
  same => n,Set(CRM_TARGETS=\${CURL(${workerOrigin}/api/sip/route?phone=\${CRM_PHONE}&format=dial&route_v=20260731b&secret=${secret})})
 ${deskRoute} same => n,Dial(\${CRM_TARGETS},25)
  same => n,GotoIf(\$["\${DIALSTATUS}"="ANSWER"]?done)
- same => n(mobile),Set(CRM_MOBILE=\${CURL(${workerOrigin}/api/sip/route?phone=\${CRM_PHONE}&format=mobile&route_v=20260805&secret=${secret})})
+${isPllatoLine ? ' same => n(mobile),Goto(pllato-mobile-fallback,s,1)\n' : ` same => n(mobile),Set(CRM_MOBILE=\${CURL(${workerOrigin}/api/sip/route?phone=\${CRM_PHONE}&format=mobile&route_v=20260805&secret=${secret})})
  same => n,GotoIf(\$["\${CRM_MOBILE}"=""]?done)
  same => n,NoOp(CRM responsible unavailable (\${DIALSTATUS}); fallback to mobile \${CRM_MOBILE})
  same => n,Dial(PJSIP/\${CRM_MOBILE}@line-${l.number},45)
- same => n(done),Hangup()
+`} same => n(done),Hangup()
 
 exten => s,1,Goto(${l.number},1)
 `;
+  }
+  if (lines.some(l => l.id === 'binotel-1918' || String(l.number) === '1918')) {
+    ext += '\n#tryinclude "/etc/asterisk/pllato-mobile-fallback.conf"\n';
   }
   // Legacy fallback-контекст (если 100 без линий)
   ext += `
