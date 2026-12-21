@@ -33,7 +33,7 @@ const upload=new Function('json','findRecordingCall','recordingToken','lookupRec
 function fixture(){
  const db=new DatabaseSync(':memory:');
  db.exec(`CREATE TABLE contacts(id TEXT,phones TEXT);CREATE TABLE deals(id TEXT,contact_id TEXT,closed INTEGER);
- CREATE TABLE call_log(id INTEGER PRIMARY KEY,caller_uid TEXT,direction TEXT,phone TEXT,contact_id TEXT,deal_id TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER,status TEXT,provider TEXT,recording_url TEXT,recording_r2_key TEXT,note TEXT);`);
+ CREATE TABLE sip_lines(id TEXT PRIMARY KEY);CREATE TABLE call_log(id INTEGER PRIMARY KEY,sip_line_id TEXT,caller_uid TEXT,direction TEXT,phone TEXT,contact_id TEXT,deal_id TEXT,started_at TEXT,ended_at TEXT,duration_sec INTEGER,status TEXT,provider TEXT,recording_url TEXT,recording_r2_key TEXT,note TEXT);`);
  const objects=new Map();
  const env={SIP_ROUTE_SECRET:'secret',FILES:{put:async(k,v)=>objects.set(k,v)},DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>db.prepare(sql).run(...args)}}}}}};
  const request=(extra='')=>new Request('https://worker.test/api/sip/recording?secret=secret&phone=996553940000&direction=out&callKey=123.4&duration=60&started=1700000000'+extra,{method:'POST',body:new Uint8Array(500)});
@@ -89,4 +89,20 @@ test('concurrent distinct recordings never acknowledge an unreferenced object',a
  const responses=await Promise.all([upload(a,f.env),upload(b,f.env)]);
  assert.deepEqual(responses.map(r=>r.status),[200,200]);assert.equal(f.objects.size,2);
  assert.equal(f.db.prepare('SELECT COUNT(DISTINCT recording_r2_key) AS n FROM call_log').get().n,2);
+});
+
+test('Pllato phone recordings retain their line even without a CRM session',async()=>{
+ const f=fixture();f.db.exec("INSERT INTO sip_lines VALUES('binotel-1918')");
+ assert.equal((await upload(f.request('&lineId=binotel-1918'),f.env)).status,200);
+ const row=f.db.prepare('SELECT sip_line_id,provider FROM call_log').get();assert.equal(row.sip_line_id,'binotel-1918');assert.equal(row.provider,'asterisk-binotel');
+});
+test('only Pllato 1918 routes to the registered Grandstream in parallel with CRM',async()=>{
+ const config=new Function('ensureSipTables',configSource+';return handleSipAsteriskConfig;')(async()=>{});
+ const env={SIP_ROUTE_SECRET:'test',DB:{prepare(sql){return {all:async()=>({results:sql.includes('sip_lines')?[{id:'binotel-1918',number:'1918'},{id:'other',number:'1935'}]:[]})}}}};
+ const extensions=await (await config(new Request('https://pllato-elc-worker.uurraa.workers.dev/api/sip/asterisk-config?secret=test&file=extensions'),env)).text();
+ const own=extensions.split('[from-line-1918]')[1].split('[from-line-1935]')[0];
+ assert.ok(own.includes('PJSIP_DIAL_CONTACTS(2199)'));assert.ok(own.includes('Set(CRM_TARGETS=${CRM_TARGETS}&${PL_DESK_TARGET})'));assert.ok(own.includes('Dial(${CRM_TARGETS},25)'));
+ assert.ok(!extensions.split('[from-line-1935]')[1].includes('2199'));
+ const pjsip=await (await config(new Request('https://pllato-elc-worker.uurraa.workers.dev/api/sip/asterisk-config?secret=test&file=pjsip'),env)).text();
+ assert.ok(pjsip.includes('#tryinclude "/etc/asterisk/pllato-grandstream-pjsip.conf"'));
 });
