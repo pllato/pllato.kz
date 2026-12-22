@@ -5,6 +5,7 @@ const validUrl = value => /^https?:\/\//i.test(value || '') ? esc(value) : '';
 const title = item => item?.name || '+' + item?.phone;
 const missed = item => item.kind==='call' && ['missed','no_answer','busy','cancelled','rejected','unresolved'].includes(item.status);
 const time = ts => ts ? date.format(Number(ts)) : '';
+const eventStatus = item => item.kind==='call' && item.status==='failed' ? 'Ошибка вызова' : STATUS[item.status]||item.status||'';
 
 export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCall}) {
   const parent=list.parentElement;
@@ -32,7 +33,7 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     const el=$('[data-list]'), scroll=el.scrollTop;
     const signature=JSON.stringify([view,selected]);
     if(signature===listSignature)return;listSignature=signature;
-    el.innerHTML=view.map(i=>`<button class="pi-item ${i.unreadCount>0?'pi-unread':''}" data-phone="${esc(i.phone)}" aria-selected="${selected===i.phone}"><div class="pi-row"><strong>${esc(title(i))}</strong><span class="pi-muted pi-time">${esc(time(i.ts))}</span></div><div class="pi-preview">${esc(i.kind==='call'?`${i.direction==='out'?'Исходящий звонок':'Входящий звонок'}: ${STATUS[i.status]||i.status||''}`:(i.direction==='out'?'Вы: ':'')+(i.preview||'Вложение'))}</div><div class="pi-row"><span class="pi-muted">${esc(i.channel)}${i.name?' · +'+esc(i.phone):''}</span><span class="pi-tag">${i.missedPending?(i.status==='unresolved'?'Проверить звонок ':'Пропущен '):''}${i.unanswered?'Ждёт ответа':''}${i.failedPending?' Не доставлено':''}${i.status==='unsynced'?' Архив не синхронизирован':''}${i.withoutDeal?' · Без сделки':''}</span>${i.unreadCount>0?`<span class="pi-unread-badge" aria-label="Непрочитанных: ${i.unreadCount}">${i.unreadCount>99?'99+':i.unreadCount}</span>`:''}</div></button>`).join('')||'<div class="pi-empty">Ничего не найдено</div>';
+    el.innerHTML=view.map(i=>`<button class="pi-item ${i.unreadCount>0?'pi-unread':''}" data-phone="${esc(i.phone)}" aria-selected="${selected===i.phone}"><div class="pi-row"><strong>${esc(title(i))}</strong><span class="pi-muted pi-time">${esc(time(i.ts))}</span></div><div class="pi-preview">${esc(i.kind==='call'?`${i.direction==='out'?'Исходящий звонок':'Входящий звонок'}: ${eventStatus(i)}`:(i.direction==='out'?'Вы: ':'')+(i.preview||'Вложение'))}</div><div class="pi-row"><span class="pi-muted">${esc(i.channel)}${i.name?' · +'+esc(i.phone):''}</span><span class="pi-tag">${i.missedPending?(i.status==='unresolved'?'Проверить звонок ':'Пропущен '):''}${i.unanswered?'Ждёт ответа':''}${i.failedPending?' Не доставлено':''}${i.status==='unsynced'?' Архив не синхронизирован':''}${i.withoutDeal?' · Без сделки':''}</span>${i.unreadCount>0?`<span class="pi-unread-badge" aria-label="Непрочитанных: ${i.unreadCount}">${i.unreadCount>99?'99+':i.unreadCount}</span>`:''}</div></button>`).join('')||'<div class="pi-empty">Ничего не найдено</div>';
     el.scrollTop=scroll;
   }
   async function refreshList(){
@@ -69,7 +70,7 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     for(const i of events){
       const d=time(i.ts).split(',')[0];if(d!==day){day=d;html.push(`<div class="pi-muted" style="text-align:center;margin:12px">${esc(day)}</div>`);}
       const call=i.kind==='call';const author=i.author||(i.direction==='in'?(selectedName||'Клиент'):'Pllato · автор не указан');
-      html.push(`<article class="pi-event ${call?'call':''} ${missed(i)?'missed':''} ${i.direction==='out'?'out':''}"><small class="pi-muted">${esc(i.channel)} · ${esc(author)}</small><div class="pi-text">${esc(call?`${i.direction==='in'?'Входящий':'Исходящий'} звонок · ${STATUS[i.status]||i.status||'Статус неизвестен'}${i.duration?' · '+i.duration+' сек.':''}`:i.text||'Вложение')}</div>${validUrl(i.recording)?`<audio controls preload="none" src="${validUrl(i.recording)}"></audio>`:''}${validUrl(i.media)?`<a href="${validUrl(i.media)}" target="_blank" rel="noopener">Открыть вложение</a>`:''}<div class="pi-muted">${esc(time(i.ts))}${!call&&i.status?' · '+esc(STATUS[i.status]||i.status):''}</div></article>`);
+      html.push(`<article class="pi-event ${call?'call':''} ${missed(i)?'missed':''} ${i.direction==='out'?'out':''}"><small class="pi-muted">${esc(i.channel)} · ${esc(author)}</small><div class="pi-text">${esc(call?`${i.direction==='in'?'Входящий':'Исходящий'} звонок · ${eventStatus(i)||'Статус неизвестен'}${i.duration?' · '+i.duration+' сек.':''}`:i.text||'Вложение')}</div>${validUrl(i.recording)?`<audio controls preload="none" src="${validUrl(i.recording)}"></audio>`:''}${validUrl(i.media)?`<a href="${validUrl(i.media)}" target="_blank" rel="noopener">Открыть вложение</a>`:''}<div class="pi-muted">${esc(time(i.ts))}${!call&&i.status?' · '+esc(STATUS[i.status]||i.status):''}</div></article>`);
     }
     if(el.querySelector('audio:not([paused])')&&Array.from(el.querySelectorAll('audio')).some(a=>!a.paused)&&scrollMode!=='older')return false;
     const content=(older?'<button class="btn btn-sm" data-older>Загрузить предыдущие события</button>':'')+html.join('');
