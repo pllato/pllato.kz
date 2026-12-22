@@ -1,0 +1,945 @@
+<!doctype html>
+<!--
+  Автономная версия демо «ГазИнжСтрой Групп · единое окно: продажи, тендеры, проектирование, ПТО, СМР, склад, задачи, HR, финансы · демо».
+  Один файл: разметка, стили, логика и картинки внутри. Интернет не нужен —
+  шрифты подгружаются при наличии сети, иначе берутся системные.
+  Собирается скриптом tools/sales-kit/scripts/standalone.py из app/gaz-zhaisan.html.
+-->
+<html lang="ru"><head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>ГазИнжСтрой Групп · единое окно: продажи, тендеры, проектирование, ПТО, СМР, склад, задачи, HR, финансы · демо (автономный файл)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231c2733'/><path d='M10 56h80' stroke='%23e9b300' stroke-width='14'/><path d='M30 38v36M70 38v36' stroke='%23f4f1ea' stroke-width='8'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --ink:#1c2733;--ink2:#2c3a48;--ink3:#4a5a6a;
+ --paper:#f4f1ea;--sheet:#fbfaf6;--line:#d6d0c3;--line2:#b9b2a3;--grid:#e9e4d8;
+ --gas:#e9b300;--gasd:#7a5c00;--gasl:#fbf0c8;
+ --blu:#245b8f;--blul:#e1ebf5;
+ --ok:#2b7445;--okl:#dcefe2;--bad:#b0291f;--badl:#f6dcd8;--wr:#8f5d00;--wrl:#f6ead0;
+ --text:#18212b;--muted:#5f6670;--muted2:#959ba3;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Golos Text',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.mono,.num,td.r,th.r{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer;color:inherit}input,select,textarea{font:inherit;color:inherit}
+/* ===== вход: «титульный лист проекта» ===== */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);background:var(--paper)}
+.gl{padding:40px 52px;display:flex;flex-direction:column;justify-content:center;background:
+ linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--sheet);border-right:2px solid var(--ink);position:relative}
+.glogo{display:flex;gap:14px;align-items:center;margin-bottom:26px}.glogo b{display:block;font-size:20px;letter-spacing:.06em}.glogo small{display:block;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+.gtag{align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:12px;border:1px solid var(--ink);padding:3px 8px;margin-bottom:16px;background:var(--gasl)}
+.gl h1{font-size:31px;line-height:1.18;max-width:760px;font-weight:700;margin-bottom:16px;letter-spacing:-.01em}.gl h1 em{font-style:normal;background:linear-gradient(transparent 62%,var(--gas) 62%)}
+.gl p{color:var(--ink3);max-width:700px;margin-bottom:22px;font-size:15px}
+.gcycle{display:flex;align-items:flex-start;max-width:760px;position:relative;margin:6px 0 24px;overflow:hidden}
+.gcycle:before{content:"";position:absolute;left:8px;right:8px;top:7px;height:4px;background:var(--gas)}
+.gcycle div{flex:1;position:relative;text-align:center;font-size:11px;color:var(--ink3);line-height:1.2;padding:0 2px}
+.gcycle div i{display:block;width:18px;height:18px;margin:0 auto 6px;border:3px solid var(--ink);background:var(--sheet);border-radius:50%}
+.gstat{display:grid;grid-template-columns:repeat(4,1fr);max-width:620px;border:1.5px solid var(--ink)}
+.gstat div{padding:8px 12px;border-right:1px solid var(--line2)}.gstat div:last-child{border:0}.gstat small{display:block;font-size:11px;color:var(--muted)}.gstat b{font-family:'JetBrains Mono',monospace;font-size:20px}
+.gr{padding:36px 40px;display:flex;align-items:center}
+.lf{width:100%;max-width:520px}.lf h2{font-size:22px;margin-bottom:4px}.lf>p{color:var(--muted);margin-bottom:16px}
+#roles{border-top:1.5px solid var(--ink)}
+.role{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.role:hover{background:var(--gasl)}
+.rav{width:36px;height:36px;border:1.5px solid var(--ink);display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;background:var(--sheet)}
+.role b{display:block;font-size:14.5px}.role span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.lnote{margin-top:16px;font-size:13px;color:var(--ink3);border-left:4px solid var(--gas);padding:6px 12px;background:var(--sheet)}.lnote b{display:block;color:var(--text)}
+/* ===== приложение ===== */
+.top{display:flex;align-items:center;gap:14px;padding:10px 22px;background:var(--ink);color:#eef0f2;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand b{font-size:15px;letter-spacing:.04em;white-space:nowrap}.brand small{display:block;font-size:11px;color:#a8b3bd;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.top .sp{flex:1}
+.top select{background:var(--ink2);border:1px solid #556677;color:#fff;padding:6px 8px;max-width:210px}
+.me{width:32px;height:32px;border:1.5px solid var(--gas);display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gas)}
+.tbtn{background:var(--gas);color:var(--ink);border:0;padding:7px 12px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tbtn.g{background:transparent;color:#cdd5dc;border:1px solid #556677}
+/* магистраль разделов */
+.main{background:var(--sheet);border-bottom:2px solid var(--ink);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pipe{display:flex;min-width:max-content;padding:10px 18px 8px;position:relative}
+.pipe:before{content:"";position:absolute;left:30px;right:30px;top:19px;height:4px;background:var(--gas)}
+.ri{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 10px;cursor:pointer;font-size:12.5px;color:var(--ink3);min-width:78px}
+.ri b{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--ink);background:var(--sheet);font-family:'JetBrains Mono',monospace;font-size:10px;display:grid;place-items:center;position:relative;z-index:1}
+.ri.on{color:var(--text);font-weight:600}.ri.on b{background:var(--ink);color:var(--gas)}
+.ri:hover b{background:var(--gasl)}
+.body{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 120px)}
+.side{border-right:1px solid var(--line2);background:var(--sheet);padding:14px 0;display:flex;flex-direction:column}
+.sect{padding:0 16px 10px;border-bottom:1px solid var(--line)}.sect small{display:block;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted);letter-spacing:.04em}.sect b{display:block;font-size:15px;line-height:1.25;margin-top:3px}
+#tabs{display:flex;flex-direction:column;padding:6px 0}
+.tab{display:flex;gap:8px;padding:7px 16px;cursor:pointer;font-size:13.5px;color:var(--ink3);border-left:4px solid transparent}
+.tab i{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted2);padding-top:2px;min-width:30px}
+.tab:hover{background:var(--paper)}.tab.on{border-left-color:var(--gas);background:var(--paper);color:var(--text);font-weight:600}
+.stamp{margin:auto 12px 0;border:1.5px solid var(--ink);font-size:11px;display:grid;grid-template-columns:1fr 1fr}
+.stamp div{padding:4px 7px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2)}.stamp div:nth-child(2n){border-right:0}.stamp div:nth-last-child(-n+2){border-bottom:0}
+.stamp small{display:block;color:var(--muted);font-size:10px}.stamp b{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:500}
+.stamp .w{grid-column:1/3;border-right:0}
+#content{padding:22px 28px 60px;min-width:0}
+.ph1{font-size:23px;font-weight:700;line-height:1.2;letter-spacing:-.01em}.psub{color:var(--muted);margin:4px 0 16px;max-width:980px}
+.small{font-size:12.5px}.muted{color:var(--muted)}
+/* строка показателей — «спецификация» */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1.5px solid var(--ink);background:var(--sheet);margin-bottom:18px}
+.kpi>div{padding:9px 13px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);margin:0 -1px -1px 0}
+.kpi small{display:block;font-size:11.5px;color:var(--muted);line-height:1.25}.kpi b{display:block;font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}.kpi i{font-style:normal;font-size:11.5px;color:var(--ink3)}
+.kpi .bad b{color:var(--bad)}.kpi .ok b{color:var(--ok)}.kpi .wr b{color:var(--wr)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.g64{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+.blk{margin-bottom:20px;min-width:0}
+.blk h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink);border-bottom:1.5px solid var(--ink);padding-bottom:5px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:flex-end}
+.blk h3 span{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);font-size:12px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.t{width:100%;border-collapse:collapse;font-size:13px;background:var(--sheet)}
+.t th{text-align:left;font-weight:600;font-size:11.5px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.t tr.cl{cursor:pointer}.t tr.cl:hover td{background:var(--gasl)}
+.t .r{text-align:right;white-space:nowrap}
+.t tr.hl td{background:var(--gasl)}.t tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
+.d{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted2);margin-right:6px;vertical-align:1px}
+.d.ok{background:var(--ok)}.d.bad{background:var(--bad)}.d.wr{background:var(--gas)}.d.bl{background:var(--blu)}
+.st{white-space:nowrap}.st.bad{color:var(--bad);font-weight:600}.st.ok{color:var(--ok)}.st.wr{color:var(--wr)}
+.code{font-family:'Golos Text',sans-serif;font-variant-numeric:tabular-nums;font-size:12.5px;font-weight:600;color:var(--ink3);white-space:nowrap}
+.bar{height:8px;background:var(--grid);position:relative;min-width:60px}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.bar.y i{background:var(--gas)}.bar.r i{background:var(--bad)}.bar.g i{background:var(--ok)}
+.bt{border:1.5px solid var(--ink);background:var(--sheet);padding:6px 12px;font-size:13px;font-weight:500;border-radius:2px}
+.bt:hover{background:var(--gasl)}.bt.y{background:var(--gas);font-weight:600}.bt.y:hover{background:#f3c520}.bt.k{background:var(--ink);color:#fff}.bt.s{padding:3px 8px;font-size:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.hint{border-left:4px solid var(--blu);background:var(--blul);padding:9px 13px;font-size:13px;margin:0 0 18px;max-width:1100px}
+.note{border:1px dashed var(--line2);padding:9px 12px;font-size:13px;color:var(--ink3);background:var(--sheet)}
+/* трасса этапов объекта */
+.trace{display:flex;position:relative;margin:6px 0 18px;overflow-x:auto;padding-bottom:4px}
+.trace .tn{flex:1;min-width:84px;text-align:center;position:relative;font-size:11.5px;color:var(--muted);padding:0 3px;cursor:default}
+.trace .tn:before{content:"";position:absolute;top:9px;left:0;right:0;height:4px;background:var(--grid)}
+.trace .tn.done:before,.trace .tn.now:before{background:var(--gas)}
+.trace .tn b{position:relative;z-index:1;display:block;width:22px;height:22px;margin:0 auto 5px;border:2.5px solid var(--line2);background:var(--sheet);border-radius:50%;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:17px;color:var(--muted)}
+.trace .tn.done b{border-color:var(--ink);background:var(--ink);color:var(--gas)}
+.trace .tn.now b{border-color:var(--ink);background:var(--gas);color:var(--ink)}.trace .tn.now{color:var(--text);font-weight:600}
+.trace .tn small{display:block;font-family:'JetBrains Mono',monospace;font-size:10.5px}
+/* канбан */
+.kan{display:grid;grid-template-columns:repeat(var(--n,4),minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.kc{background:var(--sheet);border-top:3px solid var(--ink);min-width:0}.kc h4{font-size:12.5px;padding:7px 9px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.kc h4 span{font-family:'JetBrains Mono',monospace;color:var(--muted)}
+.ki{padding:8px 9px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.ki:hover{background:var(--gasl)}
+.ki small{display:block;color:var(--muted);font-size:11.5px}.ki .late{color:var(--bad);font-weight:600}
+/* формы */
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px;margin-bottom:12px}
+.fm label{display:block;font-size:12px;color:var(--muted)}.fm input,.fm select,.fm textarea{width:100%;border:1px solid var(--line2);background:#fff;padding:6px 8px;margin-top:3px}
+.chk{display:flex;gap:9px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.chk:hover{background:var(--gasl)}.chk .bx{width:18px;height:18px;border:1.5px solid var(--ink);flex:none;display:grid;place-items:center;background:#fff;margin-top:1px}
+.chk.on .bx{background:var(--ink)}.chk.on .bx:after{content:"";width:9px;height:5px;border-left:2px solid var(--gas);border-bottom:2px solid var(--gas);transform:rotate(-45deg) translate(1px,-1px)}
+.chk.on>span{color:var(--muted)}
+/* тепловая карта загрузки */
+.heat{display:grid;gap:2px;font-size:11.5px}.heat div{padding:5px 4px;text-align:center;font-family:'JetBrains Mono',monospace}
+.heat .h{background:transparent;color:var(--muted);font-family:'Golos Text',sans-serif;text-align:left}
+.l0{background:#eef0e6}.l1{background:#d9ead9}.l2{background:#f6e7a8}.l3{background:#f2c96b}.l4{background:#e58f7a;color:#fff}
+/* вертикальные столбики */
+.cols{display:flex;align-items:flex-end;gap:6px;height:150px;border-bottom:1.5px solid var(--ink);padding-top:10px}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10.5px;height:100%;min-width:0}
+.cols div i{display:block;width:100%;background:var(--ink)}.cols div i.y{background:var(--gas)}.cols div i.r{background:var(--bad)}
+.cols div em{font-style:normal;font-family:'JetBrains Mono',monospace;margin-bottom:2px}
+.cl2{display:flex;gap:6px;font-size:10.5px;color:var(--muted)}.cl2 span{flex:1;text-align:center;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* телефон прораба/склада */
+.phone{width:360px;max-width:100%;border:10px solid var(--ink);border-radius:28px;background:var(--sheet);overflow:hidden;box-shadow:0 0 0 1px var(--line2)}
+.ph-top{background:var(--ink);color:#fff;padding:6px 14px 10px;font-size:12px}.ph-top b{display:block;font-size:15px}
+.ph-b{padding:12px;max-height:640px;overflow-y:auto}
+.ph-card{border:1px solid var(--line2);background:#fff;padding:10px;margin-bottom:10px}
+.ph-card h5{font-size:13px;margin-bottom:6px;display:flex;justify-content:space-between}
+.bigb{display:block;width:100%;border:0;background:var(--gas);padding:11px;font-weight:600;font-size:14px;margin-top:6px}
+.bigb.k{background:var(--ink);color:#fff}.bigb.o{background:#fff;border:1.5px solid var(--ink)}
+.photos{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.photos span{width:62px;height:46px;background:repeating-linear-gradient(45deg,#c9c2b1 0 6px,#d8d2c4 6px 12px);font-size:9px;display:flex;align-items:flex-end;padding:2px;font-family:'JetBrains Mono',monospace;color:#3c3c3c}
+.mwrap{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}.mwrap>.side2{flex:1;min-width:260px}
+/* модалка и тост */
+.mbg{position:fixed;inset:0;background:rgba(20,28,36,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:40px 14px;overflow-y:auto}
+.mbg.show{display:flex}
+.mod{background:var(--sheet);border:2px solid var(--ink);width:760px;max-width:100%}
+.mh{padding:12px 16px;border-bottom:1.5px solid var(--ink);display:flex;justify-content:space-between;gap:10px;background:var(--paper)}
+.mh b{font-size:16px;display:block}.mh small{color:var(--muted);font-size:12.5px}.mh button{border:0;background:none;font-size:22px;line-height:1}
+#mbody{padding:14px 16px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;background:var(--ink);color:#fff;padding:11px 16px;max-width:min(680px,calc(100vw - 24px));font-size:13.5px;transition:.25s;z-index:60;border-left:5px solid var(--gas);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.price{border:2px solid var(--ink);background:var(--sheet)}
+.price .pr{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.price .pr b{font-family:'JetBrains Mono',monospace;white-space:nowrap}.price .pr.tot{background:var(--gas);font-size:17px;border-bottom:0}
+.pay{display:grid;grid-template-columns:1fr 4.5fr 4.5fr;border:1.5px solid var(--ink);margin-top:10px}
+.pay div{padding:10px 12px;border-right:1px solid var(--line2)}.pay div:last-child{border:0}.pay div:first-child{background:var(--gasl)}
+.pay small{display:block;color:var(--muted);font-size:11.5px}.pay b{font-family:'JetBrains Mono',monospace;font-size:16px}
+.steps{counter-reset:s;list-style:none}.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-bottom:1px solid var(--line)}
+.steps li:before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:8px;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--gasd)}
+@media (max-width:1100px){.grid3{grid-template-columns:1fr 1fr}.g64{grid-template-columns:1fr}}
+@media (max-width:860px){
+ .gate{grid-template-columns:1fr}.gl{border-right:0;border-bottom:2px solid var(--ink);padding:26px 18px}.gl h1{font-size:23px}.gr{padding:22px 16px}
+ .gstat{grid-template-columns:1fr 1fr}.gstat div:nth-child(2){border-right:0}.gstat div:nth-child(-n+2){border-bottom:1px solid var(--line2)}
+ .gcycle div{font-size:0}.gcycle div i{width:14px;height:14px}
+ .top{padding:8px 12px;gap:8px;flex-wrap:wrap}.brand small{display:none}.top select{max-width:150px;font-size:13px}.tbtn{padding:6px 9px;font-size:13px}.tbtn .tx{display:none}
+ .body{grid-template-columns:minmax(0,1fr)}.side{min-width:0;border-right:0;border-bottom:1px solid var(--line2);padding:8px 0}
+ .sect{padding:0 12px 6px}#tabs{flex-direction:row;overflow-x:auto;padding:6px 8px 2px;gap:4px}.tab{border-left:0;border-bottom:3px solid transparent;white-space:nowrap;padding:6px 10px}.tab.on{border-bottom-color:var(--gas)}.tab i{display:none}
+ .stamp{display:none}
+ #content{padding:16px 12px 60px}.ph1{font-size:19px}
+ .grid2,.grid3{grid-template-columns:1fr}.kpi{grid-template-columns:1fr 1fr}.kpi b{font-size:17px}
+ .phone{border-width:0;border-radius:0;width:100%;box-shadow:none}.ph-b{max-height:none;padding:8px 0}
+ .pay{grid-template-columns:1fr}.pay div{border-right:0;border-bottom:1px solid var(--line2)}
+}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gl">
+  <div class="glogo"><svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#1c2733"/><path d="M8 56h84" stroke="#e9b300" stroke-width="14"/><path d="M30 36v40M70 36v40" stroke="#f4f1ea" stroke-width="8"/></svg><div><b>ГАЗИНЖСТРОЙ ГРУПП</b><small>ГИС Проект · ГИС Монтаж · ГИС Сервис</small></div></div>
+  <span class="gtag">демо для Жайсана · группа компаний: проектирование, газификация, тендеры</span>
+  <h1>Весь путь объекта — от звонка частника или лота на госзакупе <em>до пуска газа и оплаты</em> — в одном окне.</h1>
+  <p>Продажи, тендерный отдел, проектировщики, ПТО, прорабы, склад, HR и бухгалтерия работают в одной базе. Собственник видит, где застрял каждый объект, сколько он заработает, кто перегружен и у кого истекает допуск — без звонков и сводных таблиц.</p>
+  <div class="gcycle"><div><i></i>Заявка</div><div><i></i>ТУ от ГРО</div><div><i></i>Договор</div><div><i></i>Изыскания</div><div><i></i>Проект</div><div><i></i>Согласования</div><div><i></i>СМР</div><div><i></i>Исп. док.</div><div><i></i>Пуск газа</div><div><i></i>ТО</div></div>
+  <div class="gstat"><div><small>экранов</small><b id="nsc">—</b></div><div><small>ролей</small><b id="nro">—</b></div><div><small>сотрудников</small><b>103</b></div><div><small>объектов в работе</small><b id="nob">—</b></div></div>
+ </div>
+ <div class="gr"><div class="lf"><h2>Вход</h2><p>Выберите роль — у каждой свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Собственнику — «Пульт» и «Аналитика». Прорабу и кладовщику — мобильные экраны. Кнопка «Сценарий» проведёт по двум путям: заявка частника → ТУ → проект → согласование → СМР с фото и актами → ПТО закрывает комплект → пуск газа → акт и оплата; и тендер: лот → документы → победа → объект. Все данные можно менять — они сохраняются в этом браузере.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <header class="top">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><path d="M4 56h92" stroke="#e9b300" stroke-width="16"/><path d="M30 32v44M70 32v44" stroke="#f4f1ea" stroke-width="9"/></svg><div><b>ГазИнжСтрой Групп</b><small id="ttlsm">единое окно</small></div></div>
+  <div class="sp"></div>
+  <select id="rsel" aria-label="Роль"></select>
+  <div class="me" id="me">—</div>
+  <button class="tbtn" onclick="tour()"><svg width="11" height="12" viewBox="0 0 11 12"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg><span class="tx">Сценарий</span></button>
+  <button class="tbtn g" onclick="resetAll()" title="Вернуть исходные данные"><span class="tx">Сброс</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6a4 4 0 1 0 1.2-2.8M2 1.5v2.7h2.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+ </header>
+ <nav class="main"><div class="pipe" id="railnav"></div></nav>
+ <div class="body">
+  <aside class="side"><div class="sect" id="sect"></div><div id="tabs"></div>
+   <div class="stamp"><div class="w"><small>лист</small><b id="ttl">—</b></div><div><small>роль</small><b id="srole">—</b></div><div><small>дата</small><b>22.12.2026</b></div><div><small>объектов</small><b id="sobj">—</b></div><div><small>изменений</small><b id="schg">0</b></div></div>
+  </aside>
+  <main id="content"></main>
+ </div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="mod"><div class="mh"><div><b id="mt"></b><small id="ms"></small></div><button onclick="closeM()" aria-label="Закрыть">×</button></div><div id="mbody"></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// ГазИнжСтрой Групп — демо единого окна для группы компаний по проектированию и газификации (для Жайсана).
+// Компании, объекты, люди и цифры вымышленные; типы работ, материалы, площадки и регионы — реальные для Казахстана.
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n||0));
+const tg=n=>fmt(n)+' ₸';
+const mln=n=>((n||0)/1e6).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' млн';
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const bar=(w,c)=>`<div class="bar ${c||''}"><i style="width:${Math.max(1,Math.min(100,w||0))}%"></i></div>`;
+const tbl=(h,rows)=>`<div class="tw"><table class="t"><thead><tr>${h.map(x=>`<th${x[0]==='>'?' class="r"':''}>${x.replace(/^>/,'')}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${h.length}" class="muted">Пусто</td></tr>`}</tbody></table></div>`;
+const kpi=a=>`<div class="kpi">${a.map(x=>`<div class="${x[3]||''}"><small>${x[0]}</small><b>${x[1]}</b>${x[2]?`<i>${x[2]}</i>`:''}</div>`).join('')}</div>`;
+const hint=t=>`<div class="hint"><b>Как это работает:</b> ${t}</div>`;
+const head=(t,s)=>`<div class="ph1">${t}</div><div class="psub">${s}</div>`;
+const blk=(t,b,s)=>`<div class="blk"><h3>${t}${s?`<span>${s}</span>`:''}</h3>${b}</div>`;
+const dot=(c,t)=>`<span class="st ${c}"><i class="d ${c}"></i>${t}</span>`;
+const TODAY=new Date(2026,11,22);
+const ISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addD=(n)=>{const d=new Date(TODAY);d.setDate(d.getDate()+n);return ISO(d)};
+const days=iso=>Math.round((new Date(iso+'T00:00:00')-TODAY)/864e5);
+const dt=iso=>iso?iso.split('-').reverse().join('.'):'—';
+const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
+
+/* ---------- разделы и роли ---------- */
+const SEC=[
+ {k:'own',c:'01',n:'Пульт',sub:[['dash','Пульт собственника'],['anl','Аналитика'],['stuck','Где застревают объекты']]},
+ {k:'sal',c:'02',n:'Продажи',sub:[['leads','Лиды и заявки'],['funnel','Воронки по направлениям'],['calc','Калькулятор КП'],['comm','WhatsApp и звонки'],['mkpi','KPI менеджеров']]},
+ {k:'tnd',c:'03',n:'Тендеры',sub:[['tenders','Реестр лотов'],['lot','Карточка лота'],['twin','Аналитика тендеров']]},
+ {k:'obj',c:'04',n:'Объекты',sub:[['objs','Портфель объектов'],['obj','Карточка объекта']]},
+ {k:'prj',c:'05',n:'Проект',sub:[['design','Проекты и стадии'],['load','Загрузка проектировщиков'],['remarks','Замечания и согласования']]},
+ {k:'pto',c:'06',n:'ПТО',sub:[['pto','Исполнительная документация'],['r1','Акты Р-1 и объёмы'],['est','Сметы план/факт']]},
+ {k:'smr',c:'07',n:'СМР',sub:[['brig','Бригады и выработка'],['fore','Прораб — телефон']]},
+ {k:'wh',c:'08',n:'Склад',sub:[['stock','Остатки: склад и объекты'],['whop','Приход и выдача'],['wmob','Кладовщик — телефон'],['tools','Инструмент под отчёт'],['buy','Заявки на закуп']]},
+ {k:'tsk',c:'09',n:'Задачи',sub:[['tasks','Канбан задач'],['ctrl','Контроль сроков по отделам']]},
+ {k:'hr',c:'10',n:'HR',sub:[['org','Оргструктура'],['hire','Найм и онбординг'],['perm','Допуски и аттестации'],['safe','Медосмотры и СИЗ'],['tabel','Табель и отпуска']]},
+ {k:'fin',c:'11',n:'Финансы',sub:[['money','ДДС и дебиторка'],['cost','Себестоимость объекта'],['onec','Обмен с 1С'],['price','Стоимость и этапы']]}
+];
+const SECOF={},SUBN={},ALL=[];SEC.forEach(s=>s.sub.forEach(x=>{SECOF[x[0]]=s.k;SUBN[x[0]]=x[1];ALL.push(x[0])}));
+const ROLES={
+ 'Собственник':{av:'ЖС',n:'Жайсан',note:'всё: пульт, аналитика, все отделы, деньги',s:ALL.slice()},
+ 'РОП':{av:'АС',n:'Айгерим Сапарова, руководитель продаж',note:'лиды, воронки, КП, звонки, KPI 10 менеджеров',s:['leads','funnel','calc','comm','mkpi','objs','obj','tasks','ctrl']},
+ 'Менеджер продаж':{av:'ДМ',n:'Данияр Мухамеджанов',note:'свои лиды, калькулятор КП, WhatsApp, передача в работу',s:['leads','calc','comm','funnel','objs','obj','tasks']},
+ 'Тендерный отдел':{av:'ГӘ',n:'Гульнар Әбдірова',note:'лоты госзакупа и Самрук, документы, обеспечение, итоги',s:['tenders','lot','twin','perm','objs','obj','tasks']},
+ 'ГИП':{av:'ВК',n:'Владимир Ким, главный инженер проекта',note:'стадии, разделы, загрузка проектировщиков, замечания экспертизы',s:['design','load','remarks','objs','obj','tasks','ctrl']},
+ 'ПТО':{av:'СИ',n:'Салтанат Иманова, начальник ПТО',note:'исполнительная документация, акты Р-1, объёмы, сметы',s:['pto','r1','est','objs','obj','cost','tasks']},
+ 'Прораб':{av:'СА',n:'Серик Абенов, бригада №1',note:'телефон: наряд, фото, акт скрытых работ, материалы, табель',s:['fore','brig','obj','tasks']},
+ 'Кладовщик':{av:'ЕН',n:'Ержан Нуртаев, склад Бурундай',note:'телефон: приход, выдача на объект, инструмент, закуп',s:['wmob','stock','whop','tools','buy']},
+ 'HR':{av:'АТ',n:'Алия Тлеубаева, HR и охрана труда',note:'оргструктура, найм, допуски, медосмотры, СИЗ, табель',s:['org','hire','perm','safe','tabel','tasks']},
+ 'Бухгалтер':{av:'ИП',n:'Ирина Петренко, главный бухгалтер',note:'ДДС, дебиторка, себестоимость, обмен с 1С, акты',s:['money','cost','onec','r1','objs','obj']}
+};
+let role='Собственник',cur='dash';
+function allowed(k){return ROLES[role].s.indexOf(k)>=0}
+
+/* ---------- справочники ---------- */
+const ST=['Заявка','ТУ от ГРО','Договор','Изыскания','Проектирование','Согласования','СМР','Исп. документация','Пуск газа','Гарантия и ТО'];
+const STN=[3,15,5,10,30,30,60,10,5,365]; // норматив дней на этапе
+const DIR={proj:'Проектирование',turn:'Газификация под ключ',tend:'Тендеры (госзаказ)',to:'Эксплуатация и ТО'};
+const KIND=['Частный дом','ИЖС-массив','Акимат','Промышленный','Квазигос'];
+const MG=['Айгерим Сапарова','Данияр Мухамеджанов','Ерлан Тулегенов','Мадина Касымова','Асель Жунусова','Бауыржан Оспанов','Нуржан Ибраев','Карина Ли','Тимур Ахметжанов','Жанар Бекова'];
+const DOCS=['Акты освидетельствования скрытых работ','Журнал сварочных работ','Протоколы контроля сварных стыков','Протокол испытания на герметичность','Исполнительная схема и геодезическая съёмка','Сертификаты и паспорта на трубы, арматуру, ГРПШ','Акт приёмки законченного объекта (с ГРО)','Акт выполненных работ Р-1'];
+const TDOCS=['Справка о государственной регистрации','Лицензия ГСЛ, I категория (газоснабжение)','Справка об отсутствии налоговой задолженности','Сведения о квалификации: ИТР и сварщики с допусками','Опыт аналогичных работ за 10 лет (акты, договоры)','Обеспечение заявки — банковская гарантия','Техническая спецификация и ценовое предложение','Сертификат СТ-KZ (местное содержание)'];
+const FUN=['Новый','Выезд и замер','КП отправлено','Переговоры','Договор','Отказ'];
+const PRICE={proj:120000,pe:9500,st:14800,vvod:45000,grp:1650000,cnt:68000,dev:25000,isp:60000,tu:15000};
+
+/* ---------- исходные данные ---------- */
+function seed(){
+ const O=[
+  {id:'О-101',nm:'Газоснабжение ж/м «Жаңа Қуат», 240 домов',cl:'ГУ «Отдел строительства Талгарского района»',kind:'Акимат',reg:'Алматинская обл., Талгарский р-н',dir:'tend',st:6,sd:41,sum:486e6,cp:402e6,cf:251e6,paid:194.4e6,gip:'Владимир Ким',fr:'Серик Абенов',br:'Бр-1',len:18400,prog:58},
+  {id:'О-102',nm:'Газификация с. Байсерке, 2-я очередь',cl:'ГУ «Отдел ЖКХ Илийского района»',kind:'Акимат',reg:'Алматинская обл., Илийский р-н',dir:'tend',st:7,sd:12,sum:312e6,cp:259e6,cf:247e6,paid:218.4e6,gip:'Айжан Ермекова',fr:'Максат Жолдасов',br:'Бр-2',len:11200,prog:100},
+  {id:'О-103',nm:'Подводящий газопровод и ГРПШ, завод «АлтынДән Агро»',cl:'ТОО «АлтынДән Агро»',kind:'Промышленный',reg:'Алматинская обл., г. Есик',dir:'turn',st:5,sd:38,sum:48.5e6,cp:36.2e6,cf:6.1e6,paid:14.55e6,gip:'Владимир Ким',fr:'—',br:'—',len:1350,prog:0},
+  {id:'О-104',nm:'Частный дом, Каскелен, ул. Абая 41',cl:'Нурланов Ерлан',kind:'Частный дом',reg:'Алматинская обл., г. Каскелен',dir:'turn',st:1,sd:9,sum:1.18e6,cp:.82e6,cf:.02e6,paid:0,gip:'Айжан Ермекова',fr:'Ринат Галиев',br:'Бр-4',len:46,prog:0},
+  {id:'О-105',nm:'Коттедж, мкр. Самал, Иссык',cl:'Ахметова Динара',kind:'Частный дом',reg:'Алматинская обл., г. Есик',dir:'turn',st:8,sd:3,sum:1.46e6,cp:1.02e6,cf:.98e6,paid:.73e6,gip:'Айжан Ермекова',fr:'Бекзат Омаров',br:'Бр-5',len:72,prog:100},
+  {id:'О-106',nm:'ПСД газоснабжения мкр. «Кайнар»',cl:'ГУ «Управление строительства г. Шымкент»',kind:'Акимат',reg:'г. Шымкент',dir:'proj',st:4,sd:26,sum:38e6,cp:24.5e6,cf:14.2e6,paid:11.4e6,gip:'Владимир Ким',fr:'—',br:'—',len:9600,prog:0},
+  {id:'О-107',nm:'Реконструкция ГРП-12 и газопровода СД',cl:'АО «QazaqGaz Аймақ», Жамбылский филиал',kind:'Квазигос',reg:'Жамбылская обл., г. Тараз',dir:'tend',st:6,sd:22,sum:74e6,cp:61.4e6,cf:29.8e6,paid:22.2e6,gip:'Айжан Ермекова',fr:'Андрей Ткаченко',br:'Бр-3',len:2100,prog:44},
+  {id:'О-108',nm:'Внутреннее газоснабжение котельной ТЦ «Арай»',cl:'ТОО «Арай Девелопмент»',kind:'Промышленный',reg:'Алматинская обл., г. Конаев',dir:'turn',st:3,sd:6,sum:16.8e6,cp:12.1e6,cf:.4e6,paid:5.04e6,gip:'Владимир Ким',fr:'—',br:'—',len:220,prog:0},
+  {id:'О-109',nm:'ТО газопроводов ЖК «Нурлы Тау Резиденс» (год)',cl:'ОСИ «Нурлы Тау Резиденс»',kind:'Промышленный',reg:'г. Алматы',dir:'to',st:9,sd:140,sum:7.2e6,cp:4.3e6,cf:2.1e6,paid:3.6e6,gip:'—',fr:'Ерболат Сатыбалды',br:'Бр-6',len:3800,prog:50},
+  {id:'О-110',nm:'ПСД газификации с. Шиели-2',cl:'ГУ «Отдел строительства Шиелийского района»',kind:'Акимат',reg:'Кызылординская обл.',dir:'proj',st:5,sd:64,sum:29.5e6,cp:18.2e6,cf:16.9e6,paid:8.85e6,gip:'Айжан Ермекова',fr:'—',br:'—',len:14200,prog:0},
+  {id:'О-111',nm:'Частный дом, Талгар, ул. Кунаева 12',cl:'Сейтказы Арман',kind:'Частный дом',reg:'Алматинская обл., г. Талгар',dir:'turn',st:6,sd:4,sum:.98e6,cp:.69e6,cf:.31e6,paid:.49e6,gip:'Айжан Ермекова',fr:'Ринат Галиев',br:'Бр-4',len:38,prog:60},
+  {id:'О-112',nm:'ПСД ИЖС «Қоянқұс-3», 410 участков',cl:'ГУ «Отдел строительства г. Косшы»',kind:'Акимат',reg:'Акмолинская обл., г. Косшы',dir:'proj',st:2,sd:11,sum:21e6,cp:13.4e6,cf:.6e6,paid:0,gip:'Владимир Ким',fr:'—',br:'—',len:16800,prog:0},
+  {id:'О-113',nm:'Газоснабжение цеха ТОО «Тараз Металл Сервис»',cl:'ТОО «Тараз Металл Сервис»',kind:'Промышленный',reg:'Жамбылская обл., г. Тараз',dir:'turn',st:4,sd:18,sum:22.4e6,cp:16.6e6,cf:3.2e6,paid:6.72e6,gip:'Владимир Ким',fr:'—',br:'—',len:640,prog:0},
+  {id:'О-114',nm:'Котельная школы №7, с. Узынагаш',cl:'ГУ «Отдел образования Жамбылского района»',kind:'Акимат',reg:'Алматинская обл., Жамбылский р-н',dir:'tend',st:1,sd:21,sum:34.6e6,cp:27.9e6,cf:.2e6,paid:10.38e6,gip:'Айжан Ермекова',fr:'—',br:'—',len:380,prog:0}
+ ];
+ O.forEach(o=>{o.doc=DOCS.map((x,i)=>o.st>=8||(o.st===7&&i<6)||(o.st===6&&i<3&&o.prog>40)?1:0);o.ph=o.st>=6?Math.round(o.prog*1.4)+4:0;o.hist=[]});
+ return {
+  chg:0,seq:115,
+  obj:O,
+  leads:[
+   {id:'Л-381',nm:'Жумабеков Руслан',ph:'+7 701 *** 41 20',kind:'Частный дом',src:'WhatsApp',dir:'turn',reg:'Каскелен',mgr:'Данияр Мухамеджанов',st:0,est:1.2e6,d:'2026-12-22',note:'Дом 160 м², котёл и плита, трасса от опоры ~40 м'},
+   {id:'Л-380',nm:'ТОО «Береке Тепличный комплекс»',ph:'+7 727 *** 18 03',kind:'Промышленный',src:'Звонок',dir:'turn',reg:'Енбекшиказахский р-н',mgr:'Ерлан Тулегенов',st:1,est:38e6,d:'2026-12-21',note:'Теплицы 4 га, нужен ГРПШ и 1,2 км ПЭ Ø110'},
+   {id:'Л-379',nm:'Касымова Бахыт',ph:'+7 777 *** 90 11',kind:'Частный дом',src:'2ГИС',dir:'turn',reg:'Талгар',mgr:'Мадина Касымова',st:2,est:.96e6,d:'2026-12-20',note:'Ввод + счётчик G4, ТУ уже есть'},
+   {id:'Л-378',nm:'Акимат с. Кайнар (письмо)',ph:'—',kind:'Акимат',src:'Письмо акимата',dir:'proj',reg:'Жамбылская обл.',mgr:'Айгерим Сапарова',st:3,est:26e6,d:'2026-12-18',note:'ПСД на 180 дворов, ждут бюджет 2027'},
+   {id:'Л-377',nm:'Смагулов Нурлан',ph:'+7 705 *** 33 76',kind:'Частный дом',src:'Рекомендация',dir:'turn',reg:'Конаев',mgr:'Асель Жунусова',st:4,est:1.34e6,d:'2026-12-16',note:'Договор подписан, ждём ТУ'},
+   {id:'Л-376',nm:'ТОО «Алматы Кирпич»',ph:'+7 727 *** 70 70',kind:'Промышленный',src:'Сайт',dir:'to',reg:'Алматы',mgr:'Бауыржан Оспанов',st:2,est:4.8e6,d:'2026-12-15',note:'Годовое ТО ГРП и печей'},
+   {id:'Л-375',nm:'Оспанова Гульмира',ph:'+7 702 *** 12 54',kind:'Частный дом',src:'WhatsApp',dir:'turn',reg:'Есик',mgr:'Нуржан Ибраев',st:5,est:1.1e6,d:'2026-12-14',note:'Отказ: дорого, ушла к частнику без проекта'},
+   {id:'Л-374',nm:'ЖК «Самал Сити» (застройщик)',ph:'+7 727 *** 55 02',kind:'ИЖС-массив',src:'Звонок',dir:'proj',reg:'Алматы',mgr:'Карина Ли',st:4,est:14.5e6,d:'2026-12-12',note:'Договор на ПСД ГСН+ГСВ, 3 очереди'},
+   {id:'Л-373',nm:'Исаев Марат',ph:'+7 771 *** 65 87',kind:'Частный дом',src:'Instagram',dir:'turn',reg:'Узынагаш',mgr:'Тимур Ахметжанов',st:1,est:1.05e6,d:'2026-12-11',note:'Выезд замерщика на 23.12'},
+   {id:'Л-372',nm:'ТОО «Аграрий-Жетысу»',ph:'+7 728 *** 41 19',kind:'Промышленный',src:'Тендер Самрук',dir:'tend',reg:'Талдыкорган',mgr:'Жанар Бекова',st:2,est:61e6,d:'2026-12-10',note:'Зерносушилка, газопровод ВД'},
+   {id:'Л-371',nm:'Тлеуов Бекжан',ph:'+7 747 *** 08 32',kind:'Частный дом',src:'WhatsApp',dir:'turn',reg:'Каскелен',mgr:'Данияр Мухамеджанов',st:2,est:1.24e6,d:'2026-12-09',note:'КП отправлено, ждёт ответа 6 дней'},
+   {id:'Л-370',nm:'Мечеть с. Ақсай',ph:'+7 701 *** 77 14',kind:'Промышленный',src:'Звонок',dir:'turn',reg:'Карасайский р-н',mgr:'Ерлан Тулегенов',st:4,est:3.6e6,d:'2026-12-05',note:'Договор, аванс 50%'},
+   {id:'Л-369',nm:'Абдрахманов Ильяс',ph:'+7 708 *** 27 66',kind:'Частный дом',src:'Сайт',dir:'turn',reg:'Талгар',mgr:'Мадина Касымова',st:4,est:.88e6,d:'2026-12-03',note:'Договор подписан'},
+   {id:'Л-368',nm:'ОСИ «Алтын Орда»',ph:'+7 727 *** 19 90',kind:'Промышленный',src:'Рекомендация',dir:'to',reg:'Алматы',mgr:'Бауыржан Оспанов',st:4,est:2.4e6,d:'2026-12-02',note:'Годовой договор ТО крышной котельной'},
+   {id:'Л-367',nm:'Сарсенбаев Жандос',ph:'+7 776 *** 50 41',kind:'Частный дом',src:'WhatsApp',dir:'turn',reg:'Конаев',mgr:'Асель Жунусова',st:5,est:1.3e6,d:'2026-11-29',note:'Отказ: нет ТУ, сеть не построена'},
+   {id:'Л-366',nm:'Акимат Енбекшиказахского р-на',ph:'—',kind:'Акимат',src:'Письмо акимата',dir:'proj',reg:'Есик',mgr:'Айгерим Сапарова',st:1,est:42e6,d:'2026-11-27',note:'Обследование 3 аулов под ПСД'}
+  ],
+  tnd:[
+   {id:'Т-48',no:'14652207-ОК1',pl:'goszakup.gov.kz',t:'Строительство газораспределительных сетей с. Шамалган (3-я очередь)',cust:'ГУ «Отдел строительства Карасайского района»',sum:268e6,dl:'2026-12-29',sec:2.68e6,st:'Подготовка',doc:[1,1,1,1,0,0,0,1],our:0,res:''},
+   {id:'Т-47',no:'14638812-ОК1',pl:'goszakup.gov.kz',t:'Разработка ПСД «Газоснабжение аулов Шу района»',cust:'ГУ «Отдел строительства Шуского района»',sum:31.4e6,dl:'2026-12-24',sec:.314e6,st:'Подготовка',doc:[1,1,1,1,1,1,0,1],our:0,res:''},
+   {id:'Т-46',no:'ZK-2026-118420',pl:'zakup.sk.kz (Самрук-Қазына)',t:'Капитальный ремонт ГРП-3, ГРП-7, г. Талдыкорган',cust:'АО «QazaqGaz Аймақ», Алматинский филиал',sum:58e6,dl:'2026-12-27',sec:.58e6,st:'Анализ',doc:[1,1,0,0,0,0,0,0],our:0,res:''},
+   {id:'Т-45',no:'14590031-ОК2',pl:'goszakup.gov.kz',t:'Газификация котельной школы №7, с. Узынагаш',cust:'ГУ «Отдел образования Жамбылского района»',sum:36.2e6,dl:'2026-11-30',sec:.362e6,st:'Договор',doc:[1,1,1,1,1,1,1,1],our:34.6e6,res:'Победа, снижение 4,4%'},
+   {id:'Т-44',no:'14571190-ОК1',pl:'goszakup.gov.kz',t:'Строительство газопровода к ж/м «Нұр Ата», Сайрамский р-н',cust:'ГУ «Отдел ЖКХ Сайрамского района»',sum:412e6,dl:'2026-11-20',sec:4.12e6,st:'Проигрыш',doc:[1,1,1,1,1,1,1,1],our:389e6,res:'2-е место, победитель −9,8%'},
+   {id:'Т-43',no:'14550072-ОК1',pl:'goszakup.gov.kz',t:'ПСД газоснабжения мкр. «Кайнар», г. Шымкент',cust:'ГУ «Управление строительства г. Шымкент»',sum:40.1e6,dl:'2026-11-04',sec:.401e6,st:'Договор',doc:[1,1,1,1,1,1,1,1],our:38e6,res:'Победа, снижение 5,2%'},
+   {id:'Т-42',no:'ZK-2026-109377',pl:'zakup.sk.kz (Самрук-Қазына)',t:'Реконструкция ГРП-12 и газопровода СД, г. Тараз',cust:'АО «QazaqGaz Аймақ», Жамбылский филиал',sum:79.5e6,dl:'2026-10-21',sec:.795e6,st:'Договор',doc:[1,1,1,1,1,1,1,1],our:74e6,res:'Победа, снижение 6,9%'},
+   {id:'Т-41',no:'14512338-ОК1',pl:'goszakup.gov.kz',t:'Газоснабжение с. Енбек, Талгарский р-н',cust:'ГУ «Отдел строительства Талгарского района»',sum:198e6,dl:'2026-10-14',sec:1.98e6,st:'Проигрыш',doc:[1,1,1,0,1,1,1,1],our:0,res:'Отклонена: нет допуска сварщика ПЭ в списке ИТР'},
+   {id:'Т-40',no:'14498815-ОК1',pl:'goszakup.gov.kz',t:'ПСД газификации с. Шиели-2',cust:'ГУ «Отдел строительства Шиелийского района»',sum:31e6,dl:'2026-09-30',sec:.31e6,st:'Договор',doc:[1,1,1,1,1,1,1,1],our:29.5e6,res:'Победа, снижение 4,8%'},
+   {id:'Т-39',no:'14455120-ОК1',pl:'goszakup.gov.kz',t:'Газоснабжение ж/м «Жаңа Қуат», 240 домов',cust:'ГУ «Отдел строительства Талгарского района»',sum:512e6,dl:'2026-07-15',sec:5.12e6,st:'Договор',doc:[1,1,1,1,1,1,1,1],our:486e6,res:'Победа, снижение 5,1%'},
+   {id:'Т-38',no:'14402276-ОК1',pl:'goszakup.gov.kz',t:'Газопровод к промзоне г. Капшагай',cust:'ГУ «Отдел ЖКХ г. Конаев»',sum:146e6,dl:'2026-06-20',sec:1.46e6,st:'Проигрыш',doc:[1,1,1,1,1,1,1,1],our:139e6,res:'3-е место по цене'}
+  ],
+  rem:[
+   {id:'З-1',obj:'О-110',from:'Госэкспертиза',txt:'Не учтено пересечение газопровода с оросительным каналом ПК 34+20 — нужен футляр и согласование с водхозом',due:'2026-12-23',who:'Олжас Сарсенов',st:0},
+   {id:'З-2',obj:'О-110',from:'Госэкспертиза',txt:'Сметы: устаревшие сборники ресурсных цен, пересчитать в ценах 2026 г.',due:'2026-12-25',who:'Гаухар Жанибекова',st:0},
+   {id:'З-3',obj:'О-103',from:'ГРО «QazaqGaz Аймақ»',txt:'ГРПШ: заменить регулятор на модель с отсечным клапаном по ТУ п. 4.2',due:'2026-12-24',who:'Мария Ковалёва',st:0},
+   {id:'З-4',obj:'О-103',from:'Архитектура г. Есик',txt:'Согласовать трассу вдоль ул. Жамбыла (охранная зона ЛЭП)',due:'2026-12-28',who:'Владимир Ким',st:0},
+   {id:'З-5',obj:'О-106',from:'ГИП (внутренняя проверка)',txt:'Раздел ГСН: проверить расчёт пропускной способности сети на 2040 г.',due:'2026-12-26',who:'Нурсултан Жаксылыков',st:0},
+   {id:'З-6',obj:'О-110',from:'Акимат Шиелийского р-на',txt:'Подписать акт выбора трассы у акима сельского округа',due:'2026-12-19',who:'Айжан Ермекова',st:0},
+   {id:'З-7',obj:'О-106',from:'Госэкспертиза',txt:'Добавить раздел ЭХЗ для стального участка',due:'2026-12-12',who:'Рустам Хасанов',st:1}
+  ],
+  prj:[
+   {obj:'О-106',stg:'РП',sec:{'ГСН':80,'ГСВ':100,'ЭХЗ':60,'ПОС':50,'Сметы':30},ver:'v4',exp:'не подана',dl:'2027-01-20',team:['Нурсултан Жаксылыков','Рустам Хасанов','Гаухар Жанибекова']},
+   {obj:'О-110',stg:'РП',sec:{'ГСН':100,'ГСВ':100,'ЭХЗ':100,'ПОС':100,'Сметы':90},ver:'v6',exp:'на экспертизе, 2-й круг',dl:'2026-12-30',team:['Олжас Сарсенов','Гаухар Жанибекова']},
+   {obj:'О-103',stg:'РП',sec:{'ГСН':100,'ГСВ':100,'ЭХЗ':100,'ПОС':100,'Сметы':100},ver:'v3',exp:'согласование ГРО',dl:'2026-12-28',team:['Мария Ковалёва']},
+   {obj:'О-113',stg:'ЭП',sec:{'ГСН':70,'ГСВ':40,'ЭХЗ':0,'ПОС':0,'Сметы':0},ver:'v2',exp:'—',dl:'2027-01-15',team:['Павел Гринько','Әсел Мұқанова']},
+   {obj:'О-112',stg:'ЭП',sec:{'ГСН':10,'ГСВ':0,'ЭХЗ':0,'ПОС':0,'Сметы':0},ver:'v1',exp:'—',dl:'2027-03-01',team:['Дина Абилова','Жансая Орынбаева']},
+   {obj:'О-104',stg:'РП',sec:{'ГСН':0,'ГСВ':0,'ЭХЗ':0,'ПОС':0,'Сметы':0},ver:'—',exp:'—',dl:'2027-01-10',team:['Әсел Мұқанова']},
+   {obj:'О-108',stg:'РП',sec:{'ГСН':0,'ГСВ':20,'ЭХЗ':0,'ПОС':0,'Сметы':0},ver:'v1',exp:'—',dl:'2027-01-25',team:['Мария Ковалёва']}
+  ],
+  des:[ // загрузка, часов в неделю на 8 недель (норма 40)
+   ['Олжас Сарсенов','ГСН',[46,44,40,32,24,16,8,8]],['Мария Ковалёва','ГСВ, ГРПШ',[42,40,38,36,30,24,20,12]],['Нурсултан Жаксылыков','ГСН',[40,40,40,40,38,30,20,10]],
+   ['Дина Абилова','ГСН',[36,38,40,40,40,40,36,30]],['Рустам Хасанов','ЭХЗ, сталь',[24,20,16,16,12,8,8,0]],['Әсел Мұқанова','ГСВ',[44,48,40,36,30,20,12,8]],
+   ['Павел Гринько','ГСН, ГРП',[38,36,32,32,28,24,16,8]],['Жансая Орынбаева','ГСН',[30,32,36,40,40,40,36,32]],['Гаухар Жанибекова','Сметы',[48,46,42,36,30,22,16,10]],['Тимур Нуриев','Сметы',[20,18,16,16,12,12,8,4]]
+  ],
+  brig:[
+   {id:'Бр-1',fr:'Серик Абенов',ppl:9,wld:3,obj:'О-101',m:[2850,3120,2980],plan:3000,rev:[41.2,44.6,42.1]},
+   {id:'Бр-2',fr:'Максат Жолдасов',ppl:8,wld:2,obj:'О-102',m:[2400,2610,980],plan:2500,rev:[33.1,35.8,12.4]},
+   {id:'Бр-3',fr:'Андрей Ткаченко',ppl:7,wld:3,obj:'О-107',m:[620,710,540],plan:700,rev:[11.6,13.2,10.1]},
+   {id:'Бр-4',fr:'Ринат Галиев',ppl:5,wld:1,obj:'О-111',m:[310,286,240],plan:300,rev:[6.8,6.2,5.3]},
+   {id:'Бр-5',fr:'Бекзат Омаров',ppl:5,wld:1,obj:'О-105',m:[290,260,312],plan:300,rev:[6.1,5.6,6.6]},
+   {id:'Бр-6',fr:'Ерболат Сатыбалды',ppl:4,wld:1,obj:'О-109',m:[0,0,0],plan:0,rev:[1.1,1.2,1.2]}
+  ],
+  bload:[[100,100,100,90,80,60,40,40],[100,60,40,100,100,100,80,60],[100,100,100,80,40,20,0,0],[80,100,100,100,60,40,40,20],[60,80,100,100,100,80,40,20],[50,50,50,50,50,50,50,50]],
+  stk:[
+   {c:'ПЭ63',n:'Труба ПЭ100 SDR11 Ø63×5,8 «Газ»',u:'м',q:2400,min:1000,pr:1450,site:{'О-101':1200,'О-111':40,'О-107':0}},
+   {c:'ПЭ110',n:'Труба ПЭ100 SDR11 Ø110×10 «Газ»',u:'м',q:860,min:1200,pr:3900,site:{'О-101':2300,'О-102':0}},
+   {c:'ПЭ160',n:'Труба ПЭ100 SDR11 Ø160×14,6 «Газ»',u:'м',q:420,min:600,pr:8200,site:{'О-101':640}},
+   {c:'СТ57',n:'Труба стальная э/с 57×3,5 ГОСТ 10704',u:'м',q:640,min:300,pr:2100,site:{'О-107':180,'О-111':12}},
+   {c:'СТ89',n:'Труба стальная 89×4 ГОСТ 10704',u:'м',q:210,min:200,pr:3600,site:{'О-107':96}},
+   {c:'МЭС63',n:'Муфта электросварная ПЭ Ø63',u:'шт',q:340,min:200,pr:1900,site:{'О-101':120}},
+   {c:'ТР110',n:'Тройник электросварной 110×63',u:'шт',q:42,min:60,pr:9800,site:{'О-101':36}},
+   {c:'НС63',n:'Неразъёмное соединение ПЭ-сталь 63×57',u:'шт',q:96,min:80,pr:6400,site:{'О-101':64,'О-111':1}},
+   {c:'КШ50',n:'Кран шаровой газовый Ду50 фланцевый',u:'шт',q:38,min:20,pr:24500,site:{'О-107':6}},
+   {c:'КШ15',n:'Кран шаровой газовый Ду15',u:'шт',q:210,min:100,pr:2300,site:{'О-101':240,'О-111':2}},
+   {c:'ГРПШ',n:'ГРПШ-400-01 с регулятором РДНК-400',u:'шт',q:3,min:2,pr:1480000,site:{'О-101':2}},
+   {c:'ГРПШ13',n:'ГРПШ-13-2Н-У1, два выхода',u:'шт',q:1,min:1,pr:3950000,site:{'О-107':1}},
+   {c:'G4',n:'Счётчик газа мембранный G4',u:'шт',q:64,min:50,pr:38000,site:{'О-101':60,'О-111':1}},
+   {c:'G6',n:'Счётчик газа мембранный G6',u:'шт',q:12,min:15,pr:52000,site:{}},
+   {c:'ЛС',n:'Лента сигнальная «Осторожно, газ»',u:'м',q:6500,min:3000,pr:45,site:{'О-101':4000}},
+   {c:'ИС',n:'Изолирующее соединение Ду50',u:'шт',q:18,min:10,pr:7200,site:{'О-107':4}},
+   {c:'ЭЛ',n:'Электроды УОНИ 13/55 Ø3 мм',u:'кг',q:140,min:80,pr:1650,site:{'О-107':25,'О-101':10}},
+   {c:'КР',n:'Эмаль ПФ-115 жёлтая (газ)',u:'кг',q:96,min:50,pr:1300,site:{'О-101':20}},
+   {c:'ФУТ',n:'Футляр стальной 159×4,5',u:'м',q:48,min:30,pr:9400,site:{'О-101':24}}
+  ],
+  ops:[
+   {d:'2026-12-22 09:14',t:'Выдача',c:'ПЭ63',q:400,to:'О-101',who:'Ержан Нуртаев → Серик Абенов'},
+   {d:'2026-12-21 16:40',t:'Приход',c:'ПЭ63',q:1200,to:'Склад',who:'ТОО «ПолимерТрубСтрой», накл. 1184'},
+   {d:'2026-12-21 11:05',t:'Выдача',c:'КШ50',q:6,to:'О-107',who:'Ержан Нуртаев → Андрей Ткаченко'},
+   {d:'2026-12-20 10:22',t:'Возврат',c:'СТ57',q:14,to:'Склад',who:'Ринат Галиев с О-105'},
+   {d:'2026-12-19 15:30',t:'Приход',c:'G4',q:40,to:'Склад',who:'ТОО «Газприбор-KZ», накл. 2271'},
+   {d:'2026-12-19 09:02',t:'Выдача',c:'ГРПШ',q:1,to:'О-101',who:'Ержан Нуртаев → Серик Абенов'}
+  ],
+  tools:[
+   {n:'Аппарат стыковой сварки ПЭ до 160 мм',inv:'ИН-014',who:'Серик Абенов',obj:'О-101',since:'2026-09-02',chk:'2027-03-01'},
+   {n:'Аппарат электромуфтовой сварки',inv:'ИН-022',who:'Серик Абенов',obj:'О-101',since:'2026-09-02',chk:'2027-02-10'},
+   {n:'Аппарат электромуфтовой сварки',inv:'ИН-023',who:'Ринат Галиев',obj:'О-111',since:'2026-12-15',chk:'2027-02-10'},
+   {n:'Сварочный инвертор 250 А',inv:'ИН-031',who:'Андрей Ткаченко',obj:'О-107',since:'2026-11-12',chk:'2027-05-01'},
+   {n:'Газоанализатор-течеискатель',inv:'ИН-040',who:'Максат Жолдасов',obj:'О-102',since:'2026-10-01',chk:'2026-12-18'},
+   {n:'Манометр образцовый кл. 0,4',inv:'ИН-044',who:'Максат Жолдасов',obj:'О-102',since:'2026-10-01',chk:'2026-12-28'},
+   {n:'Генератор 6 кВт',inv:'ИН-051',who:'Бекзат Омаров',obj:'О-105',since:'2026-11-20',chk:'2027-06-01'},
+   {n:'Нивелир оптический',inv:'ИН-060',who:'Склад',obj:'—',since:'2026-12-10',chk:'2027-04-01'}
+  ],
+  buy:[
+   {id:'ЗК-92',c:'ПЭ110',q:2000,obj:'О-101',who:'Серик Абенов',st:'Согласовано',sup:'ТОО «ПолимерТрубСтрой»',d:'2026-12-20'},
+   {id:'ЗК-93',c:'ТР110',q:60,obj:'О-101',who:'Ержан Нуртаев',st:'Новая',sup:'—',d:'2026-12-21'},
+   {id:'ЗК-94',c:'G6',q:10,obj:'О-113',who:'Ержан Нуртаев',st:'Новая',sup:'—',d:'2026-12-22'},
+   {id:'ЗК-91',c:'КШ50',q:20,obj:'Склад',who:'Ержан Нуртаев',st:'Оплачено',sup:'ТОО «АрмаТех Алматы»',d:'2026-12-16'}
+  ],
+  tasks:[
+   {id:'З-501',t:'Подать ПСД Шиели-2 на 2-й круг экспертизы',dept:'Проект',who:'Айжан Ермекова',obj:'О-110',due:'2026-12-23',st:1},
+   {id:'З-502',t:'Получить ТУ от QazaqGaz Аймақ по ул. Абая 41',dept:'Продажи',who:'Данияр Мухамеджанов',obj:'О-104',due:'2026-12-17',st:1},
+   {id:'З-503',t:'Банковская гарантия 2,68 млн по лоту Шамалган',dept:'Тендеры',who:'Гульнар Әбдірова',obj:'—',due:'2026-12-26',st:1},
+   {id:'З-504',t:'Акт Р-1 за декабрь по Жаңа Қуат',dept:'ПТО',who:'Салтанат Иманова',obj:'О-101',due:'2026-12-25',st:0},
+   {id:'З-505',t:'Протокол испытания на герметичность, Байсерке участок 4',dept:'ПТО',who:'Салтанат Иманова',obj:'О-102',due:'2026-12-20',st:2},
+   {id:'З-506',t:'Переаттестация сварщика ПЭ Жумагулов Д.',dept:'HR',who:'Алия Тлеубаева',obj:'—',due:'2026-12-28',st:0},
+   {id:'З-507',t:'Закуп ПЭ Ø110 — 2 000 м',dept:'Склад',who:'Ержан Нуртаев',obj:'О-101',due:'2026-12-24',st:1},
+   {id:'З-508',t:'Сверка с акиматом Талгарского р-на по оплате',dept:'Финансы',who:'Ирина Петренко',obj:'О-101',due:'2026-12-19',st:1},
+   {id:'З-509',t:'Выезд замерщика к Исаеву (Узынагаш)',dept:'Продажи',who:'Тимур Ахметжанов',obj:'—',due:'2026-12-23',st:0},
+   {id:'З-510',t:'Согласовать трассу с архитектурой г. Есик',dept:'Проект',who:'Владимир Ким',obj:'О-103',due:'2026-12-28',st:2},
+   {id:'З-511',t:'Исполнительная съёмка ГРП-12',dept:'ПТО',who:'Салтанат Иманова',obj:'О-107',due:'2026-12-30',st:0},
+   {id:'З-512',t:'Медосмотр бригады №3',dept:'HR',who:'Алия Тлеубаева',obj:'—',due:'2026-12-15',st:1},
+   {id:'З-513',t:'Пуск газа, коттедж Ахметовой — вызвать ГРО',dept:'СМР',who:'Бекзат Омаров',obj:'О-105',due:'2026-12-24',st:2},
+   {id:'З-514',t:'Ответить на замечание ГРО по ГРПШ (отсечной клапан)',dept:'Проект',who:'Мария Ковалёва',obj:'О-103',due:'2026-12-24',st:1}
+  ],
+  perm:[
+   {p:'Дамир Жумагулов',pos:'Сварщик ПЭ, Бр-1',doc:'Аттестация сварщика ПЭ (нагретый инструмент, ЗН)',until:'2026-12-28'},
+   {p:'Серик Абенов',pos:'Прораб, Бр-1',doc:'Аттестация по промышленной безопасности (газ)',until:'2027-09-14'},
+   {p:'Андрей Ткаченко',pos:'Прораб, Бр-3',doc:'Допуск к газоопасным работам',until:'2027-01-11'},
+   {p:'Куаныш Бейсенов',pos:'Сварщик стали, Бр-3',doc:'Аттестация сварщика (РД, стальные газопроводы)',until:'2026-12-10'},
+   {p:'Ринат Галиев',pos:'Прораб, Бр-4',doc:'Аттестация по промышленной безопасности (газ)',until:'2027-02-03'},
+   {p:'Ерболат Сатыбалды',pos:'Слесарь ВДГО, Бр-6',doc:'Допуск к газоопасным работам',until:'2027-04-20'},
+   {p:'Максат Жолдасов',pos:'Прораб, Бр-2',doc:'Удостоверение по охране труда',until:'2027-06-01'},
+   {p:'Владимир Ким',pos:'ГИП',doc:'Аттестат эксперта / ГИП, газоснабжение',until:'2028-03-15'},
+   {p:'Айжан Ермекова',pos:'ГИП',doc:'Аттестат ГИП, газоснабжение',until:'2027-01-30'},
+   {p:'Бекзат Омаров',pos:'Прораб, Бр-5',doc:'Электробезопасность, III группа',until:'2027-01-05'},
+   {p:'Нурлан Сериков',pos:'Сварщик ПЭ, Бр-2',doc:'Аттестация сварщика ПЭ (закладные нагреватели)',until:'2027-08-22'},
+   {p:'Салтанат Иманова',pos:'Начальник ПТО',doc:'Аттестация по промышленной безопасности',until:'2027-05-18'}
+  ],
+  vac:[
+   {id:'В-1',t:'Инженер-проектировщик ГСН',dept:'Проект',sal:'550–700 тыс.',c:[['Ербол Каримов','Интервью с ГИП'],['Анна Шевчук','Тестовое: план трассы'],['Нұрбек Ахмет','Отклик']]},
+   {id:'В-2',t:'Сварщик ПЭ с аттестацией',dept:'СМР',sal:'450–600 тыс.',c:[['Алибек Досов','Проверка допуска'],['Виталий Ли','Выход 05.01']]},
+   {id:'В-3',t:'Менеджер по продажам (частный сектор)',dept:'Продажи',sal:'250 тыс. + %',c:[['Аружан Сейтжан','Интервью с РОП'],['Марина Пак','Отклик'],['Ерасыл Нурғали','Отклик']]},
+   {id:'В-4',t:'Сметчик (АВС-4 / Smeta.kz)',dept:'Проект',sal:'400–500 тыс.',c:[['Гульжан Абенова','Оффер отправлен']]}
+  ],
+  onb:[['Виталий Ли','Сварщик ПЭ',[1,1,0,0,0,0]],['Камила Ержанова','Менеджер продаж',[1,1,1,1,0,0]]],
+  r1:[
+   {id:'Р1-0412',obj:'О-101',per:'Сентябрь 2026',d:'2026-09-30',sum:61.4e6,st:'Оплачен'},
+   {id:'Р1-0431',obj:'О-101',per:'Октябрь 2026',d:'2026-10-31',sum:72.8e6,st:'Оплачен'},
+   {id:'Р1-0455',obj:'О-101',per:'Ноябрь 2026',d:'2026-11-30',sum:68.6e6,st:'Подписан заказчиком'},
+   {id:'Р1-0418',obj:'О-102',per:'Октябрь 2026',d:'2026-10-31',sum:96.2e6,st:'Оплачен'},
+   {id:'Р1-0449',obj:'О-102',per:'Ноябрь 2026',d:'2026-11-30',sum:88.4e6,st:'Подписан заказчиком'},
+   {id:'Р1-0429',obj:'О-107',per:'Октябрь 2026',d:'2026-10-31',sum:7.6e6,st:'Подписан заказчиком'},
+   {id:'Р1-0341',obj:'О-102',per:'Гарантийное удержание, август 2026',d:'2026-08-31',sum:6.2e6,st:'Подписан заказчиком'},
+   {id:'Р1-0451',obj:'О-107',per:'Ноябрь 2026',d:'2026-11-30',sum:22.2e6,st:'Оплачен'},
+   {id:'Р1-0402',obj:'О-110',per:'Этап 1 — изыскания и ЭП',d:'2026-10-15',sum:8.85e6,st:'Оплачен'},
+   {id:'Р1-0398',obj:'О-109',per:'III квартал 2026',d:'2026-09-30',sum:1.8e6,st:'Подписан заказчиком'},
+   {id:'Р1-0377',obj:'О-106',per:'Этап 1 — изыскания',d:'2026-08-29',sum:11.4e6,st:'Оплачен'}
+  ],
+  x1c:[
+   {d:'2026-12-22 08:00',t:'Акт Р-1',n:'Р1-0455',dir:'→ 1С',st:'ок'},
+   {d:'2026-12-22 08:00',t:'ЭСФ',n:'ESF-000918',dir:'← ИС ЭСФ',st:'ок'},
+   {d:'2026-12-21 18:00',t:'Поступление',n:'п/п 4471 Илийский р-н, 88,4 млн',dir:'← 1С',st:'ждёт разноски'},
+   {d:'2026-12-21 18:00',t:'Счёт',n:'СЧ-1192 ТОО «АлтынДән Агро»',dir:'→ 1С',st:'ок'},
+   {d:'2026-12-21 08:00',t:'Приход ТМЦ',n:'накл. 1184 ПолимерТрубСтрой',dir:'→ 1С',st:'ок'}
+  ],
+  msg:[
+   {id:'Л-381',ch:'WhatsApp',items:[['in','Здравствуйте! Хочу провести газ в дом в Каскелене, 160 квадратов. Сколько стоит?','09:02'],['out','Добрый день! Подскажите адрес и есть ли уже ТУ от газовой службы? Сделаем расчёт сегодня.','09:05'],['in','Каскелен, Абылай хана 17. ТУ нет. Котёл и плита.','09:11']]},
+   {id:'Л-379',ch:'WhatsApp',items:[['in','ТУ получила, отправляю фото','вчера'],['out','Получили. КП на 960 000 ₸ во вложении: проект, ввод, счётчик G4, испытания.','вчера']]},
+   {id:'Л-371',ch:'WhatsApp',items:[['out','Бекжан, добрый день! Напоминаем про КП на 1 240 000 ₸. Можем выехать на замер в четверг.','16.12'],['in','Посоветуюсь с женой','16.12']]}
+  ],
+  calls:[
+   ['22.12 10:41','Ерлан Тулегенов','ТОО «Береке Тепличный комплекс»','исх.','6:12','Договорились о выезде 24.12'],
+   ['22.12 10:02','Данияр Мухамеджанов','Жумабеков Руслан','вх.','2:48','Новый лид, частный дом'],
+   ['22.12 09:37','Мадина Касымова','Касымова Бахыт','исх.','3:30','Ждёт договор на подпись'],
+   ['21.12 17:15','Карина Ли','ЖК «Самал Сити»','исх.','11:04','Торг по стоимости ПСД'],
+   ['21.12 15:20','Нуржан Ибраев','пропущенный','вх.','—','Не перезвонили 19 ч']
+  ],
+  hrdept:[['Руководство и администрация',6],['Отдел продаж',10],['Тендерный отдел',4],['Проектный отдел (ГИП, проектировщики, сметчики)',14],['ПТО',6],['СМР: 6 бригад',38],['Эксплуатация и ТО',6],['Склад и снабжение',5],['HR и охрана труда',3],['Бухгалтерия и финансы',5],['Водители и техника',6]],
+  med:[['Бригада №1',9,'2026-06-12','2027-06-12'],['Бригада №2',8,'2026-07-03','2027-07-03'],['Бригада №3',7,'2025-12-15','2026-12-15'],['Бригада №4',5,'2026-03-20','2027-03-20'],['Бригада №5',5,'2026-03-20','2027-03-20'],['Эксплуатация',6,'2026-01-28','2027-01-28']],
+  siz:[['Костюм сварщика (брезент)',14,'12 мес.',3],['Каска с подбородочным ремнём',52,'24 мес.',0],['Сапоги кирзовые',52,'12 мес.',11],['Сигнальный жилет',52,'12 мес.',2],['Противогаз ПШ-1 (газоопасные работы)',12,'по сроку',1],['Перчатки х/б','по норме','1 мес.',0]],
+  vacs:[['Мадина Касымова','Продажи','2027-01-05','2027-01-18'],['Павел Гринько','Проект','2026-12-29','2027-01-10'],['Ринат Галиев','СМР','2027-02-02','2027-02-15'],['Гаухар Жанибекова','Проект','2027-01-12','2027-01-25']],
+  calc:{len:40,st:3,vvod:1,cnt:1,dev:2,grp:0,proj:1,tu:1,cl:'Жумабеков Руслан'},
+  sc:{lot:'Т-48',obj:'О-101',fore:{n:'Бр-1',done:[1,0,0,0],photos:3,act:0,used:[],tab:[1,1,1,1,1,1,1,0,1]},wmob:{c:'ПЭ63',q:200,to:'О-101'}}
+ };
+}
+const LS='gaz-zhaisan-v1';
+let D;try{D=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){D=null}
+if(!D||!D.obj||!D.sc)D=seed();
+function save(){D.chg=(D.chg||0)+1;try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
+function resetAll(){D=seed();try{localStorage.removeItem(LS)}catch(e){}build();toast('Данные демо возвращены к исходным.')}
+const OB=id=>D.obj.find(o=>o.id===id);
+const SK=c=>D.stk.find(x=>x.c===c);
+const margin=o=>o.sum-o.cp;
+const billed=o=>sum(D.r1.filter(a=>a.obj===o.id&&a.st!=='Черновик'),a=>a.sum);
+const stuck=o=>o.sd>STN[o.st]&&o.st<9;
+const stTag=o=>stuck(o)?dot('bad',ST[o.st]+' · '+o.sd+' дн.'):dot(o.st>=8?'ok':'wr',ST[o.st]+' · '+o.sd+' дн.');
+const olink=id=>{const o=OB(id);return o?`<a class="code" onclick="openObj('${id}')" style="cursor:pointer;text-decoration:underline">${id}</a>`:esc(id)};
+
+/* ================= экраны: пульт, продажи, тендеры, объекты ================= */
+let LF='all',OF='all',TH='Л-381';
+const SC={};
+const deb=()=>sum(D.r1.filter(a=>a.st==='Подписан заказчиком'),a=>a.sum);
+const frozen=()=>sum(D.tnd.filter(t=>t.st==='Подготовка'||t.st==='Подано'),t=>t.sec)+sum(D.obj.filter(o=>o.dir==='tend'&&o.st<9),o=>o.sum*.03);
+const permDays=p=>days(p.until);
+const lowStock=()=>D.stk.filter(x=>x.q<x.min);
+const overdue=()=>D.tasks.filter(t=>t.st<3&&days(t.due)<0);
+const active=()=>D.obj.filter(o=>o.st<9);
+
+SC.dash=()=>{
+ const A=active(),port=sum(A,o=>o.sum),mar=sum(A,margin),won=D.tnd.filter(t=>t.st==='Договор'||t.st==='Победа').length,sub=D.tnd.filter(t=>t.st!=='Анализ'&&t.st!=='Подготовка').length;
+ const bad=D.obj.filter(stuck),exp=D.perm.filter(p=>permDays(p)<30);
+ const stg=ST.map((s,i)=>{const L=D.obj.filter(o=>o.st===i);return `<div class="tn ${L.length?'done':''}" style="cursor:pointer" onclick="OF='st${i}';go('objs')"><b>${L.length}</b>${s}<small>${L.length?mln(sum(L,o=>o.sum)):'—'}</small></div>`}).join('');
+ const top=D.obj.slice().sort((a,b)=>b.sum-a.sum).slice(0,7).map(o=>`<tr class="cl" onclick="openObj('${o.id}')"><td><span class="code">${o.id}</span> ${esc(o.nm)}</td><td>${stTag(o)}</td><td class="r">${mln(o.sum)}</td><td class="r">${mln(margin(o))}</td><td class="r">${pct(margin(o),o.sum)}%</td></tr>`);
+ const dl=sum(D.des,d=>d[2][0]+d[2][1])/(D.des.length*80)*100,bl=sum(D.bload,b=>b[0]+b[1])/(D.bload.length*2);
+ const probs=[...bad.map(o=>[`<span class="code">${o.id}</span> ${esc(o.nm)} — стоит на этапе «${ST[o.st]}» ${o.sd} дн. при норме ${STN[o.st]}`,`openObj('${o.id}')`]),
+  ...exp.map(p=>[`${esc(p.p)} — ${esc(p.doc)}: ${permDays(p)<0?'просрочено '+(-permDays(p))+' дн.':'истекает через '+permDays(p)+' дн.'}`,`go('perm')`]),
+  ...overdue().slice(0,4).map(t=>[`Задача «${esc(t.t)}» — просрочена на ${-days(t.due)} дн. (${esc(t.who)})`,`go('tasks')`]),
+  ...lowStock().map(x=>[`Склад: ${esc(x.n)} — ${fmt(x.q)} ${x.u} при минимуме ${fmt(x.min)}`,`go('stock')`])];
+ return head('Пульт собственника','Всё, что раньше собиралось звонками и сводными таблицами: портфель по этапам, деньги, тендеры, загрузка людей и проблемы — на 22.12.2026, из одной базы.')+
+ kpi([['Объектов в работе',A.length,`по 4 направлениям`],['Портфель договоров',mln(port),'₸, активные объекты'],['Ожидаемая маржа',mln(mar),pct(mar,port)+'% от портфеля','ok'],['Дебиторка',mln(deb()),'акты подписаны, не оплачены','wr'],['Тендеры: подано / выиграно',sub+' / '+won,`win-rate ${pct(won,sub)}%`],['Обеспечение заморожено',mln(frozen()),'гарантии заявок и исполнения','wr'],['Проблемных объектов',bad.length,'превышен норматив этапа',bad.length?'bad':'ok']])+
+ blk('Портфель по этапам цикла',`<div class="trace">${stg}</div>`,'нажмите этап — откроется список объектов')+
+ `<div class="g64">`+blk('Крупнейшие объекты: выручка и маржа',tbl(['Объект','Этап','>Договор, ₸','>Маржа, ₸','>%'],top))+
+ blk('Загрузка людей',`<table class="t"><tr><td>Проектировщики, ближайшие 2 недели</td><td style="width:40%">${bar(dl,dl>95?'r':'y')}</td><td class="r">${Math.round(dl)}%</td></tr><tr><td>Бригады СМР, ближайшие 2 недели</td><td>${bar(bl,bl>95?'r':'y')}</td><td class="r">${Math.round(bl)}%</td></tr><tr><td>Свободных бригад с 4-й недели</td><td colspan="2" class="r">${D.bload.filter(b=>b[3]<60).length} из ${D.bload.length}</td></tr></table><div class="acts"><button class="bt s" onclick="go('load')">Проектировщики</button><button class="bt s" onclick="go('brig')">Бригады</button><button class="bt s" onclick="go('anl')">Вся аналитика</button></div>`)+`</div>`+
+ blk('Требует решения сегодня',tbl(['Проблема',''],probs.map(p=>`<tr class="cl" onclick="${p[1]}"><td>${p[0]}</td><td class="r"><span class="small muted">открыть</span></td></tr>`)),probs.length+' пунктов')+
+ hint('цифры не вводятся вручную — их собирают продажи, тендерный отдел, ПТО, прорабы со стройки и склад. Акт Р-1 подписан — дебиторка выросла; деньги пришли из 1С — уменьшилась.');
+};
+
+SC.anl=()=>{
+ const byDir=Object.keys(DIR).map(k=>{const L=D.obj.filter(o=>o.dir===k);const s=sum(L,o=>o.sum),m=sum(L,margin);return `<tr><td>${DIR[k]}</td><td class="r">${L.length}</td><td class="r">${mln(s)}</td><td class="r">${mln(m)}</td><td style="width:26%">${bar(pct(m,s)*2.5,'y')}</td><td class="r">${pct(m,s)}%</td></tr>`});
+ const om=D.obj.slice().sort((a,b)=>pct(margin(b),b.sum)-pct(margin(a),a.sum));
+ const mx=Math.max(...om.map(o=>pct(margin(o),o.sum)));
+ const cols=`<div class="cols">${om.map(o=>{const p=pct(margin(o),o.sum);return `<div title="${esc(o.nm)}"><em>${p}%</em><i class="${p<20?'r':p<28?'y':''}" style="height:${p/mx*100}%"></i></div>`}).join('')}</div><div class="cl2">${om.map(o=>`<span>${o.id.slice(2)}</span>`).join('')}</div>`;
+ const conv=Object.keys(DIR).map(k=>{const L=D.leads.filter(l=>l.dir===k);const w=L.filter(l=>l.st===4).length;return `<tr><td>${DIR[k]}</td><td class="r">${L.length}</td><td class="r">${L.filter(l=>l.st>=2&&l.st!==5||l.st===4).length}</td><td class="r">${w}</td><td class="r">${pct(w,L.length)}%</td></tr>`});
+ const sub=D.tnd.filter(t=>['Подано','Победа','Проигрыш','Договор'].includes(t.st)),won=sub.filter(t=>t.st!=='Проигрыш'&&t.st!=='Подано');
+ const ag=[[0,30],[31,60],[61,90],[91,999]].map(([a,b])=>{const L=D.r1.filter(x=>x.st==='Подписан заказчиком'&&-days(x.d)>=a&&-days(x.d)<=b);return [a+(b>900?'+':'–'+b)+' дн.',sum(L,x=>x.sum),L.length]});
+ const agm=Math.max(...ag.map(x=>x[1]),1);
+ const out=D.brig.filter(b=>b.plan).map(b=>{const f=b.m[2];return `<tr><td>${b.id} · ${esc(b.fr)}</td><td class="r">${b.ppl}</td><td class="r">${fmt(f)} м</td><td class="r">${fmt(f/b.ppl)} м</td><td class="r">${b.rev[2].toLocaleString('ru-RU')} млн</td><td style="width:20%">${bar(pct(f,b.plan),f<b.plan*.8?'r':'g')}</td></tr>`});
+ const cyc=[['Частный дом',48,'ТУ 12 · проект 7 · СМР 9 · пуск 6'],['Промышленный',126,'ТУ 21 · проект 34 · согласования 29 · СМР 30'],['Акимат (ИЖС, сёла)',318,'проект 96 · экспертиза 64 · тендер 38 · СМР 120'],['Квазигос (QazaqGaz)',164,'тендер 30 · проект 40 · СМР 70']];
+ return head('Аналитика','Где группа зарабатывает, где теряет и где тормозит: маржа, воронки, тендеры, цикл, дебиторка, выработка и загрузка на 8 недель.')+
+ kpi([['Средний цикл ТУ → пуск газа','71 дн.','частный сектор, 2026'],['Win-rate тендеров',pct(won.length,sub.length)+'%',won.length+' из '+sub.length+' поданных'],['Маржа портфеля',pct(sum(D.obj,margin),sum(D.obj,o=>o.sum))+'%','по плановой себестоимости','ok'],['Дебиторка > 30 дней',mln(ag[1][1]+ag[2][1]+ag[3][1]),'','wr'],['Просроченные допуски',D.perm.filter(p=>permDays(p)<0).length,'люди не могут выйти на объект','bad']])+
+ `<div class="grid2">`+blk('Маржа по направлениям',tbl(['Направление','>Объектов','>Договоры','>Маржа','','>%'],byDir))+blk('Маржа по объектам, %',cols,'красное — ниже 20%')+`</div>`+
+ `<div class="grid2">`+blk('Конверсия воронок продаж',tbl(['Направление','>Лидов','>Дошли до КП','>Договор','>Конверсия'],conv),'декабрь')+
+ blk('Дебиторка по возрасту',tbl(['Возраст','','>Сумма','>Актов'],ag.map(a=>`<tr><td>${a[0]}</td><td style="width:40%">${bar(a[1]/agm*100,a[0].startsWith('0')?'g':'y')}</td><td class="r">${mln(a[1])}</td><td class="r">${a[2]}</td></tr>`)))+`</div>`+
+ `<div class="grid2">`+blk('Средний цикл ТУ → пуск газа по типу заказчика',tbl(['Тип','>Дней','Где время'],cyc.map(c=>`<tr><td>${c[0]}</td><td class="r">${c[1]}</td><td class="small">${c[2]}</td></tr>`)))+
+ blk('Выработка на бригаду, декабрь',tbl(['Бригада','>Чел.','>Трасса','>На чел.','>Выручка',''],out))+`</div>`+
+ blk('Загрузка на 8 недель',heatMap(D.des.map(d=>[d[0],d[2].map(h=>h/40*100)]).slice(0,5).concat(D.brig.map((b,i)=>[b.id+' · '+b.fr,D.bload[i]])),'%'),'проектировщики (часы к норме 40) и бригады СМР')+
+ `<div class="acts"><button class="bt" onclick="go('stuck')">Где застревают объекты</button><button class="bt" onclick="go('twin')">Аналитика тендеров</button><button class="bt" onclick="go('mkpi')">KPI менеджеров</button></div>`;
+};
+function heatMap(rows,u){const wk=['22.12','29.12','05.01','12.01','19.01','26.01','02.02','09.02'];
+ return `<div class="tw"><div class="heat" style="grid-template-columns:minmax(170px,1.6fr) repeat(8,minmax(46px,1fr));min-width:600px"><div class="h">неделя с</div>${wk.map(w=>`<div class="h" style="text-align:center">${w}</div>`).join('')}${rows.map(r=>`<div class="h">${esc(r[0])}</div>`+r[1].map(v=>`<div class="${v>105?'l4':v>90?'l3':v>70?'l2':v>30?'l1':'l0'}">${Math.round(v)}</div>`).join('')).join('')}</div></div><div class="small muted" style="margin-top:6px">значения — ${u} загрузки; красное — перегруз, светлое — простаивает</div>`}
+
+SC.stuck=()=>{
+ const rows=ST.map((s,i)=>{const L=D.obj.filter(o=>o.st===i);const av=L.length?Math.round(sum(L,o=>o.sd)/L.length):0;const ov=L.filter(stuck).length;return `<tr class="${ov?'hl':''}"><td>${String(i+1).padStart(2,'0')} ${s}</td><td class="r">${L.length}</td><td class="r">${av}</td><td class="r">${STN[i]}</td><td style="width:26%">${bar(STN[i]?av/STN[i]*50:0,av>STN[i]?'r':'g')}</td><td class="r">${ov?dot('bad',ov):'—'}</td></tr>`});
+ const why={'Согласования':'ждём госэкспертизу / ГРО / архитектуру','ТУ от ГРО':'ГРО не выдал ТУ, нужен звонок или жалоба','СМР':'нет материала или бригады','Проектирование':'перегружен проектировщик','Договор':'заказчик не подписал'};
+ const L=D.obj.filter(stuck).sort((a,b)=>b.sd/STN[b.st]-a.sd/STN[a.st]);
+ return head('Где застревают объекты','Каждый этап имеет норматив в днях. Система сама считает, сколько объект стоит на этапе, и поднимает его наверх, когда норматив превышен.')+
+ blk('Этапы: сколько объектов и сколько дней стоят',tbl(['Этап','>Объектов','>Ср. дней','>Норма','','>Сверх нормы'],rows))+
+ blk('Объекты сверх норматива',tbl(['Объект','Этап','>Дней / норма','Типичная причина','Ответственный',''],L.map(o=>`<tr><td><span class="code">${o.id}</span> ${esc(o.nm)}<div class="small muted">${esc(o.reg)}</div></td><td>${ST[o.st]}</td><td class="r st bad">${o.sd} / ${STN[o.st]}</td><td class="small">${why[ST[o.st]]||'—'}</td><td class="small">${esc(o.gip!=='—'?o.gip:o.fr)}</td><td class="r"><button class="bt s" onclick="stuckTask('${o.id}')">Поставить задачу</button> <button class="bt s" onclick="openObj('${o.id}')">Открыть</button></td></tr>`)),L.length+' объектов')+
+ hint('собственник не спрашивает «как там Шиели?» — он видит, что ПСД 64 дня на экспертизе при норме 30, и одной кнопкой ставит задачу ГИПу со сроком.');
+};
+function stuckTask(id){const o=OB(id);D.tasks.unshift({id:'З-'+(600+D.tasks.length),t:'Разблокировать: '+o.nm+' (этап «'+ST[o.st]+'»)',dept:o.st>=6?'СМР':'Проект',who:o.gip!=='—'?o.gip:o.fr,obj:id,due:addD(2),st:0});save();toast('Задача поставлена: <b>'+esc(o.gip!=='—'?o.gip:o.fr)+'</b>, срок '+dt(addD(2))+'. Видна в «Задачах» и на пульте.')}
+
+/* ---------- продажи ---------- */
+SC.leads=()=>{
+ const L=D.leads.filter(l=>LF==='all'||l.dir===LF).filter(l=>role!=='Менеджер продаж'||l.mgr==='Данияр Мухамеджанов');
+ const f=[['all','Все'],...Object.entries(DIR)].map(([k,n])=>`<button class="bt s ${LF===k?'k':''}" onclick="LF='${k}';build()">${n}</button>`).join('');
+ return head('Лиды и заявки','Все обращения — WhatsApp, звонки, сайт, 2ГИС, письма акиматов — попадают в одну ленту с направлением, менеджером и суммой. Частники и юрлица раздельно.')+
+ kpi([['Новых сегодня',D.leads.filter(l=>l.d==='2026-12-22').length],['В работе',D.leads.filter(l=>l.st>0&&l.st<4).length],['КП без ответа > 5 дней',D.leads.filter(l=>l.st===2&&days(l.d)<-5).length,'нужно дожать','wr'],['Договоров в декабре',D.leads.filter(l=>l.st===4).length,mln(sum(D.leads.filter(l=>l.st===4),l=>l.est))+' ₸','ok']])+
+ `<div class="acts">${f}<span style="flex:1"></span><button class="bt y" onclick="newLead()">Новый лид</button></div>`+
+ tbl(['№','Клиент','Тип','Источник','Направление','Менеджер','Этап','>Сумма'],L.map(l=>`<tr class="cl" onclick="leadCard('${l.id}')"><td class="code">${l.id}</td><td><b>${esc(l.nm)}</b><div class="small muted">${esc(l.reg)} · ${esc(l.note)}</div></td><td class="small">${l.kind}</td><td class="small">${l.src}</td><td class="small">${DIR[l.dir]}</td><td class="small">${esc(l.mgr)}</td><td>${dot(l.st===4?'ok':l.st===5?'bad':l.st===0?'bl':'wr',FUN[l.st])}</td><td class="r">${tg(l.est)}</td></tr>`))+
+ hint('нажмите на строку — карточка лида: перевести по этапу, открыть переписку, посчитать КП, а после договора — одной кнопкой создать объект и запросить ТУ.');
+};
+function newLead(){openM('Новый лид','заявка попадёт в ленту и к менеджеру',`<div class="fm"><label>Клиент<input id="nl-n" value="Ибраева Сауле"></label><label>Телефон<input id="nl-p" value="+7 707 *** 14 52"></label><label>Тип<select id="nl-k">${KIND.map(k=>`<option>${k}</option>`).join('')}</select></label><label>Направление<select id="nl-d">${Object.entries(DIR).map(([k,n])=>`<option value="${k}" ${k==='turn'?'selected':''}>${n}</option>`).join('')}</select></label><label>Населённый пункт<input id="nl-r" value="Талгар"></label><label>Менеджер<select id="nl-m">${MG.map(m=>`<option>${m}</option>`).join('')}</select></label></div><button class="bt y" onclick="addLead()">Добавить</button>`)}
+function addLead(){const v=i=>document.getElementById(i).value;D.leads.unshift({id:'Л-'+(382+D.leads.length-16),nm:v('nl-n'),ph:v('nl-p'),kind:v('nl-k'),src:'Звонок',dir:v('nl-d'),reg:v('nl-r'),mgr:v('nl-m'),st:0,est:1e6,d:'2026-12-22',note:'Создан вручную'});save();closeM();build();toast('Лид добавлен и назначен: <b>'+esc(v('nl-m'))+'</b>.')}
+function leadCard(id){const l=D.leads.find(x=>x.id===id);openM(esc(l.nm),l.id+' · '+DIR[l.dir]+' · '+esc(l.mgr),
+ `<table class="t"><tr><td>Телефон</td><td>${esc(l.ph)}</td></tr><tr><td>Тип / источник</td><td>${l.kind} · ${l.src}</td></tr><tr><td>Где</td><td>${esc(l.reg)}</td></tr><tr><td>Комментарий</td><td>${esc(l.note)}</td></tr><tr><td>Оценка</td><td class="r">${tg(l.est)}</td></tr></table>
+ <div class="trace" style="margin-top:12px">${FUN.slice(0,5).map((f,i)=>`<div class="tn ${i<l.st&&l.st!==5?'done':i===l.st?'now':''}"><b>${i+1}</b>${f}</div>`).join('')}</div>
+ <div class="acts">${l.st<4?`<button class="bt y" onclick="leadNext('${id}')">Следующий этап: ${FUN[l.st+1]}</button>`:''}${l.st===4&&!l.obj?`<button class="bt y" onclick="leadToObj('${id}')">Создать объект и запросить ТУ</button>`:''}${l.obj?`<button class="bt" onclick="closeM();openObj('${l.obj}')">Объект ${l.obj}</button>`:''}<button class="bt" onclick="D.calc.cl='${esc(l.nm)}';closeM();go('calc')">Калькулятор КП</button><button class="bt" onclick="TH='${id}';closeM();go('comm')">Переписка</button>${l.st<4?`<button class="bt" onclick="leadLost('${id}')">Отказ</button>`:''}</div>`)}
+function leadNext(id){const l=D.leads.find(x=>x.id===id);l.st=Math.min(4,l.st+1);save();closeM();build();toast(`${esc(l.nm)}: этап «${FUN[l.st]}».`)}
+function leadLost(id){const l=D.leads.find(x=>x.id===id);l.st=5;l.note='Отказ: причина указана менеджером';save();closeM();build();toast('Отказ записан — попадёт в анализ причин потерь.')}
+function leadToObj(id){const l=D.leads.find(x=>x.id===id);const oid='О-'+D.seq++;const s=l.est;
+ D.obj.push({id:oid,nm:(l.kind==='Частный дом'?'Частный дом, ':'')+l.reg+(l.kind==='Частный дом'?'':' — '+l.nm),cl:l.nm,kind:l.kind,reg:'Алматинская обл., '+l.reg,dir:l.dir,st:1,sd:0,sum:s,cp:Math.round(s*.7),cf:0,paid:Math.round(s*.1),gip:'Айжан Ермекова',fr:'Ринат Галиев',br:'Бр-4',len:l.dir==='turn'?42:500,prog:0,doc:DOCS.map(()=>0),ph:0,hist:[['22.12','Создан из лида '+l.id+', запрос ТУ в QazaqGaz Аймақ']]});
+ l.obj=oid;D.sc.obj=oid;D.tasks.unshift({id:'З-'+(600+D.tasks.length),t:'Получить ТУ от ГРО: '+l.nm,dept:'Продажи',who:l.mgr,obj:oid,due:addD(10),st:0});save();closeM();cur='obj';build();toast(`Объект <b>${oid}</b> создан, заявка на ТУ отправлена, задача у ${esc(l.mgr)}.`)}
+
+SC.funnel=()=>{
+ return head('Воронки по направлениям','Четыре разные воронки: у частника цикл 2–3 недели, у акимата — месяцы и бюджет следующего года, у тендера — свои этапы, у ТО — годовой договор.')+
+ `<div class="grid2">`+Object.entries(DIR).map(([k,n])=>{const L=D.leads.filter(l=>l.dir===k);const mx=Math.max(1,L.length);
+  const rows=FUN.map((f,i)=>{const c=L.filter(l=>i===5?l.st===5:l.st>=i&&l.st!==5).length;return `<tr><td>${f}</td><td style="width:45%">${bar(c/mx*100,i===5?'r':i===4?'g':'y')}</td><td class="r">${c}</td><td class="r">${mln(sum(L.filter(l=>l.st===i),l=>l.est))}</td></tr>`});
+  return blk(n,tbl(['Этап','','>Лидов','>Сумма'],rows),`конверсия в договор ${pct(L.filter(l=>l.st===4).length,L.length)}%`)}).join('')+`</div>`+
+ blk('Почему теряем',tbl(['Причина','>Случаев','Что делаем'],[['Дорого: ушли к частнику без проекта',7,'В КП показывать, что без проекта ГРО не пустит газ'],['Нет ТУ: сеть не построена',4,'Перевод в лиды «Акимат-программа» на 2027'],['Долго ответили (> 1 часа)',3,'Авто-назначение и таймер реакции в WhatsApp'],['Выбрали по тендеру конкурента',2,'Анализ цен победителей — раздел «Тендеры»']].map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td><td class="small">${r[2]}</td></tr>`)),'за 3 месяца')+
+ hint('переход по этапу — кнопкой в карточке лида. РОП видит, на каком этапе «пухнет» воронка у каждого менеджера.');
+};
+
+function calcItems(){const c=D.calc;const r=[];
+ if(+c.tu)r.push(['Сбор документов и получение ТУ в ГРО',1,'усл.',PRICE.tu]);
+ if(+c.proj)r.push(['Проект газоснабжения (ГСН+ГСВ), согласование в ГРО',1,'компл.',PRICE.proj]);
+ r.push(['Газопровод ПЭ100 подземный, с землёй и засыпкой',+c.len,'м',PRICE.pe]);
+ if(+c.st)r.push(['Газопровод стальной надземный, с окраской',+c.st,'м',PRICE.st]);
+ if(+c.vvod)r.push(['Ввод в дом (цокольный ввод, кран, футляр)',+c.vvod,'шт',PRICE.vvod]);
+ if(+c.cnt)r.push(['Счётчик газа G4 с установкой и пломбировкой',+c.cnt,'шт',PRICE.cnt]);
+ if(+c.dev)r.push(['Подключение котла / плиты',+c.dev,'шт',PRICE.dev]);
+ if(+c.grp)r.push(['ГРПШ-400 с монтажом и пусконаладкой',+c.grp,'шт',PRICE.grp]);
+ r.push(['Испытания, исполнительная документация, пуск газа',1,'компл.',PRICE.isp]);return r}
+SC.calc=()=>{const c=D.calc,it=calcItems(),tot=sum(it,x=>x[1]*x[3]),cost=Math.round(tot*.69);
+ const inp=(k,l)=>`<label>${l}<input type="number" min="0" value="${c[k]}" onchange="D.calc.${k}=this.value;save();build()"></label>`;
+ return head('Калькулятор КП','Менеджер вводит метры трассы, ввод, ГРПШ, счётчики — КП по утверждённым расценкам собирается сразу, с себестоимостью и маржой для РОПа.')+
+ `<div class="g64"><div>`+blk('Параметры',`<div class="fm"><label>Клиент<input value="${esc(c.cl)}" onchange="D.calc.cl=this.value;save()"></label>${inp('len','Трасса ПЭ подземная, м')}${inp('st','Стальной надземный, м')}${inp('vvod','Вводы, шт')}${inp('cnt','Счётчики G4, шт')}${inp('dev','Котёл/плита, шт')}${inp('grp','ГРПШ, шт')}<label>Проект<select onchange="D.calc.proj=this.value;save();build()"><option value="1" ${+c.proj?'selected':''}>да</option><option value="0" ${+c.proj?'':'selected'}>нет, есть свой</option></select></label><label>ТУ<select onchange="D.calc.tu=this.value;save();build()"><option value="1" ${+c.tu?'selected':''}>получаем мы</option><option value="0" ${+c.tu?'':'selected'}>у клиента есть</option></select></label></div>`)+
+ blk('Смета КП',tbl(['Работа / материал','>Кол-во','>Цена','>Сумма'],it.map(x=>`<tr><td>${x[0]}</td><td class="r">${fmt(x[1])} ${x[2]}</td><td class="r">${fmt(x[3])}</td><td class="r">${fmt(x[1]*x[3])}</td></tr>`).concat([`<tr class="tot"><td>Итого для клиента</td><td></td><td></td><td class="r">${tg(tot)}</td></tr>`])))+`</div><div>`+
+ blk('Для РОПа (клиент не видит)',`<table class="t"><tr><td>Себестоимость по нормам</td><td class="r">${tg(cost)}</td></tr><tr><td>Маржа</td><td class="r st ok">${tg(tot-cost)}</td></tr><tr><td>Маржа, %</td><td class="r">${pct(tot-cost,tot)}%</td></tr><tr><td>Срок «под ключ»</td><td class="r">${+c.grp?'45–60':'25–35'} дн.</td></tr><tr><td>Скидка без согласования РОПа</td><td class="r">до 5%</td></tr></table>`)+
+ `<div class="acts"><button class="bt y" onclick="kpPreview()">Сформировать КП</button><button class="bt" onclick="kpSend()">Отправить в WhatsApp</button></div>`+
+ `<div class="note">Расценки за метр, ввод, ГРПШ и счётчик задаёт руководитель в справочнике. Менеджер не может поставить цену ниже минимальной — только через согласование РОПа.</div></div></div>`};
+function kpPreview(){const it=calcItems(),tot=sum(it,x=>x[1]*x[3]);openM('Коммерческое предложение','ГИС Монтаж → '+esc(D.calc.cl),`<p class="small muted" style="margin-bottom:8px">Газификация «под ключ»: от ТУ до пуска газа. Цены действительны 14 дней.</p>${tbl(['Позиция','>Кол-во','>Сумма, ₸'],it.map(x=>`<tr><td>${x[0]}</td><td class="r">${fmt(x[1])} ${x[2]}</td><td class="r">${fmt(x[1]*x[3])}</td></tr>`).concat([`<tr class="tot"><td>Итого</td><td></td><td class="r">${fmt(tot)}</td></tr>`]))}<p class="small" style="margin-top:8px">Оплата: 50% аванс, 50% после пуска газа. Гарантия на монтаж 24 месяца.</p><div class="acts"><button class="bt y" onclick="kpSend()">Отправить клиенту</button></div>`)}
+function kpSend(){const it=calcItems(),tot=sum(it,x=>x[1]*x[3]);let th=D.msg.find(m=>m.id==='Л-381');th.items.push(['out','КП на '+tg(tot)+' во вложении (PDF). Цена держится 14 дней. Когда удобно выехать на замер?','сейчас']);const l=D.leads.find(x=>x.id==='Л-381');if(l&&l.st<2){l.st=2;l.est=tot}save();closeM();build();toast('КП отправлено в WhatsApp клиенту, лид переведён на этап «КП отправлено».')}
+
+SC.comm=()=>{const th=D.msg.find(m=>m.id===TH)||D.msg[0];const l=D.leads.find(x=>x.id===th.id);
+ return head('WhatsApp и звонки','Переписка с клиентами и звонки телефонии привязаны к лиду. Руководитель видит всё, пропущенные звонки поднимаются наверх.')+
+ `<div class="g64"><div>`+blk('Переписка: '+esc(l?l.nm:th.id),`<div style="background:var(--sheet);border:1px solid var(--line2);padding:12px;max-height:360px;overflow:auto">${th.items.map(m=>`<div style="display:flex;justify-content:${m[0]==='out'?'flex-end':'flex-start'};margin-bottom:8px"><div style="max-width:78%;padding:7px 10px;background:${m[0]==='out'?'var(--gasl)':'#fff'};border:1px solid var(--line)">${esc(m[1])}<div class="small muted" style="text-align:right">${m[2]}</div></div></div>`).join('')}</div>
+ <div class="acts"><input id="wa" style="flex:1;min-width:180px;border:1px solid var(--line2);padding:7px" value="Добрый день! Замерщик приедет завтра с 10 до 12."><button class="bt y" onclick="waSend()">Отправить</button></div>
+ <div class="acts"><button class="bt s" onclick="document.getElementById('wa').value='Подскажите, есть ли у вас технические условия от газовой службы?'">Шаблон: ТУ</button><button class="bt s" onclick="document.getElementById('wa').value='Направляем КП. Цена держится 14 дней, аванс 50%.'">Шаблон: КП</button><button class="bt s" onclick="document.getElementById('wa').value='Пуск газа назначен. Представитель ГРО будет на объекте.'">Шаблон: пуск</button></div>`,'WhatsApp')+`</div><div>`+
+ blk('Диалоги',tbl(['Клиент','Последнее'],D.msg.map(m=>{const ll=D.leads.find(x=>x.id===m.id);const last=m.items[m.items.length-1];return `<tr class="cl ${m.id===TH?'hl':''}" onclick="TH='${m.id}';build()"><td><b>${esc(ll?ll.nm:m.id)}</b></td><td class="small">${last[0]==='in'?dot('wr','ждёт ответа'):dot('ok','отвечено')}</td></tr>`})))+`</div></div>`+
+ blk('Звонки сегодня',tbl(['Время','Менеджер','Клиент','Тип','>Длит.','Итог'],D.calls.map(c=>`<tr class="${c[4]==='—'?'hl':''}"><td class="code">${c[0]}</td><td class="small">${c[1]}</td><td>${esc(c[2])}</td><td class="small">${c[3]}</td><td class="r">${c[4]}</td><td class="small">${c[4]==='—'?dot('bad',c[5]):esc(c[5])}</td></tr>`)),'запись разговора в карточке лида');};
+function waSend(){const v=document.getElementById('wa').value;if(!v)return;const th=D.msg.find(m=>m.id===TH)||D.msg[0];th.items.push(['out',v,'сейчас']);save();build();toast('Сообщение отправлено из CRM — история сохранится в карточке клиента.')}
+
+SC.mkpi=()=>{const base=[[86,9,6,3,4.1],[74,11,8,3,3.7],[92,8,6,2,61.8],[68,7,5,3,2.9],[71,8,5,2,2.6],[55,5,4,2,7.2],[49,6,3,0,0],[60,5,4,1,14.5],[58,6,4,1,1.05],[52,4,3,1,61]];
+ const rows=MG.map((m,i)=>{const b=base[i];const plan=i===0?40:i===2||i===9?50:8;const p=pct(b[4],plan);return `<tr><td>${m}${i===0?' <span class="small muted">(РОП)</span>':''}</td><td class="r">${b[0]}</td><td class="r">${D.leads.filter(l=>l.mgr===m).length+b[1]}</td><td class="r">${b[2]}</td><td class="r">${b[3]}</td><td class="r">${pct(b[3],b[1])}%</td><td class="r">${b[4].toLocaleString('ru-RU')} млн</td><td style="width:15%">${bar(p,p<60?'r':p<90?'y':'g')}</td><td class="r">${p}%</td><td class="r">${[4,6,9,12,7,22,48,11,8,15][i]} мин</td></tr>`});
+ return head('KPI менеджеров','10 менеджеров: звонки, лиды, КП, договоры, выручка к плану и скорость реакции на заявку. Всё считается из CRM и телефонии — без отчётов в Excel.')+
+ kpi([['План отдела, декабрь','200 млн ₸','с тендерными лотами'],['Факт',sum(base,b=>b[4]).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн ₸',pct(sum(base,b=>b[4]),200)+'% плана','wr'],['Средняя реакция на лид','16 мин','цель — до 10'],['Пропущенных без перезвона',1,'больше 2 часов','bad']])+
+ tbl(['Менеджер','>Звонков','>Лидов','>КП','>Договоров','>Конв.','>Выручка','','>План','>Реакция'],rows)+
+ hint('у Нуржана Ибраева 0 договоров и реакция 48 минут — РОП видит это в середине месяца, а не в отчёте после.');
+};
+
+/* ---------- тендеры ---------- */
+const tst=t=>({Анализ:'bl',Подготовка:'wr',Подано:'wr',Победа:'ok',Договор:'ok',Проигрыш:'bad'}[t.st]);
+SC.tenders=()=>{const act=D.tnd.filter(t=>['Анализ','Подготовка','Подано'].includes(t.st));
+ return head('Реестр лотов','Лоты с goszakup.gov.kz и zakup.sk.kz (Самрук-Қазына): сроки подачи, обеспечение, готовность документов и итоги — в одном реестре.')+
+ kpi([['Лотов в работе',act.length],['Ближайший дедлайн',act.length?Math.min(...act.map(t=>days(t.dl)))+' дн.':'—','','wr'],['Сумма активных лотов',mln(sum(act,t=>t.sum))],['Обеспечение заявок',mln(sum(act,t=>t.sec)),'банковские гарантии'],['Выиграно за год',D.tnd.filter(t=>t.st==='Договор'||t.st==='Победа').length+' лотов',mln(sum(D.tnd.filter(t=>t.st==='Договор'||t.st==='Победа'),t=>t.our))+' ₸','ok']])+
+ `<div class="acts"><button class="bt y" onclick="addLot()">Добавить лот по номеру</button></div>`+
+ tbl(['№ лота','Площадка','Предмет','Заказчик','>Сумма','Срок подачи','Документы','Статус'],D.tnd.map(t=>{const d=days(t.dl),dc=sum(t.doc);return `<tr class="cl" onclick="openLot('${t.id}')"><td class="code">${t.no}</td><td class="small">${t.pl}</td><td><b>${esc(t.t)}</b>${t.res?`<div class="small muted">${esc(t.res)}</div>`:''}</td><td class="small">${esc(t.cust)}</td><td class="r">${mln(t.sum)}</td><td class="small">${dt(t.dl)}${d>=0&&['Анализ','Подготовка'].includes(t.st)?`<div class="st ${d<4?'bad':'wr'}">осталось ${d} дн.</div>`:''}</td><td style="min-width:90px">${bar(dc/8*100,dc===8?'g':'y')}<span class="small">${dc}/8</span></td><td>${dot(tst(t),t.st)}</td></tr>`}));};
+function addLot(){openM('Добавить лот','номер объявления с goszakup.gov.kz',`<div class="fm"><label>Номер объявления<input id="ln" value="14671530-ОК1"></label></div><button class="bt y" onclick="addLot2()">Загрузить данные лота</button><p class="small muted" style="margin-top:8px">В рабочей системе данные подтягиваются по API портала госзакупок: предмет, заказчик, сумма, сроки, размер обеспечения.</p>`)}
+function addLot2(){const n=document.getElementById('ln').value;const id='Т-'+(49+D.tnd.length-11);D.tnd.unshift({id,no:n,pl:'goszakup.gov.kz',t:'Газоснабжение с. Кошмамбет, Карасайский р-н',cust:'ГУ «Отдел строительства Карасайского района»',sum:154e6,dl:addD(12),sec:1.54e6,st:'Анализ',doc:[1,1,1,0,0,0,0,0],our:0,res:''});save();closeM();openLot(id);toast('Лот загружен, документы из базы проставлены автоматически.')}
+function openLot(id){D.sc.lot=id;cur='lot';build();window.scrollTo(0,0)}
+SC.lot=()=>{const t=D.tnd.find(x=>x.id===D.sc.lot)||D.tnd[0];const dc=sum(t.doc),d=days(t.dl);
+ const prep=['Анализ','Подготовка'].includes(t.st);
+ return head(esc(t.t),`${t.no} · ${t.pl} · ${esc(t.cust)}`)+
+ kpi([['Сумма лота',mln(t.sum)+' ₸'],['Обеспечение заявки (1%)',tg(t.sec)],['Срок подачи',dt(t.dl),prep?(d>=0?'осталось '+d+' дн.':'срок прошёл'):'',d<4&&prep?'bad':''],['Документы',dc+' из 8','',dc===8?'ok':'wr'],['Статус',t.st,t.res||'']])+
+ `<div class="grid2"><div>`+blk('Чек-лист документов заявки',TDOCS.map((x,i)=>`<div class="chk ${t.doc[i]?'on':''}" onclick="lotDoc('${t.id}',${i})"><div class="bx"></div><span>${x}${i===3?' <span class="small muted">— подтягивается из HR: допуски действующие</span>':''}</span></div>`).join(''),'нажмите, чтобы отметить')+`</div><div>`+
+ blk('Действия',`<div class="acts" style="flex-direction:column;align-items:flex-start">${prep?`<button class="bt" onclick="lotAll('${t.id}')">Подтянуть документы из базы</button><button class="bt y" onclick="lotSubmit('${t.id}')">Подать заявку</button>`:''}${t.st==='Подано'?`<button class="bt y" onclick="lotWin('${t.id}')">Итоги: победа</button><button class="bt" onclick="lotLose('${t.id}')">Итоги: проигрыш</button>`:''}${t.st==='Победа'?`<button class="bt y" onclick="lotToObj('${t.id}')">Подписать договор и создать объект</button>`:''}${t.obj?`<button class="bt" onclick="openObj('${t.obj}')">Объект ${t.obj}</button>`:''}</div>`)+
+ blk('Деньги лота',`<table class="t"><tr><td>Обеспечение заявки</td><td class="r">${tg(t.sec)}</td></tr><tr><td>Обеспечение исполнения (3%)</td><td class="r">${tg(t.sum*.03)}</td></tr><tr><td>Комиссия банка за гарантии</td><td class="r">${tg(t.sum*.03*.025+t.sec*.02)}</td></tr><tr><td>Наша цена</td><td class="r">${t.our?tg(t.our):'—'}</td></tr></table>`)+`</div></div>`+
+ hint('тендерный специалист не собирает справки заново: регистрация, лицензия, опыт, ИТР и сварщики с действующими допусками берутся из базы. Если у сварщика истёк допуск — система предупредит до подачи (лот Т-41 проиграли именно так).');};
+function lotDoc(id,i){const t=D.tnd.find(x=>x.id===id);t.doc[i]=t.doc[i]?0:1;if(t.st==='Анализ')t.st='Подготовка';save();build()}
+function lotAll(id){const t=D.tnd.find(x=>x.id===id);t.doc=t.doc.map(()=>1);t.st='Подготовка';save();build();toast('Все 8 документов собраны: справки, лицензия, опыт, ИТР, гарантия оформлена.')}
+function lotSubmit(id){const t=D.tnd.find(x=>x.id===id);if(sum(t.doc)<8){toast('Нельзя подать: не хватает '+(8-sum(t.doc))+' документов. Заявку бы отклонили.');return}t.st='Подано';t.our=Math.round(t.sum*.952);save();build();toast('Заявка подана на '+esc(t.pl)+', цена '+mln(t.our)+' ₸. Обеспечение заморожено до итогов.')}
+function lotWin(id){const t=D.tnd.find(x=>x.id===id);t.st='Победа';t.res='Победа, снижение 4,8%';save();build();toast('Победа! Следующий шаг — договор и объект.')}
+function lotLose(id){const t=D.tnd.find(x=>x.id===id);t.st='Проигрыш';t.res='Проигрыш по цене';save();build();toast('Итог записан — попадёт в аналитику тендеров.')}
+function lotToObj(id){const t=D.tnd.find(x=>x.id===id);const oid='О-'+D.seq++;
+ D.obj.push({id:oid,nm:t.t,cl:t.cust,kind:'Акимат',reg:'Алматинская обл., Карасайский р-н',dir:'tend',st:1,sd:0,sum:t.our,cp:Math.round(t.our*.83),cf:0,paid:Math.round(t.our*.3),gip:'Владимир Ким',fr:'—',br:'—',len:9800,prog:0,doc:DOCS.map(()=>0),ph:0,hist:[['22.12','Создан из тендера '+t.no+'; аванс 30% по договору']]});
+ t.st='Договор';t.obj=oid;save();openObj(oid);toast(`Договор подписан, объект <b>${oid}</b> в портфеле, аванс 30% ожидается.`)}
+
+SC.twin=()=>{const sub=D.tnd.filter(t=>['Подано','Победа','Проигрыш','Договор'].includes(t.st)),w=sub.filter(t=>t.st==='Победа'||t.st==='Договор');
+ const by=(f,n)=>{const S=sub.filter(f),W=S.filter(t=>t.st==='Победа'||t.st==='Договор');return `<tr><td>${n}</td><td class="r">${S.length}</td><td class="r">${W.length}</td><td style="width:30%">${bar(pct(W.length,S.length),'g')}</td><td class="r">${pct(W.length,S.length)}%</td></tr>`};
+ return head('Аналитика тендеров','Сколько подаём, сколько выигрываем, на каких лотах и почему проигрываем — чтобы тендерный отдел шёл туда, где побеждаем.')+
+ kpi([['Подано за год',sub.length],['Выиграно',w.length,mln(sum(w,t=>t.our))+' ₸','ok'],['Win-rate',pct(w.length,sub.length)+'%'],['Средн. снижение у победителей','5,2%','наше — 5,1%'],['Обеспечение заморожено',mln(frozen()),'заявки и исполнение','wr']])+
+ `<div class="grid2">`+blk('Win-rate по типу лота',tbl(['Тип','>Подано','>Победы','','>%'],[by(t=>/ПСД/.test(t.t),'Проектирование (ПСД)'),by(t=>!/ПСД/.test(t.t)&&/goszakup/.test(t.pl),'СМР, госзакуп'),by(t=>/sk\.kz/.test(t.pl),'Самрук-Қазына / QazaqGaz')]))+
+ blk('Win-rate по сумме лота',tbl(['Сумма','>Подано','>Победы','','>%'],[by(t=>t.sum<50e6,'до 50 млн'),by(t=>t.sum>=50e6&&t.sum<200e6,'50–200 млн'),by(t=>t.sum>=200e6,'больше 200 млн')]))+`</div>`+
+ blk('Почему проигрываем',tbl(['Лот','Причина','Вывод'],D.tnd.filter(t=>t.st==='Проигрыш').map(t=>`<tr><td>${esc(t.t)}</td><td class="small">${esc(t.res)}</td><td class="small">${/допуск/.test(t.res)?'Контроль допусков в HR связан с тендером — не повторится':'Большие СМР-лоты: конкуренты снижают на 9–10%, наша себестоимость не позволяет'}</td></tr>`)))+
+ hint('видно, что ПСД и лоты QazaqGaz выигрываем стабильно, а крупные СМР-лоты больше 200 млн — нет. Это решение собственника, куда вкладывать время тендерного отдела.');};
+
+/* ---------- объекты ---------- */
+function openObj(id){D.sc.obj=id;cur='obj';build();window.scrollTo(0,0)}
+SC.objs=()=>{const fl=o=>OF==='all'||OF===o.dir||OF==='st'+o.st||(OF==='bad'&&stuck(o));
+ const L=D.obj.filter(fl);
+ const f=[['all','Все'],...Object.entries(DIR),['bad','Проблемные']].map(([k,n])=>`<button class="bt s ${OF===k?'k':''}" onclick="OF='${k}';build()">${n}</button>`).join('');
+ return head('Портфель объектов','Каждый объект — частный дом, ИЖС-массив, промышленный цех или лот акимата — проходит один и тот же цикл от заявки до пуска газа и гарантии.')+
+ `<div class="acts">${f}${OF.startsWith('st')?`<span class="small muted" style="align-self:center">этап: ${ST[+OF.slice(2)]}</span>`:''}</div>`+
+ tbl(['Объект','Заказчик','Направление','Этап','>Договор','>Оплачено','>Маржа','СМР'],L.map(o=>`<tr class="cl" onclick="openObj('${o.id}')"><td><span class="code">${o.id}</span> <b>${esc(o.nm)}</b><div class="small muted">${esc(o.reg)}</div></td><td class="small">${esc(o.cl)}</td><td class="small">${DIR[o.dir]}</td><td>${stTag(o)}</td><td class="r">${mln(o.sum)}</td><td class="r">${pct(o.paid,o.sum)}%</td><td class="r">${pct(margin(o),o.sum)}%</td><td style="min-width:70px">${o.st>=6?bar(o.prog,'y')+'<span class="small">'+o.prog+'%</span>':'<span class="small muted">—</span>'}</td></tr>`))+
+ `<div class="small muted" style="margin-top:8px">Итого: ${L.length} объектов, ${mln(sum(L,o=>o.sum))} ₸ по договорам, ${mln(sum(L,margin))} ₸ плановой маржи.</div>`};
+SC.obj=()=>{const o=OB(D.sc.obj)||D.obj[0];const dc=sum(o.doc);const mat=D.stk.filter(x=>x.site[o.id]>0);
+ const tr=ST.map((s,i)=>`<div class="tn ${i<o.st?'done':i===o.st?'now':''}"><b>${i+1}</b>${s}${i===o.st?`<small>${o.sd} дн. / ${STN[i]}</small>`:''}</div>`).join('');
+ const tk=D.tasks.filter(t=>t.obj===o.id);const acts=D.r1.filter(a=>a.obj===o.id);
+ return head(`<span class="code" style="font-size:16px">${o.id}</span> ${esc(o.nm)}`,`${esc(o.cl)} · ${esc(o.reg)} · ${DIR[o.dir]} · ${o.kind}`)+
+ `<div class="trace">${tr}</div>`+
+ `<div class="acts">${o.st<9?`<button class="bt y" onclick="advance('${o.id}')">Перевести на этап «${ST[o.st+1]}»</button>`:''}<button class="bt" onclick="go('pto')">Исполнительная документация (${dc}/8)</button><button class="bt" onclick="D.sc.obj='${o.id}';go('cost')">Себестоимость</button><button class="bt" onclick="objTask('${o.id}')">Поставить задачу</button></div>`+
+ kpi([['Договор',mln(o.sum)+' ₸'],['Себестоимость план / факт',mln(o.cp)+' / '+mln(o.cf)],['Маржа план',pct(margin(o),o.sum)+'%',tg(margin(o)),'ok'],['Оплачено',pct(o.paid,o.sum)+'%',tg(o.paid)],['СМР выполнено',o.prog+'%',fmt(o.len)+' м трассы'],['Фото со стройки',o.ph,'с геометкой и датой']])+
+ `<div class="grid3">`+blk('Команда',`<table class="t"><tr><td>ГИП</td><td>${esc(o.gip)}</td></tr><tr><td>Прораб</td><td>${esc(o.fr)}</td></tr><tr><td>Бригада</td><td>${esc(o.br)}</td></tr><tr><td>Менеджер / тендер</td><td>${o.dir==='tend'?'Гульнар Әбдірова':'Данияр Мухамеджанов'}</td></tr></table>`)+
+ blk('Материалы на объекте',tbl(['Материал','>Остаток'],mat.map(x=>`<tr><td class="small">${esc(x.n)}</td><td class="r">${fmt(x.site[o.id])} ${x.u}</td></tr>`)))+
+ blk('Акты Р-1',tbl(['Акт','>Сумма','Статус'],acts.map(a=>`<tr><td class="small">${a.id} · ${a.per}</td><td class="r">${mln(a.sum)}</td><td class="small">${a.st}</td></tr>`)))+`</div>`+
+ `<div class="grid2">`+blk('Задачи по объекту',tbl(['Задача','Кто','Срок'],tk.map(t=>`<tr><td class="small">${esc(t.t)}</td><td class="small">${esc(t.who)}</td><td class="small ${t.st<3&&days(t.due)<0?'st bad':''}">${dt(t.due)}</td></tr>`)))+
+ blk('История',tbl(['Дата','Событие'],(o.hist||[]).slice().reverse().map(h=>`<tr><td class="code">${h[0]}</td><td class="small">${esc(h[1])}</td></tr>`).concat([`<tr><td class="code">—</td><td class="small">Объект в системе с этапа «${ST[0]}»; документы, фото и акты привязаны к карточке</td></tr>`])))+`</div>`;};
+function objTask(id){const o=OB(id);D.tasks.unshift({id:'З-'+(600+D.tasks.length),t:'По объекту: '+o.nm,dept:'Объекты',who:o.gip!=='—'?o.gip:o.fr,obj:id,due:addD(3),st:0});save();build();toast('Задача поставлена со сроком '+dt(addD(3))+'.')}
+function advance(id){const o=OB(id);if(o.st>=9)return;
+ if(o.st===6&&o.prog<100){o.prog=100;}
+ if(o.st===7&&sum(o.doc)<8){toast('Нельзя на пуск газа: ПТО закрыло '+sum(o.doc)+' из 8 документов. ГРО не примет объект без полного комплекта.');return}
+ o.st++;o.sd=0;o.hist=o.hist||[];o.hist.push(['22.12','Переход на этап «'+ST[o.st]+'»']);
+ if(o.st===9){const n='Р1-0'+(470+D.r1.length);D.r1.push({id:n,obj:o.id,per:'Окончательный акт',d:'2026-12-22',sum:o.sum-o.paid,st:'Подписан заказчиком'});o.hist.push(['22.12','Газ пущен, акт '+n+' на '+tg(o.sum-o.paid)+' выставлен'])}
+ save();build();toast(`<b>${o.id}</b>: этап «${ST[o.st]}». ${o.st===9?'Окончательный акт Р-1 выставлен и ушёл в 1С.':'Ответственные получили уведомление.'}`)}
+
+/* ================= экраны: проект, ПТО, СМР, склад, задачи, HR, финансы ================= */
+const objSel=(cond,fn,sel)=>`<select onchange="${fn}(this.value)" style="border:1px solid var(--line2);padding:6px 8px;background:#fff;max-width:100%">${D.obj.filter(cond).map(o=>`<option value="${o.id}" ${o.id===(sel||D.sc.obj)?'selected':''}>${o.id} · ${esc(o.nm)}</option>`).join('')}</select>`;
+function setObj(id){D.sc.obj=id;build()}
+
+SC.design=()=>{const secs=['ГСН','ГСВ','ЭХЗ','ПОС','Сметы'];
+ return head('Проекты и стадии','Каждый проект: стадия (ЭП / РП), готовность разделов — ГСН (наружные сети), ГСВ (внутреннее газоснабжение), ЭХЗ, ПОС, сметы — версия чертежей и где он на согласовании.')+
+ kpi([['Проектов в работе',D.prj.length],['На экспертизе / в ГРО',D.prj.filter(p=>/экспертиз|ГРО/.test(p.exp)).length,'','wr'],['Открытых замечаний',D.rem.filter(r=>!r.st).length,'','wr'],['Срок ближайшей сдачи',dt(D.prj.map(p=>p.dl).sort()[0])]])+
+ tbl(['Объект','Стадия',...secs,'Версия','Экспертиза / согласование','Срок',''],D.prj.map((p,i)=>{const o=OB(p.obj);return `<tr><td>${olink(p.obj)} <span class="small">${esc(o?o.nm:'')}</span><div class="small muted">${p.team.map(esc).join(', ')}</div></td><td><b>${p.stg}</b></td>${secs.map(s=>`<td style="min-width:62px">${bar(p.sec[s],p.sec[s]===100?'g':'y')}<span class="small">${p.sec[s]}%</span></td>`).join('')}<td class="code">${p.ver}</td><td class="small">${esc(p.exp)}</td><td class="small ${days(p.dl)<7?'st bad':''}">${dt(p.dl)}</td><td><button class="bt s" onclick="newVer(${i})">Новая версия</button></td></tr>`}))+
+ `<div class="acts"><button class="bt" onclick="go('remarks')">Замечания экспертизы</button><button class="bt" onclick="go('load')">Загрузка проектировщиков</button></div>`+
+ hint('версии чертежей хранятся в карточке: кто, когда и почему выпустил v6. Монтажники на объекте всегда видят последнюю утверждённую версию, а не ту, что пришла по WhatsApp.');};
+function newVer(i){const p=D.prj[i];const n=p.ver==='—'?1:(+p.ver.slice(1)+1);p.ver='v'+n;Object.keys(p.sec).forEach(k=>{p.sec[k]=Math.min(100,p.sec[k]+10)});save();build();toast('Выпущена версия <b>'+p.ver+'</b> по объекту '+p.obj+'. Прежняя — в архиве, ПТО и прораб уведомлены.')}
+
+SC.load=()=>{const rows=D.des.map(d=>[d[0]+' · '+d[1],d[2].map(h=>h/40*100)]);
+ const tot=sum(D.des,d=>d[2][0]),cap=D.des.length*40;
+ return head('Загрузка проектировщиков','Часы по задачам проектов на 8 недель вперёд против нормы 40 часов в неделю. ГИП видит перегруз до того, как сорван срок.')+
+ kpi([['Загрузка на этой неделе',pct(tot,cap)+'%',fmt(tot)+' из '+fmt(cap)+' ч',tot>cap?'bad':'wr'],['Перегружены (> 105%)',D.des.filter(d=>d[2][0]>42).length,'','bad'],['Свободно с 4-й недели',fmt(sum(D.des,d=>Math.max(0,40-d[2][3])))+' ч','можно брать новые ПСД','ok']])+
+ blk('Тепловая карта',heatMap(rows,'%'),'проектировщики и сметчики')+
+ blk('По людям',tbl(['Сотрудник','Специализация','>Эта неделя','>Через 4 нед.','Проекты',''],D.des.map((d,i)=>{const pr=D.prj.filter(p=>p.team.includes(d[0])).map(p=>p.obj);return `<tr><td>${esc(d[0])}</td><td class="small">${d[1]}</td><td class="r ${d[2][0]>42?'st bad':''}">${d[2][0]} ч</td><td class="r">${d[2][4]} ч</td><td class="small">${pr.join(', ')||'—'}</td><td>${d[2][0]>42?`<button class="bt s" onclick="rebal(${i})">Перераспределить</button>`:''}</td></tr>`})))+
+ hint('новый лот на ПСД? Сначала смотрим сюда: если с января свободно 120 часов — подаём, если нет — не берём проект, который сорвём.');};
+function rebal(i){const d=D.des[i];const fr=D.des.slice().sort((a,b)=>a[2][0]-b[2][0])[0];const x=d[2][0]-40;d[2][0]=40;d[2][1]=Math.max(36,d[2][1]-4);fr[2][0]+=x;save();build();toast(`${x} ч задач передано: ${esc(d[0])} → ${esc(fr[0])}.`)}
+
+SC.remarks=()=>{const op=D.rem.filter(r=>!r.st);
+ const sg=D.obj.filter(o=>o.st===5);
+ return head('Замечания и согласования','Замечания госэкспертизы, ГРО, акимата и архитектуры — с ответственным и сроком. Плюс объекты на согласовании: сколько дней ждём и у кого.')+
+ kpi([['Открытых замечаний',op.length,'',op.length?'wr':'ok'],['Просрочено',op.filter(r=>days(r.due)<0).length,'','bad'],['Объектов на согласовании',sg.length],['Ср. срок согласования','37 дн.','норма 30']])+
+ blk('Замечания',tbl(['Объект','Кто выдал','Замечание','Ответственный','Срок',''],D.rem.map(r=>`<tr class="${r.st?'':days(r.due)<0?'hl':''}"><td>${olink(r.obj)}</td><td class="small">${r.from}</td><td class="small">${esc(r.txt)}</td><td class="small">${esc(r.who)}</td><td class="small ${!r.st&&days(r.due)<0?'st bad':''}">${dt(r.due)}</td><td>${r.st?dot('ok','снято'):`<button class="bt s" onclick="remClose('${r.id}')">Снять</button>`}</td></tr>`)))+
+ blk('Объекты на согласовании',tbl(['Объект','Где','>Дней','Открытых замечаний',''],sg.map(o=>{const n=D.rem.filter(r=>r.obj===o.id&&!r.st).length;return `<tr><td><span class="code">${o.id}</span> ${esc(o.nm)}</td><td class="small">${o.dir==='proj'?'Госэкспертиза':'ГРО «QazaqGaz Аймақ», архитектура'}</td><td class="r ${stuck(o)?'st bad':''}">${o.sd}</td><td class="r">${n}</td><td><button class="bt s ${n?'':'y'}" onclick="approve('${o.id}')">Согласование получено</button></td></tr>`})));};
+function remClose(id){const r=D.rem.find(x=>x.id===id);r.st=1;save();build();toast('Замечание снято: ответ и исправленные листы приложены.')}
+function approve(id){const n=D.rem.filter(r=>r.obj===id&&!r.st).length;if(n){toast('Сначала снимите '+n+' открытых замечаний — иначе положительного заключения не будет.');return}advance(id)}
+
+/* ---------- ПТО ---------- */
+SC.pto=()=>{const o=OB(D.sc.obj)||D.obj[0];const dc=sum(o.doc);
+ const L=D.obj.filter(x=>x.st>=6&&x.st<=8);
+ return head('Исполнительная документация','ПТО ведёт комплект по каждому объекту: акты скрытых работ, журнал сварки, протоколы испытаний, исполнительные схемы. Без полного комплекта ГРО не примет объект и газ не пустят.')+
+ blk('Комплектность по объектам в СМР и сдаче',tbl(['Объект','Этап','Готовность','>Документов'],L.map(x=>{const c=sum(x.doc);return `<tr class="cl ${x.id===o.id?'hl':''}" onclick="setObj('${x.id}')"><td><span class="code">${x.id}</span> ${esc(x.nm)}</td><td class="small">${ST[x.st]}</td><td style="width:30%">${bar(c/8*100,c===8?'g':'y')}</td><td class="r">${c} / 8</td></tr>`})))+
+ `<div class="acts">${objSel(x=>x.st>=1,'setObj')}</div>`+
+ `<div class="grid2"><div>`+blk('Чек-лист: '+o.id,DOCS.map((x,i)=>`<div class="chk ${o.doc[i]?'on':''}" onclick="ptoDoc('${o.id}',${i})"><div class="bx"></div><span>${x}</span></div>`).join(''),dc+' из 8')+`</div><div>`+
+ blk('Что внутри',`<table class="t"><tr><td>Актов скрытых работ</td><td class="r">${o.st>=6?Math.round(o.prog/6)+2:0}</td></tr><tr><td>Сварных стыков в журнале</td><td class="r">${fmt(o.len*o.prog/100/9)}</td></tr><tr><td>Фото с объекта</td><td class="r">${o.ph}</td></tr><tr><td>Исполнительных схем</td><td class="r">${o.doc[4]?Math.max(1,Math.round(o.len/1500)):0}</td></tr></table><p class="small muted" style="margin-top:8px">Акты и фото прораб создаёт с телефона на объекте — ПТО проверяет и подписывает, а не набирает заново.</p>`)+
+ `<div class="acts"><button class="bt y" onclick="ptoAll('${o.id}')">Комплект собран — к сдаче</button>${o.st===7&&dc===8?`<button class="bt" onclick="advance('${o.id}')">Передать на пуск газа</button>`:''}</div></div></div>`;};
+function ptoDoc(id,i){const o=OB(id);o.doc[i]=o.doc[i]?0:1;save();build()}
+function ptoAll(id){const o=OB(id);if(o.st<6){toast('Объект ещё не в СМР — исполнительной документации пока нет.');return}o.doc=o.doc.map(()=>1);if(o.st===6){o.prog=100;o.st=7;o.sd=0;o.hist=o.hist||[];o.hist.push(['22.12','СМР завершены, ПТО собрало комплект'])}save();build();toast('Комплект 8/8 собран: '+id+' готов к приёмке ГРО и пуску газа.')}
+const volOf=o=>{const pe=Math.round(o.len*.85),st=o.len-pe,vv=o.kind==='Частный дом'?1:Math.round(o.len/75);return [['Газопровод ПЭ100 подземный','м',pe,9500],['Газопровод стальной надземный','м',st,14800],['Вводы в здания','шт',vv,45000],['ГРПШ','шт',o.kind==='Частный дом'?0:Math.max(1,Math.round(o.len/6000)),1650000],['Испытания на герметичность','участок',Math.max(1,Math.round(o.len/800)),60000]].filter(v=>v[2]>0)};
+SC.r1=()=>{const o=OB(D.sc.obj)||D.obj[0];const V=volOf(o);
+ return head('Акты Р-1 и объёмы','Акты выполненных работ формы Р-1 строятся из фактических объёмов, которые прораб закрыл на объекте, и уходят в 1С. Объёмы план/факт — по каждому объекту.')+
+ kpi([['Актов за декабрь',D.r1.filter(a=>a.d>='2026-12-01').length],['Подписано, не оплачено',mln(deb())+' ₸','','wr'],['Черновиков',D.r1.filter(a=>a.st==='Черновик').length]])+
+ blk('Реестр актов Р-1',tbl(['Акт','Объект','Период','>Сумма','Статус',''],D.r1.slice().reverse().map(a=>`<tr><td class="code">${a.id}</td><td>${olink(a.obj)}</td><td class="small">${a.per}</td><td class="r">${tg(a.sum)}</td><td>${dot(a.st==='Оплачен'?'ok':a.st==='Черновик'?'bl':'wr',a.st)}</td><td>${a.st==='Черновик'?`<button class="bt s" onclick="r1Sign('${a.id}')">Подписан заказчиком</button>`:''}</td></tr>`)))+
+ `<div class="acts">${objSel(x=>x.st>=6,'setObj')}<button class="bt y" onclick="r1New('${o.id}')">Сформировать акт Р-1 за декабрь</button></div>`+
+ blk('Объёмы план / факт: '+o.id,tbl(['Работа','Ед.','>План','>Факт','','>Сумма факт'],V.map(v=>{const f=Math.round(v[2]*o.prog/100);return `<tr><td>${v[0]}</td><td class="small">${v[1]}</td><td class="r">${fmt(v[2])}</td><td class="r">${fmt(f)}</td><td style="width:20%">${bar(o.prog,'y')}</td><td class="r">${tg(f*v[3])}</td></tr>`})),'выполнено '+o.prog+'%');};
+function r1New(id){const o=OB(id);const done=sum(D.r1.filter(a=>a.obj===id),a=>a.sum);const s=Math.max(0,Math.round(o.sum*o.prog/100-done));if(s<1000){toast('По объекту всё уже закрыто актами — новых объёмов нет.');return}const n='Р1-0'+(470+D.r1.length);D.r1.push({id:n,obj:id,per:'Декабрь 2026',d:'2026-12-22',sum:s,st:'Черновик'});save();build();toast('Акт '+n+' на '+tg(s)+' собран из объёмов прораба. Отправьте заказчику на подпись.')}
+function r1Sign(n){const a=D.r1.find(x=>x.id===n);a.st='Подписан заказчиком';D.x1c.unshift({d:'2026-12-22 '+new Date().toTimeString().slice(0,5),t:'Акт Р-1',n:n,dir:'→ 1С',st:'ок'});save();build();toast('Акт подписан, ушёл в 1С, дебиторка выросла на '+mln(a.sum)+' ₸.')}
+const CAT=[['Материалы',.52],['ФОТ бригад и ИТР',.24],['Техника и транспорт',.09],['Субподряд (ГНБ, геодезия)',.06],['Накладные и гарантии',.09]];
+SC.est=()=>{const L=D.obj.filter(o=>o.cf>0);
+ return head('Сметы план/факт','Смета — это план себестоимости. Факт складывается из выдачи материалов со склада, табеля бригад, техники и субподряда. Отклонение видно по каждой статье.')+
+ tbl(['Объект','>Смета (план)','>Факт','>Готовность СМР / этап','>Факт к плану','Оценка'],L.map(o=>{const exp=o.st>=6?o.prog/100:o.st/10;const r=pct(o.cf,o.cp*Math.max(exp,.05));return `<tr class="cl" onclick="D.sc.obj='${o.id}';go('cost')"><td><span class="code">${o.id}</span> ${esc(o.nm)}</td><td class="r">${mln(o.cp)}</td><td class="r">${mln(o.cf)}</td><td class="r">${o.st>=6?o.prog+'%':ST[o.st]}</td><td class="r">${r}%</td><td>${r>110?dot('bad','перерасход'):r>95?dot('wr','на грани'):dot('ok','в смете')}</td></tr>`}))+
+ blk('Структура сметы (типовая для газификации)',tbl(['Статья','>Доля'],CAT.map(c=>`<tr><td>${c[0]}</td><td class="r">${Math.round(c[1]*100)}%</td></tr>`)))+
+ hint('сметчик готовит смету в привычной программе, а в системе она живёт как план по статьям. Перерасход по Байсерке (О-102) виден ещё до последнего акта.');};
+
+/* ---------- СМР ---------- */
+SC.brig=()=>{const mo=['Окт','Ноя','Дек'];
+ return head('Бригады и выработка','6 бригад СМР: состав, сварщики с допусками, объект, выработка в метрах трассы и в деньгах за три месяца, загрузка на 8 недель.')+
+ kpi([['Людей в бригадах',sum(D.brig,b=>b.ppl)],['Сварщиков',sum(D.brig,b=>b.wld),D.perm.filter(p=>/Сварщик/.test(p.pos)&&permDays(p)<0).length+' с просроченным допуском','wr'],['Трасса за декабрь',fmt(sum(D.brig,b=>b.m[2]))+' м'],['Выручка СМР, декабрь',sum(D.brig,b=>b.rev[2]).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн ₸']])+
+ tbl(['Бригада','Прораб','>Чел.','>Сварщ.','Объект',...mo.map(m=>'>'+m+', м'),'>План','Декабрь к плану'],D.brig.map(b=>`<tr><td><b>${b.id}</b></td><td>${esc(b.fr)}</td><td class="r">${b.ppl}</td><td class="r">${b.wld}</td><td>${olink(b.obj)}</td>${b.m.map(x=>`<td class="r">${fmt(x)}</td>`).join('')}<td class="r">${b.plan?fmt(b.plan):'ТО'}</td><td style="min-width:110px">${b.plan?bar(pct(b.m[2],b.plan),b.m[2]<b.plan*.8?'r':'g')+'<span class="small">'+pct(b.m[2],b.plan)+'%</span>':'<span class="small muted">обслуживание</span>'}</td></tr>`))+
+ blk('Загрузка бригад на 8 недель',heatMap(D.brig.map((b,i)=>[b.id+' · '+b.fr,D.bload[i]]),'%'))+
+ hint('у бригады №2 в декабре 980 м при плане 2 500 — Байсерке закончили, бригада стоит. Видно сразу: перебросить на Жаңа Қуат или на частников.');};
+const FWORK=['Траншея и укладка ПЭ Ø63, ПК 12–14, 180 м','Сварка 14 стыков электромуфтами, запись в журнал','Засыпка с сигнальной лентой «Газ»','Монтаж цокольных вводов и кранов: 6 домов'];
+const FPPL=['Серик Абенов (прораб)','Дамир Жумагулов (сварщик ПЭ)','Арман Ыбыраев (сварщик)','Ержан Касым','Нурбол Ахметов','Олег Ким','Санжар Тулеп','Бахтияр Нуров','Ильяс Жаксыбеков'];
+SC.fore=()=>{const F=D.sc.fore,o=OB(D.sc.fobj||'О-101')||D.obj[0];const mat=D.stk.filter(x=>(x.site[o.id]||0)>0);
+ const phone=`<div class="phone"><div class="ph-top">22.12 · смена 08:00–19:00<b>${o.id} · ${esc(o.nm)}</b>${esc(o.reg)}</div><div class="ph-b">
+ <div class="ph-card"><h5>Наряд на сегодня <span class="code">${sum(F.done)}/4</span></h5>${FWORK.map((w,i)=>`<div class="chk ${F.done[i]?'on':''}" onclick="fDone(${i})"><div class="bx"></div><span>${w}</span></div>`).join('')}</div>
+ <div class="ph-card"><h5>Фото с объекта <span class="code">${o.ph}</span></h5><div class="photos">${Array.from({length:Math.min(6,F.photos)},(x,i)=>`<span>ПК ${12+i}</span>`).join('')}</div><button class="bigb o" onclick="fPhoto()">Сфотографировать</button><div class="small muted" style="margin-top:4px">фото с датой, временем и геометкой</div></div>
+ <div class="ph-card"><h5>Акт скрытых работ <span class="code">${F.act?'оформлен':'нет'}</span></h5><div class="small">Укладка газопровода ПЭ Ø63 в траншею, ПК 12+00 — 14+00, глубина 1,2 м, песчаная подсыпка 10 см</div><button class="bigb" onclick="fAct()">${F.act?'Акт отправлен в ПТО':'Оформить и отправить в ПТО'}</button></div>
+ <div class="ph-card"><h5>Расход материалов</h5><select id="fm-c" style="width:100%;padding:7px;border:1px solid var(--line2)">${mat.map(x=>`<option value="${x.c}">${esc(x.n)} — ост. ${fmt(x.site[o.id])} ${x.u}</option>`).join('')}</select><input id="fm-q" type="number" value="180" style="width:100%;padding:7px;border:1px solid var(--line2);margin-top:6px"><button class="bigb o" onclick="fUse()">Списать на объект</button>${F.used.length?`<div class="small muted" style="margin-top:6px">Сегодня: ${F.used.map(esc).join('; ')}</div>`:''}</div>
+ <div class="ph-card"><h5>Табель бригады <span class="code">${sum(F.tab)}/${FPPL.length}</span></h5>${FPPL.map((p,i)=>`<div class="chk ${F.tab[i]?'on':''}" onclick="fTab(${i})"><div class="bx"></div><span>${p}</span></div>`).join('')}</div>
+ <button class="bigb k" onclick="fClose()">Закрыть смену</button></div></div>`;
+ return head('Прораб — телефон','Так прораб работает на объекте: наряд дня, фото, акт скрытых работ, списание материалов и табель — с телефона, без бумажных журналов и звонков в офис.')+
+ `<div class="mwrap">${phone}<div class="side2">`+blk('Объект прораба',`<div class="acts">${objSel(x=>x.st===6,'setFObj',D.sc.fobj||'О-101')}</div>`)+
+ blk('Куда уходят данные',tbl(['С телефона','Куда'],[['Отметки наряда','Объёмы план/факт → акт Р-1 в ПТО'],['Фото','Карточка объекта, исполнительная документация'],['Акт скрытых работ','ПТО проверяет и подписывает'],['Списание материалов','Остаток на объекте → себестоимость'],['Табель','HR и расчёт зарплаты, выработка бригады']].map(r=>`<tr><td>${r[0]}</td><td class="small">${r[1]}</td></tr>`)))+
+ `<div class="note">Сварщики в табеле подсвечиваются, если допуск истёк: Дамир Жумагулов — аттестация до 28.12, система уже напомнила HR.</div></div></div>`;};
+function setFObj(id){D.sc.fobj=id;D.sc.fore={n:'Бр-1',done:[0,0,0,0],photos:0,act:0,used:[],tab:FPPL.map(()=>1)};save();build()}
+function fDone(i){D.sc.fore.done[i]=D.sc.fore.done[i]?0:1;save();build()}
+function fPhoto(){const o=OB(D.sc.fobj||'О-101');D.sc.fore.photos++;o.ph++;save();build();toast('Фото сохранено в карточку объекта '+o.id+' с геометкой.')}
+function fAct(){const o=OB(D.sc.fobj||'О-101');D.sc.fore.act=1;o.doc[0]=1;save();build();toast('Акт скрытых работ ушёл в ПТО — в чек-листе объекта отмечен.')}
+function fUse(){const o=OB(D.sc.fobj||'О-101');const c=document.getElementById('fm-c');if(!c||!c.value){toast('На объекте нет материалов — запросите выдачу у склада.');return}const x=SK(c.value),q=Math.max(0,+document.getElementById('fm-q').value||0);const r=Math.min(q,x.site[o.id]||0);x.site[o.id]=(x.site[o.id]||0)-r;o.cf+=r*x.pr;D.sc.fore.used.push(x.c+' '+r+' '+x.u);save();build();toast('Списано '+fmt(r)+' '+x.u+' — себестоимость объекта +'+tg(r*x.pr)+'.')}
+function fTab(i){D.sc.fore.tab[i]=D.sc.fore.tab[i]?0:1;save();build()}
+function fClose(){const o=OB(D.sc.fobj||'О-101');const add=sum(D.sc.fore.done)*(o.kind==='Частный дом'?25:2);o.prog=Math.min(100,o.prog+add);o.hist=o.hist||[];o.hist.push(['22.12','Смена закрыта: '+sum(D.sc.fore.done)+'/4 работ, '+sum(D.sc.fore.tab)+' чел., +'+add+'% СМР']);save();build();toast('Смена закрыта: СМР по '+o.id+' — '+o.prog+'%. Табель ушёл в HR, объёмы — в ПТО.')}
+
+/* ---------- склад ---------- */
+const onSites=x=>sum(Object.values(x.site));
+SC.stock=()=>{const val=sum(D.stk,x=>x.q*x.pr),sv=sum(D.stk,x=>onSites(x)*x.pr);
+ return head('Остатки: склад и объекты','Центральный склад в Бурундае и остатки на каждом объекте — трубы, фитинги, краны, ГРПШ, счётчики, расходники. Ниже минимума — красным и сразу в заявку на закуп.')+
+ kpi([['Позиций',D.stk.length],['На складе',mln(val)+' ₸'],['На объектах',mln(sv)+' ₸','под отчётом прорабов'],['Ниже минимума',lowStock().length,'','bad']])+
+ `<div class="acts"><button class="bt y" onclick="autoBuy()">Заявки на закуп по минимумам</button><button class="bt" onclick="go('whop')">Приход и выдача</button></div>`+
+ tbl(['Код','Наименование','Ед.','>Склад','>Мин.','>На объектах','>Цена','>Стоимость'],D.stk.map(x=>`<tr class="cl ${x.q<x.min?'hl':''}" onclick="stkCard('${x.c}')"><td class="code">${x.c}</td><td>${esc(x.n)}</td><td class="small">${x.u}</td><td class="r ${x.q<x.min?'st bad':''}">${fmt(x.q)}</td><td class="r">${fmt(x.min)}</td><td class="r">${fmt(onSites(x))}</td><td class="r">${fmt(x.pr)}</td><td class="r">${fmt(x.q*x.pr)}</td></tr>`));};
+function stkCard(c){const x=SK(c);openM(esc(x.n),x.c+' · '+x.u,tbl(['Где','>Остаток'],[`<tr><td>Центральный склад, Бурундай</td><td class="r">${fmt(x.q)} ${x.u}</td></tr>`].concat(Object.entries(x.site).map(([k,v])=>`<tr><td>${olink(k)} ${esc((OB(k)||{nm:''}).nm)}</td><td class="r">${fmt(v)} ${x.u}</td></tr>`)))+`<div class="acts"><button class="bt y" onclick="closeM();D.sc.wmob.c='${c}';go('wmob')">Выдать на объект</button></div>`)}
+function autoBuy(){const L=lowStock();L.forEach(x=>{if(!D.buy.find(b=>b.c===x.c&&b.st!=='Оплачено'))D.buy.unshift({id:'ЗК-'+(95+D.buy.length),c:x.c,q:x.min*2-x.q,obj:'Склад',who:'Система (минимум)',st:'Новая',sup:'—',d:'2026-12-22'})});save();build();toast('Сформированы заявки по '+L.length+' позициям ниже минимума — ушли на согласование.')}
+SC.whop=()=>head('Приход и выдача','Журнал движения: приход от поставщиков по накладной, выдача на объект прорабу, возврат остатков. Каждое движение — с документом и подписью получателя.')+
+ `<div class="acts"><button class="bt y" onclick="go('wmob')">Выдать на объект</button><button class="bt" onclick="inc()">Принять поставку</button></div>`+
+ tbl(['Когда','Операция','Материал','>Кол-во','Куда','Кто / документ'],D.ops.map(op=>{const x=SK(op.c);return `<tr><td class="code">${op.d}</td><td>${dot(op.t==='Приход'?'ok':op.t==='Возврат'?'bl':'wr',op.t)}</td><td class="small">${esc(x?x.n:op.c)}</td><td class="r">${fmt(op.q)} ${x?x.u:''}</td><td>${op.to==='Склад'?'Склад':olink(op.to)}</td><td class="small">${esc(op.who)}</td></tr>`}))+
+ hint('кладовщик выдаёт с телефона — прораб подтверждает получение у себя. Остаток на объекте растёт, на складе падает, себестоимость объекта видит бухгалтер.');
+function inc(){const x=SK('ПЭ110');x.q+=2000;D.ops.unshift({d:'2026-12-22 '+new Date().toTimeString().slice(0,5),t:'Приход',c:'ПЭ110',q:2000,to:'Склад',who:'ТОО «ПолимерТрубСтрой», накл. 1203'});const b=D.buy.find(b=>b.c==='ПЭ110');if(b)b.st='Получено';save();build();toast('Принято 2 000 м ПЭ Ø110 по накладной 1203 — приход ушёл в 1С.')}
+SC.wmob=()=>{const W=D.sc.wmob,x=SK(W.c)||D.stk[0];const objs=D.obj.filter(o=>o.st>=3&&o.st<=7);
+ const phone=`<div class="phone"><div class="ph-top">Склад Бурундай · 22.12<b>Выдача на объект</b>Ержан Нуртаев</div><div class="ph-b">
+ <div class="ph-card"><h5>1. Материал</h5><select style="width:100%;padding:8px;border:1px solid var(--line2)" onchange="D.sc.wmob.c=this.value;save();build()">${D.stk.map(s=>`<option value="${s.c}" ${s.c===x.c?'selected':''}>${s.c} · ${esc(s.n)}</option>`).join('')}</select><div class="small" style="margin-top:6px">На складе: <b class="mono">${fmt(x.q)} ${x.u}</b>${x.q<x.min?' <span class="st bad">ниже минимума</span>':''}</div></div>
+ <div class="ph-card"><h5>2. Количество</h5><input type="number" value="${W.q}" style="width:100%;padding:8px;border:1px solid var(--line2)" onchange="D.sc.wmob.q=+this.value;save()"></div>
+ <div class="ph-card"><h5>3. Объект и получатель</h5><select style="width:100%;padding:8px;border:1px solid var(--line2)" onchange="D.sc.wmob.to=this.value;save()">${objs.map(o=>`<option value="${o.id}" ${o.id===W.to?'selected':''}>${o.id} · ${esc(o.nm)}</option>`).join('')}</select></div>
+ <button class="bigb" onclick="issue()">Выдать</button><button class="bigb o" onclick="inc()">Принять поставку ПЭ Ø110</button>
+ <div class="ph-card" style="margin-top:10px"><h5>Последние операции</h5>${D.ops.slice(0,4).map(op=>`<div class="small" style="padding:3px 0;border-bottom:1px solid var(--line)">${op.t} · ${op.c} ${fmt(op.q)} → ${op.to}</div>`).join('')}</div></div></div>`;
+ return head('Кладовщик — телефон','Выдача и приход с телефона: материал, количество, объект — три шага. Остатки, себестоимость и 1С обновляются сразу.')+
+ `<div class="mwrap">${phone}<div class="side2">`+blk('Остатки ниже минимума',tbl(['Материал','>Склад','>Мин.'],lowStock().map(s=>`<tr><td class="small">${esc(s.n)}</td><td class="r st bad">${fmt(s.q)}</td><td class="r">${fmt(s.min)}</td></tr>`)))+
+ blk('Инструмент на поверку',tbl(['Инструмент','У кого','Поверка'],D.tools.filter(t=>days(t.chk)<14).map(t=>`<tr><td class="small">${esc(t.n)}</td><td class="small">${esc(t.who)}</td><td class="small st ${days(t.chk)<0?'bad':'wr'}">${dt(t.chk)}</td></tr>`)))+`</div></div>`;};
+function issue(){const W=D.sc.wmob,x=SK(W.c);const q=Math.min(W.q,x.q);if(!q){toast('На складе нет остатка — оформите заявку на закуп.');return}x.q-=q;x.site[W.to]=(x.site[W.to]||0)+q;D.ops.unshift({d:'2026-12-22 '+new Date().toTimeString().slice(0,5),t:'Выдача',c:x.c,q,to:W.to,who:'Ержан Нуртаев → '+((OB(W.to)||{}).fr||'прораб')});save();build();toast(`Выдано ${fmt(q)} ${x.u} на ${W.to}. Прораб подтвердит получение в телефоне.`)}
+SC.tools=()=>head('Инструмент под отчёт','Сварочные аппараты, газоанализаторы, манометры, генераторы — у кого, на каком объекте, когда поверка. Просроченная поверка манометра = недействительный протокол испытаний.')+
+ kpi([['Единиц под отчётом',D.tools.filter(t=>t.who!=='Склад').length],['Поверка просрочена',D.tools.filter(t=>days(t.chk)<0).length,'','bad'],['Поверка в течение 14 дней',D.tools.filter(t=>days(t.chk)>=0&&days(t.chk)<14).length,'','wr']])+
+ tbl(['Инв. №','Инструмент','У кого','Объект','С','Поверка / ТО',''],D.tools.map((t,i)=>`<tr><td class="code">${t.inv}</td><td>${esc(t.n)}</td><td>${esc(t.who)}</td><td>${t.obj==='—'?'—':olink(t.obj)}</td><td class="small">${dt(t.since)}</td><td class="small st ${days(t.chk)<0?'bad':days(t.chk)<14?'wr':''}">${dt(t.chk)}</td><td>${t.who!=='Склад'?`<button class="bt s" onclick="toolBack(${i})">Вернуть на склад</button>`:''}</td></tr>`));
+function toolBack(i){const t=D.tools[i];t.who='Склад';t.obj='—';t.since='2026-12-22';save();build();toast(esc(t.n)+' возвращён на склад.')}
+SC.buy=()=>head('Заявки на закуп','Заявки от прорабов и автоматические — по минимальным остаткам. Согласование, поставщик, оплата, приход на склад — один путь, видимый всем.')+
+ `<div class="acts"><button class="bt y" onclick="autoBuy()">Заявки по минимумам</button></div>`+
+ tbl(['№','Материал','>Кол-во','Для','Кто','Поставщик','Статус',''],D.buy.map((b,i)=>{const x=SK(b.c);return `<tr><td class="code">${b.id}</td><td class="small">${esc(x?x.n:b.c)}</td><td class="r">${fmt(b.q)} ${x?x.u:''}</td><td>${b.obj==='Склад'?'Склад':olink(b.obj)}</td><td class="small">${esc(b.who)}</td><td class="small">${esc(b.sup)}</td><td>${dot(b.st==='Новая'?'bl':b.st==='Получено'||b.st==='Оплачено'?'ok':'wr',b.st)}</td><td>${b.st==='Новая'?`<button class="bt s" onclick="buyOk(${i})">Согласовать</button>`:''}</td></tr>`}))+
+ hint('собственник задаёт лимит: до 1 млн ₸ согласует начальник снабжения, выше — сам. Заявка сверх лимита приходит ему уведомлением.');
+function buyOk(i){const b=D.buy[i];b.st='Согласовано';b.sup='ТОО «ПолимерТрубСтрой»';save();build();toast('Заявка '+b.id+' согласована и передана в снабжение.')}
+
+/* ---------- задачи ---------- */
+const TST=['Новая','В работе','На согласовании','Готово'];
+SC.tasks=()=>{const L=D.tasks;
+ return head('Канбан задач','Задачи всех отделов: продажи, тендеры, проект, ПТО, склад, HR, финансы. У каждой — ответственный, срок и объект. Нажмите на карточку — она перейдёт в следующую колонку.')+
+ `<div class="acts"><button class="bt y" onclick="newTask()">Новая задача</button><span class="small muted" style="align-self:center">Просрочено: ${overdue().length}</span></div>`+
+ `<div class="kan" style="--n:4">${TST.map((s,si)=>{const T=L.filter(t=>t.st===si);return `<div class="kc"><h4>${s}<span>${T.length}</span></h4>${T.map(t=>`<div class="ki" onclick="taskNext('${t.id}')"><b>${esc(t.t)}</b><small>${t.dept} · ${esc(t.who)}${t.obj!=='—'?' · '+t.obj:''}</small><small class="${si<3&&days(t.due)<0?'late':''}">срок ${dt(t.due)}${si<3&&days(t.due)<0?' — просрочено '+(-days(t.due))+' дн.':''}</small></div>`).join('')}</div>`}).join('')}</div>`;};
+function taskNext(id){const t=D.tasks.find(x=>x.id===id);t.st=(t.st+1)%4;save();build();toast('«'+esc(t.t)+'» → '+TST[t.st])}
+function newTask(){openM('Новая задача','ответственный получит уведомление',`<div class="fm"><label>Задача<input id="nt-t" value="Согласовать график пуска газа с ГРО"></label><label>Отдел<select id="nt-d">${['Продажи','Тендеры','Проект','ПТО','СМР','Склад','HR','Финансы'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Ответственный<input id="nt-w" value="Салтанат Иманова"></label><label>Срок<input id="nt-due" type="date" value="${addD(3)}"></label></div><button class="bt y" onclick="addTask()">Поставить</button>`)}
+function addTask(){const v=i=>document.getElementById(i).value;D.tasks.unshift({id:'З-'+(600+D.tasks.length),t:v('nt-t'),dept:v('nt-d'),who:v('nt-w'),obj:'—',due:v('nt-due')||addD(3),st:0});save();closeM();build();toast('Задача поставлена.')}
+SC.ctrl=()=>{const deps=[...new Set(D.tasks.map(t=>t.dept))];
+ return head('Контроль сроков по отделам','Сколько задач у каждого отдела, сколько просрочено и кто держит больше всего. Согласования — отдельно: что ждёт решения руководителя.')+
+ tbl(['Отдел','>Всего','>В работе','>Просрочено','>Вовремя','Дисциплина'],deps.map(d=>{const T=D.tasks.filter(t=>t.dept===d),o=T.filter(t=>t.st<3&&days(t.due)<0).length,a=T.filter(t=>t.st<3).length;return `<tr><td>${d}</td><td class="r">${T.length}</td><td class="r">${a}</td><td class="r ${o?'st bad':''}">${o}</td><td class="r">${pct(T.length-o,T.length)}%</td><td style="width:25%">${bar(pct(T.length-o,T.length),o?'r':'g')}</td></tr>`}))+
+ blk('Ждут согласования',tbl(['Задача','Кто','Срок',''],D.tasks.filter(t=>t.st===2).map(t=>`<tr><td>${esc(t.t)}</td><td class="small">${esc(t.who)}</td><td class="small">${dt(t.due)}</td><td><button class="bt s" onclick="taskNext('${t.id}')">Согласовать</button></td></tr>`)))+
+ blk('Просрочено',tbl(['Задача','Отдел','Кто','>Дней'],overdue().map(t=>`<tr><td>${esc(t.t)}</td><td class="small">${t.dept}</td><td class="small">${esc(t.who)}</td><td class="r st bad">${-days(t.due)}</td></tr>`)));};
+
+/* ---------- HR ---------- */
+SC.org=()=>{const T=sum(D.hrdept,d=>d[1]);const heads={'Руководство и администрация':'Жайсан, собственник','Отдел продаж':'Айгерим Сапарова','Тендерный отдел':'Гульнар Әбдірова','Проектный отдел (ГИП, проектировщики, сметчики)':'Владимир Ким','ПТО':'Салтанат Иманова','СМР: 6 бригад':'Нурлан Ахмедов, начальник участка','Эксплуатация и ТО':'Ерболат Сатыбалды','Склад и снабжение':'Ержан Нуртаев','HR и охрана труда':'Алия Тлеубаева','Бухгалтерия и финансы':'Ирина Петренко','Водители и техника':'Талгат Мусин'};
+ return head('Оргструктура','Группа: ГИС Проект (проектирование), ГИС Монтаж (СМР и газификация), ГИС Сервис (эксплуатация и ТО). '+T+' сотрудников, у каждого — роль и доступы в системе.')+
+ kpi([['Сотрудников',T],['Компаний в группе',3],['Открытых вакансий',D.vac.length,'','wr'],['В отпуске в январе',D.vacs.length]])+
+ tbl(['Подразделение','Руководитель','>Человек','','Доступ в системе'],D.hrdept.map(d=>`<tr><td><b>${d[0]}</b></td><td class="small">${heads[d[0]]}</td><td class="r">${d[1]}</td><td style="width:25%">${bar(d[1]/38*100,'y')}</td><td class="small">${/СМР|Эксплуат/.test(d[0])?'мобильный: наряд, фото, табель':/Склад/.test(d[0])?'мобильный склад':/Водит/.test(d[0])?'путевые листы':'веб-кабинет по роли'}</td></tr>`))+
+ hint('руководитель отдела видит только своих людей и свои задачи; собственник — всё. Уволенный сотрудник отключается одной кнопкой — база клиентов уходит вместе с компанией, а не с менеджером.');};
+const HST=['Отклик','Тестовое','Интервью','Проверка допуска','Оффер','Выход'];
+SC.hire=()=>head('Найм и онбординг','Вакансии, кандидаты по этапам и адаптация новичков. Для сварщиков и ИТР этап «проверка допуска» обязателен — без него в штат не берём.')+
+ `<div class="grid2">`+D.vac.map((v,vi)=>blk(esc(v.t),tbl(['Кандидат','Этап',''],v.c.map((c,ci)=>`<tr><td>${esc(c[0])}</td><td class="small">${esc(c[1])}</td><td><button class="bt s" onclick="candNext(${vi},${ci})">Дальше</button></td></tr>`)),v.dept+' · '+v.sal)).join('')+`</div>`+
+ blk('Онбординг',tbl(['Новичок','Должность','Договор','Инструктаж ОТ','Медосмотр','СИЗ','Доступы','Наставник'],D.onb.map((n,ni)=>`<tr><td>${esc(n[0])}</td><td class="small">${n[1]}</td>${n[2].map((x,i)=>`<td><button class="bt s ${x?'k':''}" onclick="onbT(${ni},${i})">${x?'да':'нет'}</button></td>`).join('')}</tr>`)));
+function candNext(v,c){const k=D.vac[v].c[c];const i=HST.findIndex(s=>k[1].startsWith(s));k[1]=HST[Math.min(HST.length-1,(i<0?1:i+1))];save();build();toast(esc(k[0])+' → '+k[1])}
+function onbT(n,i){D.onb[n][2][i]=D.onb[n][2][i]?0:1;save();build()}
+SC.perm=()=>{const L=D.perm.slice().sort((a,b)=>permDays(a)-permDays(b));
+ return head('Допуски и аттестации','Аттестации сварщиков ПЭ и стали, промбезопасность, допуски к газоопасным работам, электробезопасность, аттестаты ГИП. Система предупреждает за 30 дней и не даёт поставить человека с просроченным допуском в наряд и в тендерную заявку.')+
+ kpi([['Просрочено',L.filter(p=>permDays(p)<0).length,'нельзя выходить на объект','bad'],['Истекает за 30 дней',L.filter(p=>permDays(p)>=0&&permDays(p)<30).length,'','wr'],['Действующих',L.filter(p=>permDays(p)>=30).length,'','ok']])+
+ tbl(['Сотрудник','Должность','Документ','Действует до','Статус',''],L.map(p=>{const d=permDays(p);const i=D.perm.indexOf(p);return `<tr class="${d<0?'hl':''}"><td>${esc(p.p)}</td><td class="small">${esc(p.pos)}</td><td class="small">${esc(p.doc)}</td><td class="code">${dt(p.until)}</td><td>${d<0?dot('bad','просрочен '+(-d)+' дн.'):d<30?dot('wr','через '+d+' дн.'):dot('ok','действует')}</td><td>${d<60?`<button class="bt s" onclick="permRenew(${i})">Продлено</button>`:''}</td></tr>`}))+
+ blk('Уведомления',`<table class="t"><tr><td>За 30 дней</td><td class="small">HR и руководителю подразделения</td></tr><tr><td>За 7 дней</td><td class="small">HR, прорабу, собственнику</td></tr><tr><td>В день окончания</td><td class="small">человек исключается из нарядов и из списка ИТР для тендеров</td></tr></table>`);};
+function permRenew(i){const p=D.perm[i];const d=new Date(TODAY);d.setFullYear(d.getFullYear()+(/ГИП/.test(p.pos)?3:1));p.until=ISO(d);save();build();toast('Документ продлён до '+dt(p.until)+'. Скан приложен к карточке сотрудника.')}
+SC.safe=()=>head('Медосмотры и СИЗ','Периодические медосмотры по бригадам и выдача средств индивидуальной защиты по нормам: каски, костюмы сварщика, противогазы для газоопасных работ.')+
+ `<div class="grid2">`+blk('Медосмотры',tbl(['Подразделение','>Чел.','Последний','Следующий','Статус'],D.med.map((m,i)=>{const d=days(m[3]);return `<tr><td>${m[0]}</td><td class="r">${m[1]}</td><td class="code">${dt(m[2])}</td><td class="code">${dt(m[3])}</td><td>${d<0?`<button class="bt s y" onclick="medDone(${i})">Пройден</button> `+dot('bad','просрочен'):d<45?dot('wr','скоро'):dot('ok','в норме')}</td></tr>`})))+
+ blk('СИЗ',tbl(['Наименование','>Выдано','Срок носки','>Пора менять'],D.siz.map(s=>`<tr><td>${s[0]}</td><td class="r">${s[1]}</td><td class="small">${s[2]}</td><td class="r ${s[3]?'st wr':''}">${s[3]}</td></tr>`)))+`</div>`+
+ hint('бригада №3 с просроченным медосмотром — прораб увидит это в табеле, инспекция по труду — не увидит, потому что HR закроет вопрос раньше.');
+function medDone(i){const m=D.med[i];m[2]='2026-12-22';m[3]='2027-12-22';save();build();toast('Медосмотр '+m[0]+' отмечен, заключение приложено.')}
+SC.tabel=()=>{const dd=Array.from({length:22},(x,i)=>i+1);const P=FPPL.slice(0,7);const mark=(p,d)=>{const dw=new Date(2026,11,d).getDay();if(dw===0)return 'В';if(p===2&&d>15)return 'Б';return '8'};
+ return head('Табель и отпуска','Табель приходит с телефонов прорабов по факту смены, ИТР — из системы. Отпуска — по графику, с заменой на время отсутствия.')+
+ blk('Табель бригады №1, декабрь',`<div class="tw"><table class="t" style="min-width:900px"><thead><tr><th>Сотрудник</th>${dd.map(d=>`<th class="r">${d}</th>`).join('')}<th class="r">Часов</th></tr></thead><tbody>${P.map((p,pi)=>{const m=dd.map(d=>mark(pi,d));return `<tr><td class="small">${esc(p)}</td>${m.map(x=>`<td class="r small" style="padding:4px 2px;${x==='Б'?'color:var(--bad)':x==='В'?'color:var(--muted2)':''}">${x}</td>`).join('')}<td class="r">${m.filter(x=>x==='8').length*8}</td></tr>`}).join('')}</tbody></table></div>`,'8 — часы, В — выходной, Б — больничный')+
+ blk('Отпуска',tbl(['Сотрудник','Отдел','С','По','Замена'],D.vacs.map(v=>`<tr><td>${v[0]}</td><td class="small">${v[1]}</td><td class="code">${dt(v[2])}</td><td class="code">${dt(v[3])}</td><td class="small">${v[1]==='Продажи'?'лиды → Асель Жунусова':v[1]==='Проект'?'задачи → ГИП перераспределит':'Бекзат Омаров'}</td></tr>`)));};
+
+/* ---------- финансы ---------- */
+SC.money=()=>{const mo=[['Июл',62,48],['Авг',71,66],['Сен',84,79],['Окт',182,121],['Ноя',96,112],['Дек',118,104]];const mx=Math.max(...mo.map(m=>Math.max(m[1],m[2])));
+ const un=D.r1.filter(a=>a.st==='Подписан заказчиком');
+ return head('ДДС и дебиторка','Поступления и выплаты по месяцам и по объектам, кто сколько должен и сколько дней. Госзаказчики — отдельно: у них свои сроки оплаты по казначейству.')+
+ kpi([['Поступления, декабрь','118 млн ₸'],['Выплаты, декабрь','104 млн ₸'],['Остаток на счетах','86,4 млн ₸','на 22.12','ok'],['Дебиторка',mln(deb())+' ₸',un.length+' актов','wr'],['Госзаказчики в дебиторке',mln(sum(un.filter(a=>(OB(a.obj)||{}).kind==='Акимат'),a=>a.sum))+' ₸','оплата через казначейство']])+
+ `<div class="grid2">`+blk('Движение денег, млн ₸',`<div class="cols">${mo.map(m=>`<div style="flex-direction:row;align-items:flex-end;gap:2px"><i class="y" style="height:${m[1]/mx*100}%" title="приход ${m[1]}"></i><i style="height:${m[2]/mx*100}%" title="расход ${m[2]}"></i></div>`).join('')}</div><div class="cl2">${mo.map(m=>`<span>${m[0]} ${m[1]}/${m[2]}</span>`).join('')}</div><div class="small muted" style="margin-top:6px">жёлтое — поступления, тёмное — выплаты</div>`)+
+ blk('ДДС по объектам, всего',tbl(['Объект','>Поступило','>Потрачено','>Сальдо'],D.obj.filter(o=>o.paid||o.cf).slice(0,9).map(o=>`<tr><td>${olink(o.id)} <span class="small">${esc(o.nm.slice(0,34))}</span></td><td class="r">${mln(o.paid)}</td><td class="r">${mln(o.cf)}</td><td class="r ${o.paid-o.cf<0?'st bad':'st ok'}">${mln(o.paid-o.cf)}</td></tr>`)),'отрицательное — объект кредитуем мы')+`</div>`+
+ blk('Дебиторка: подписанные и неоплаченные акты',tbl(['Акт','Объект','Заказчик','>Сумма','>Дней',''],un.map(a=>{const o=OB(a.obj)||{};return `<tr><td class="code">${a.id}</td><td>${olink(a.obj)}</td><td class="small">${esc(o.cl||'')}</td><td class="r">${tg(a.sum)}</td><td class="r ${-days(a.d)>30?'st bad':''}">${-days(a.d)}</td><td><button class="bt s" onclick="paid('${a.id}')">Оплата из 1С</button></td></tr>`})));};
+function paid(n){const a=D.r1.find(x=>x.id===n);a.st='Оплачен';const o=OB(a.obj);if(o)o.paid=Math.min(o.sum,o.paid+a.sum);D.x1c.unshift({d:'2026-12-22 '+new Date().toTimeString().slice(0,5),t:'Поступление',n:'оплата по '+n+', '+mln(a.sum)+' ₸',dir:'← 1С',st:'разнесено'});save();build();toast('Оплата '+tg(a.sum)+' пришла из 1С и разнесена на объект '+a.obj+'.')}
+SC.cost=()=>{const o=OB(D.sc.obj)||D.obj[0];const k=[1.04,.97,1.12,.9,1.0];
+ const rows=CAT.map((c,i)=>{const p=o.cp*c[1],f=o.cf*c[1]*k[i];return `<tr><td>${c[0]}</td><td class="r">${tg(p)}</td><td class="r">${tg(f)}</td><td style="width:22%">${bar(pct(f,p),pct(f,p)>100?'r':'y')}</td><td class="r">${pct(f,p)}%</td></tr>`});
+ return head('Себестоимость объекта','План — из сметы, факт — из склада (списанные материалы), табеля (ФОТ), путевых листов (техника) и актов субподрядчиков. Маржа объекта видна до его закрытия.')+
+ `<div class="acts">${objSel(()=>true,'setObj')}</div>`+
+ kpi([['Договор',tg(o.sum)],['Себестоимость план',tg(o.cp)],['Факт на сегодня',tg(o.cf),(o.st>=6?'СМР '+o.prog+'%':ST[o.st])],['Плановая маржа',tg(margin(o)),pct(margin(o),o.sum)+'%','ok'],['Прогноз маржи',tg(o.sum-Math.max(o.cp,o.cf*(o.st>=6&&o.prog?100/o.prog:1))),'по темпу затрат',o.cf*(o.prog?100/o.prog:1)>o.cp*1.05&&o.st>=6?'bad':'']])+
+ tbl(['Статья','>План','>Факт','','>Освоено'],rows)+
+ hint('если в середине СМР освоено 70% материалов при 50% готовности — это видно здесь, а не в конце объекта, когда маржа уже съедена.');};
+SC.onec=()=>head('Обмен с 1С','Двусторонний обмен с 1С:Бухгалтерия для Казахстана: акты Р-1, счета, ЭСФ — туда; поступления денег и статусы — обратно. Бухгалтер не вводит одно и то же дважды.')+
+ `<div class="acts"><button class="bt y" onclick="sync1c()">Синхронизировать сейчас</button></div>`+
+ tbl(['Когда','Документ','Номер','Направление','Статус'],D.x1c.map(x=>`<tr><td class="code">${x.d}</td><td>${x.t}</td><td class="small">${esc(x.n)}</td><td class="code">${x.dir}</td><td>${dot(x.st==='ок'||x.st==='разнесено'?'ok':'wr',x.st)}</td></tr>`))+
+ blk('Что и куда',tbl(['Из системы → в 1С','Из 1С → в систему'],[['Акты Р-1, счета на оплату','Поступления по банку — разносятся по объектам'],['Приход ТМЦ по накладным','Справочник контрагентов и договоров'],['Выдача материалов на объект (списание)','Остатки на счетах'],['Табель для расчёта зарплаты','Статусы ЭСФ из ИС ЭСФ']].map(r=>`<tr><td class="small">${r[0]}</td><td class="small">${r[1]}</td></tr>`)),'обмен каждые 2 часа и по кнопке');
+function sync1c(){const p=D.x1c.find(x=>x.st==='ждёт разноски');if(p){p.st='разнесено';const a=D.r1.find(x=>x.id==='Р1-0449');if(a&&a.st!=='Оплачен'){a.st='Оплачен';const o=OB('О-102');o.paid=Math.min(o.sum,o.paid+a.sum)}}D.x1c.unshift({d:'2026-12-22 '+new Date().toTimeString().slice(0,5),t:'Синхронизация',n:'документов: '+(3+D.x1c.length%4),dir:'⇄ 1С',st:'ок'});save();build();toast('Обмен с 1С выполнен. Платёж Илийского района 88,4 млн ₸ разнесён на О-102.')}
+SC.price=()=>head('Стоимость и этапы','Ориентир до встречи: стандартный пакет плюс интеграция с 1С. Итоговая цена фиксируется после показа демо и согласования состава.')+
+ `<div class="g64"><div><div class="price">
+ <div class="pr"><span>Стандартный пакет: система под вашу группу — все отделы из этого демо, роли и права, мобильные экраны прораба и склада, аналитика, перенос данных, обучение</span><b>2 800 000 ₸</b></div>
+ <div class="pr"><span>Интеграция с 1С: акты, счета, ЭСФ, поступления, ТМЦ</span><b>800 000 ₸</b></div>
+ <div class="pr tot"><span><b style="font-family:inherit">Итого</b> · ориентир до встречи</span><b>3 600 000 ₸</b></div></div>
+ <div class="pay"><div><small>Предоплата 10%</small><b>360 000 ₸</b><small>старт работ</small></div><div><small>45% — база на сервере</small><b>1 620 000 ₸</b><small>рабочая версия через 5–10 дней</small></div><div><small>45% — сдача</small><b>1 620 000 ₸</b><small>после приёмки</small></div></div>
+ <p class="small muted" style="margin-top:10px">Код и сервер — ваши. Без абонентской платы. 3 месяца поддержки после сдачи включены.</p></div><div>`+
+ blk('Этапы, 4–6 недель',`<ol class="steps"><li><b>Демо</b> — этот прототип; уточняем отделы, этапы, расценки, формы актов</li><li><b>База на сервере</b> за 5–10 дней: объекты, продажи, тендеры, склад, задачи</li><li><b>Полировка версиями</b>: ПТО и исполнительная документация, HR и допуски, мобильные экраны, аналитика</li><li><b>1С</b>: обмен актами, счетами, ЭСФ и платежами</li><li><b>Сдача</b>, обучение отделов, 3 месяца поддержки</li></ol>`)+
+ blk('Что нужно от вас',`<table class="t"><tr><td>Список объектов и этапов</td><td class="small">выгрузка или таблица</td></tr><tr><td>Расценки для калькулятора КП</td><td class="small">метр трассы, ввод, ГРПШ, счётчик, проект</td></tr><tr><td>Склад: номенклатура и остатки</td><td class="small">из 1С или Excel</td></tr><tr><td>Сотрудники, допуски и сроки</td><td class="small">для HR-модуля</td></tr><tr><td>Доступ к 1С</td><td class="small">для настройки обмена</td></tr></table>`)+`</div></div>`;
+
+/* ================= навигация, сценарий, запуск ================= */
+function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="role" onclick="enter('${esc(k)}')"><div class="rav">${v.av}</div><div><b>${esc(k)}</b><span>${esc(v.n)} · ${esc(v.note)}</span></div></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
+function setMe(){document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role}
+function enter(k){role=ROLES[k]?k:'Собственник';document.getElementById('gate').classList.add('hidden');document.getElementById('app').classList.remove('hidden');setMe();if(!allowed(cur))cur=ROLES[role].s[0];build()}
+function switchRole(k){role=k;setMe();if(!allowed(cur))cur=ROLES[role].s[0];build();toast(`Роль <b>${esc(role)}</b>: ${esc(ROLES[role].note)}.`)}
+function buildNav(){
+ document.getElementById('railnav').innerHTML=SEC.filter(s=>s.sub.some(x=>allowed(x[0]))).map(s=>{const first=s.sub.find(x=>allowed(x[0]))[0];return `<a class="ri ${SECOF[cur]===s.k?'on':''}" onclick="go('${first}')"><b>${s.c}</b>${s.n}</a>`}).join('');
+ const S=SEC.find(x=>x.k===SECOF[cur]);
+ document.getElementById('tabs').innerHTML=S.sub.map((x,i)=>[x,i]).filter(([x])=>allowed(x[0])).map(([x,i])=>`<a class="tab ${x[0]===cur?'on':''}" onclick="go('${x[0]}')"><i>${S.c}.${i+1}</i>${esc(x[1])}</a>`).join('');
+ document.getElementById('sect').innerHTML=`<small>${S.c} · ${esc(S.n.toUpperCase())}</small><b>${esc(ROLES[role].n)}</b>`;
+ document.getElementById('srole').textContent=role;document.getElementById('sobj').textContent=D.obj.filter(o=>o.st<9).length;document.getElementById('schg').textContent=D.chg||0;
+ document.getElementById('ttlsm').textContent=SUBN[cur];
+ const on=document.querySelector('.ri.on');if(on&&window.innerWidth<860){const m=on.parentNode.parentNode;m.scrollLeft=Math.max(0,on.offsetLeft-m.clientWidth/2+on.clientWidth/2)}
+}
+function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildNav();document.getElementById('ttl').textContent=SUBN[cur];document.getElementById('content').innerHTML=SC[cur]();try{history.replaceState(null,'','?s='+cur+(location.search.match(/[?&]k=[^&]*/)||[''])[0].replace('?','&'))}catch(e){}}
+function go(k){if(!allowed(k)){toast('Этой роли раздел недоступен — так работают права. Переключите роль.');return}cur=k;build();window.scrollTo(0,0)}
+function openM(t,s,b){document.getElementById('mt').innerHTML=t;document.getElementById('ms').innerHTML=s;document.getElementById('mbody').innerHTML=b;document.getElementById('mbg').classList.add('show')}
+function closeM(){document.getElementById('mbg').classList.remove('show')}
+let tt=null;function toast(m){const t=document.getElementById('toast');t.innerHTML=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),6500)}
+
+/* сценарий: частник от заявки до оплаты + тендер от лота до объекта */
+const TOB=()=>D.sc.tobj||'О-101';
+const TOUR=[
+ ['dash','Собственник','1 · Пульт: портфель по 10 этапам, маржа, дебиторка, тендеры, загрузка людей и проблемы — из одной базы.'],
+ ['leads','Менеджер продаж','2 · Частник из Каскелена написал в WhatsApp: дом 160 м², котёл и плита. Лид сам попал в ленту к менеджеру.',()=>{LF='all'}],
+ ['calc','Менеджер продаж','3 · Калькулятор: 40 м трассы, ввод, счётчик G4, проект, ТУ — КП по расценкам за секунду, маржа видна РОПу.',()=>{D.calc={len:40,st:3,vvod:1,cnt:1,dev:2,grp:0,proj:1,tu:1,cl:'Жумабеков Руслан'};const l=D.leads.find(x=>x.id==='Л-381');l.st=2;l.est=sum(calcItems(),x=>x[1]*x[3])}],
+ ['obj','Менеджер продаж','4 · Клиент согласился: договор → одна кнопка создаёт объект и задачу «получить ТУ в QazaqGaz Аймақ».',()=>{const l=D.leads.find(x=>x.id==='Л-381');l.st=4;if(!l.obj)leadToObj('Л-381');D.sc.tobj=l.obj;D.sc.obj=l.obj}],
+ ['obj','Собственник','5 · ТУ получены, договор подписан, изыскания (топосъёмка) сделаны — объект идёт по трассе этапов.',()=>{D.sc.obj=TOB();const o=OB(TOB());while(o.st<4)advance(o.id)}],
+ ['design','ГИП','6 · Проект: стадия РП, разделы ГСН и ГСВ, версия чертежа v1 — у ГИПа под контролем.',()=>{if(!D.prj.find(p=>p.obj===TOB()))D.prj.unshift({obj:TOB(),stg:'РП',sec:{'ГСН':100,'ГСВ':100,'ЭХЗ':100,'ПОС':100,'Сметы':100},ver:'v1',exp:'подан в ГРО',dl:addD(10),team:['Әсел Мұқанова']});const o=OB(TOB());if(o.st<5)advance(o.id)}],
+ ['remarks','ГИП','7 · Проект на согласовании в ГРО. Замечаний нет — «Согласование получено», объект уходит в СМР.'],
+ ['wmob','Кладовщик','8 · Кладовщик с телефона выдаёт на объект ПЭ-трубу Ø63 — остаток на складе и на объекте меняется сразу.',()=>{const o=OB(TOB());if(o.st<6)approve(o.id);D.sc.wmob={c:'ПЭ63',q:40,to:TOB()};issue()}],
+ ['fore','Прораб','9 · Прораб на объекте: наряд, фото с геометкой, акт скрытых работ в ПТО, списание трубы, табель — с телефона.',()=>{D.sc.fobj=TOB();D.sc.fore={n:'Бр-4',done:[1,1,1,1],photos:4,act:1,used:['ПЭ63 40 м'],tab:FPPL.map(()=>1)};const o=OB(TOB());o.ph+=4;o.doc[0]=1;o.prog=100;const x=SK('ПЭ63');x.site[o.id]=0;o.cf+=40*x.pr}],
+ ['pto','ПТО','10 · ПТО закрывает комплект исполнительной документации 8/8 — без него ГРО не примет объект.',()=>{D.sc.obj=TOB();ptoAll(TOB())}],
+ ['obj','Собственник','11 · Приёмка с ГРО, пуск газа. Окончательный акт Р-1 выставлен и ушёл в 1С.',()=>{D.sc.obj=TOB();const o=OB(TOB());while(o.st<9)advance(o.id)}],
+ ['money','Бухгалтер','12 · Оплата пришла в 1С и разнесена на объект — частник закрыт по деньгам.',()=>{const a=D.r1.filter(x=>x.obj===TOB()&&x.st!=='Оплачен').pop();if(a)paid(a.id)}],
+ ['tenders','Тендерный отдел','13 · Второй путь — тендер. Лот на goszakup.gov.kz: газовые сети с. Шамалган, 268 млн ₸, подача через 7 дней.'],
+ ['lot','Тендерный отдел','14 · Документы подтянуты из базы, ИТР и сварщики с действующими допусками, гарантия оформлена — заявка подана.',()=>{D.sc.lot='Т-48';lotAll('Т-48');lotSubmit('Т-48')}],
+ ['lot','Тендерный отдел','15 · Итоги: победа. Договор — и объект сам появился в портфеле с авансом 30%.',()=>{const t=D.tnd.find(x=>x.id==='Т-48');if(t.st==='Подано')lotWin('Т-48');if(t.st==='Победа')lotToObj('Т-48');cur='obj'}],
+ ['perm','HR','16 · HR: у сварщика истекает аттестация, у другого просрочена — их не поставят в наряд и в тендерную заявку.'],
+ ['anl','Собственник','17 · Аналитика: маржа по направлениям, win-rate, цикл ТУ → пуск газа, дебиторка по возрасту, загрузка на 8 недель.'],
+ ['price','Собственник','18 · Всё это — стандартный пакет 2,8 млн ₸ + 1С 0,8 млн ₸ = 3,6 млн ₸, 4–6 недель, оплата 10/45/45, без абонплаты.']
+];
+let ti=-1,tRun=false,tTo=null;function stopTour(){tRun=false;clearTimeout(tTo)}
+function tour(){if(tRun){stopTour();toast('Сценарий остановлен.');return}D=seed();tRun=true;ti=-1;step()}
+function step(){if(!tRun)return;ti++;if(ti>=TOUR.length){tRun=false;toast('Сценарий закончен — всё можно нажимать самому. Кнопка «Сброс» вернёт исходные данные.');return}
+ const [k,r,m,f]=TOUR[ti];role=r;setMe();cur=k;if(f){try{f()}catch(e){console.warn(e)}}build();window.scrollTo(0,0);setTimeout(()=>toast('<b>'+m+'</b>'),60);tTo=setTimeout(step,7000)}
+(function(){renderRoles();document.getElementById('nsc').textContent=ALL.length;document.getElementById('nro').textContent=Object.keys(ROLES).length;document.getElementById('nob').textContent=D.obj.filter(o=>o.st<9).length;
+ document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();stopTour()}});
+ let q='';try{q=new URLSearchParams(location.search).get('s')||''}catch(e){}
+ if(q&&SECOF[q]){const pref={fore:'Прораб',wmob:'Кладовщик'};cur=q;enter(pref[q]||'Собственник')}})();
+
+</script>
+</body></html>
