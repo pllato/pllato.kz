@@ -2,7 +2,7 @@ import { normalPhone } from './call-recordings.js';
 
 // Match all contact phone fields, including formatted and legacy 8... numbers.
 async function matchingContacts(db, phone) {
-  const { results } = await db.prepare('SELECT id, phones FROM contacts WHERE phones LIKE ?')
+  const { results } = await db.prepare('SELECT id, name, last_name, phones FROM contacts WHERE phones LIKE ?')
     .bind('%' + [...phone.slice(-4)].join('%') + '%').all();
   return results.filter(contact => {
     let values;
@@ -28,8 +28,10 @@ export async function ensureMetaInboundDeal(env, message, deps) {
   const now = new Date().toISOString();
   const receivedAt = new Date(message.ts).toISOString();
   const activityAt = new Date(Math.max(message.ts, message.latestTs || message.ts)).toISOString();
-  const name = String(message.name || '').trim().slice(0, 120) || '+' + phone;
+  const source = message.source === 'IP-телефония' ? 'IP-телефония' : 'WhatsApp';
   const contacts = await matchingContacts(db, phone);
+  const contactName = [contacts[0]?.name,contacts[0]?.last_name].filter(Boolean).join(' ');
+  const name = String(message.name || contactName || '').trim().slice(0, 120) || '+' + phone;
   const contactIds = contacts.map(contact => contact.id);
   const findDeal = () => db.prepare(`SELECT id FROM deals WHERE pipeline_id=?
     AND contact_id IN (SELECT value FROM json_each(?))
@@ -50,8 +52,8 @@ export async function ensureMetaInboundDeal(env, message, deps) {
     const [firstName, ...lastName] = name.split(/\s+/);
     await db.prepare(`INSERT OR IGNORE INTO contacts
       (id,name,last_name,phones,source_description,bitrix_date_create,bitrix_date_modify)
-      VALUES (?,?,?,?,'WhatsApp',?,?)`)
-      .bind(contactId, firstName, lastName.join(' '), JSON.stringify([{value:'+'+phone,valueType:'WORK'}]), receivedAt, now).run();
+      VALUES (?,?,?,?,?,?,?)`)
+      .bind(contactId, firstName, lastName.join(' '), JSON.stringify([{value:'+'+phone,valueType:'WORK'}]), source, receivedAt, now).run();
     contactIds.push(contactId);
   }
   const bitrixId = 'wa_meta_' + key;
@@ -59,13 +61,13 @@ export async function ensureMetaInboundDeal(env, message, deps) {
   const managers = await deps.assignLeadManagers(env, pipeline.id, stageId, dealId);
   const responsible = managers?.leadUid || await deps.resolveInboundResponsibleUid(env, pipeline.id, null);
   await deps.ensureStageChangedAtColumn(env);
-  const title = `WhatsApp: ${name}`;
+  const title = `${source === 'IP-телефония' ? 'Звонок' : source}: ${name}`;
   const inserted = await db.prepare(`INSERT INTO deals
     (id,title,pipeline_id,stage_id,responsible_uid,contact_id,source_description,closed,bitrix_id,
      bitrix_date_create,bitrix_date_modify,stage_changed_at,custom_fields)
-    SELECT ?,?,?,?,?,?,'WhatsApp',0,?,?,?,?,? WHERE NOT EXISTS (
+    SELECT ?,?,?,?,?,?,?,0,?,?,?,?,? WHERE NOT EXISTS (
       SELECT 1 FROM deals WHERE pipeline_id=? AND contact_id IN (SELECT value FROM json_each(?))
-    ) ON CONFLICT(id) DO NOTHING`).bind(dealId,title,pipeline.id,stageId,responsible,contactId,bitrixId,receivedAt,activityAt,receivedAt,
+    ) ON CONFLICT(id) DO NOTHING`).bind(dealId,title,pipeline.id,stageId,responsible,contactId,source,bitrixId,receivedAt,activityAt,receivedAt,
       JSON.stringify(managers ? {kepManagerUid:managers.kepUid} : {}),pipeline.id,JSON.stringify(contactIds)).run();
   if (!inserted.meta.changes) {
     const concurrent = await findDeal();
@@ -73,6 +75,6 @@ export async function ensureMetaInboundDeal(env, message, deps) {
     return concurrent.id;
   }
   await deps.logStageEvent(env, dealId, pipeline.id, stageId, receivedAt);
-  await deps.notifyPllatoStartNewLead(env, {id:dealId,bitrixId,title,pipelineId:pipeline.id,stageId,source:'WhatsApp'});
+  await deps.notifyPllatoStartNewLead(env, {id:dealId,bitrixId,title,pipelineId:pipeline.id,stageId,source});
   return dealId;
 }

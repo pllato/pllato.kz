@@ -297,4 +297,20 @@ test('production inbound WhatsApp creates one new deal, preserves existing numbe
   assert.equal(items.find(item=>item.phone===other).unreadCount,1);
   assert.equal(items.find(item=>item.phone===other).deal_id,rows[0].id);
   assert.equal((await DB.prepare('SELECT count(*) AS n FROM contacts').first()).n,2);
+  const outgoing='77019992222';
+  await DB.prepare("INSERT INTO call_log(id,phone,direction,started_at,status,sip_line_id) VALUES(1,?,'out',?,'no_answer','binotel-1918')").bind(outgoing,new Date(now).toISOString()).run();
+  const unlinked=await (await handleMetaInbox(request('communication?filter=withoutDeal'),env,allow)).json();
+  assert.equal(unlinked.total,1); assert.equal(unlinked.items[0].phone,outgoing);assert.equal(unlinked.items[0].unreadCount,0);
+  assert.equal((await DB.prepare('SELECT count(*) AS n FROM deals').first()).n,2);
+  const createReq=()=>request('create-deal?phone='+outgoing,{method:'POST',body:JSON.stringify({name:'Клиент по звонку'})});
+  let dealId;
+  for(let i=0;i<2;i++){
+    const result=await handleMetaInbox(createReq(),env,{...allow,onCreateDeal:onInbound});
+    assert.equal(result.status,200); const data=await result.json();dealId??=data.dealId;assert.equal(data.dealId,dealId);
+  }
+  const created=await DB.prepare('SELECT title,source_description FROM deals WHERE id=?').bind(dealId).first();
+  assert.equal(created.title,'Звонок: Клиент по звонку');assert.equal(created.source_description,'IP-телефония');
+  assert.equal((await DB.prepare('SELECT deal_id FROM call_log WHERE id=1').first()).deal_id,dealId);
+  assert.equal((await (await handleMetaInbox(request('communication?filter=withoutDeal'),env,allow)).json()).total,0);
+  assert.equal((await DB.prepare('SELECT count(*) AS n FROM deals').first()).n,3);
 });

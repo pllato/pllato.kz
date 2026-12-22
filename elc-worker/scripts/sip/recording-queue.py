@@ -12,7 +12,8 @@ ROOT = Path('/var/spool/asterisk/monitor')
 
 
 def enqueue(args):
-    file, phone, direction, started, duration, call_key, endpoint = args
+    file, phone, direction, started, duration, call_key, endpoint = args[:7]
+    channel, dial_status, disposition = args[7:] if len(args) == 10 else ('', '', '')
     path = Path(file)
     if path.parent != ROOT or not re.fullmatch(r'[\w.-]+\.wav', path.name):
         raise ValueError('invalid recording path')
@@ -22,10 +23,15 @@ def enqueue(args):
         raise ValueError('invalid call metadata')
     if not endpoint.startswith('https://pllato-elc-worker.uurraa.workers.dev/api/sip/recording?'):
         raise ValueError('invalid endpoint')
-    if not path.exists() or path.stat().st_size <= 44:
+    has_audio = path.exists() and path.stat().st_size > 44
+    desk_outbound = direction == 'out' and channel.startswith('PJSIP/2199-')
+    if not has_audio and not desk_outbound:
         return
     job = dict(file=str(path), phone=phone, direction=direction, started=started,
                duration=duration, callKey=call_key, endpoint=endpoint)
+    if not has_audio:
+        job['attempt'] = True
+        job['status'] = dial_status or disposition
     target = path.with_suffix('.upload.json')
     temp = target.with_suffix('.tmp')
     os.umask(0o077)
@@ -46,12 +52,18 @@ def flush():
                 path = Path(job['file'])
                 if path.parent != ROOT or path.is_symlink():
                     raise ValueError('invalid file')
-                query = urlencode({k: job[k] for k in ('phone', 'direction', 'started', 'duration', 'callKey')})
+                params = {k: job[k] for k in ('phone', 'direction', 'started', 'duration', 'callKey')}
+                attempt = job.get('attempt', False)
+                endpoint = job['endpoint']
+                if attempt:
+                    params['status'] = job.get('status', '')
+                    endpoint = endpoint.replace('/api/sip/recording?', '/api/sip/call-attempt?')
+                query = urlencode(params)
                 # The Worker edge rejects Python's default user agent.
                 request = urllib.request.Request(
-                    job['endpoint'] + '&' + query,
-                    data=path.read_bytes(),
-                    headers={'Content-Type': 'audio/wav', 'User-Agent': 'curl/8.0'},
+                    endpoint + '&' + query,
+                    data=b'{}' if attempt else path.read_bytes(),
+                    headers={'Content-Type': 'application/json' if attempt else 'audio/wav', 'User-Agent': 'curl/8.0'},
                     method='POST',
                 )
                 with urllib.request.urlopen(request, timeout=45) as response:

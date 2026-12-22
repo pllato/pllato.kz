@@ -123,3 +123,15 @@ test('a Pllato desk answer resolves parallel cancelled browser calls without cre
  assert.deepEqual(rows.map(r=>r.status),['answered_elsewhere','answered_elsewhere','missed','connected']);
  assert.equal(rows[3].provider,'asterisk-binotel');assert.equal(rows[3].sip_line_id,'binotel-1918');assert.ok(rows[3].recording_url);
 });
+
+test('Grandstream unsuccessful outgoing call is stored once without creating a deal',async()=>{
+ const f=fixture();
+ const source=worker.slice(worker.indexOf('async function handleGrandstreamCallAttempt('),worker.indexOf('async function handleSipRecordingUpload('));
+ const attempt=new Function('json','normalPhone','recordingToken','lookupRecordingLinks',source+';return handleGrandstreamCallAttempt;')((x,status)=>Response.json(x,{status}),normalPhone,recordingToken,lookupRecordingLinks);
+ const url='https://worker.test/api/sip/call-attempt?secret=secret&phone=87012345678&direction=out&callKey=123.4&duration=0&started=1700000000&lineId=binotel-1918&status=NOANSWER';
+ assert.equal((await attempt(new Request(url.replace('secret=secret','secret=wrong'),{method:'POST'}),f.env)).status,401);
+ for(let i=0;i<2;i++)assert.equal((await attempt(new Request(url,{method:'POST'}),f.env)).status,200);
+ const rows=f.db.prepare('SELECT phone,status,direction,sip_line_id,deal_id FROM call_log').all();
+ assert.equal(rows.length,1);assert.deepEqual({...rows[0]},{phone:'77012345678',status:'no_answer',direction:'out',sip_line_id:'binotel-1918',deal_id:null});
+ assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM deals').get().n,0);
+});

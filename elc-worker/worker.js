@@ -9174,7 +9174,7 @@ exten => s,1,Set(CRM_PHONE=\${FILTER(0-9,\${ARG1})})
 [crm-record-finish]
 exten => s,1,StopMixMonitor()
  same => n,Set(CRM_DURATION=\${FILTER(0-9,\${CDR(billsec)})})
- same => n,System(/usr/local/sbin/pllato-recording-queue "\${CRM_REC_FILE}" "\${CRM_PHONE}" "\${CRM_DIRECTION}" "\${CRM_STARTED}" "\${CRM_DURATION}" "\${CRM_CALL_KEY}" "${workerOrigin}/api/sip/recording?secret=${encodeURIComponent(secret)}&lineId=\${CRM_LINE_ID}")
+ same => n,System(/usr/local/sbin/pllato-recording-queue "\${CRM_REC_FILE}" "\${CRM_PHONE}" "\${CRM_DIRECTION}" "\${CRM_STARTED}" "\${CRM_DURATION}" "\${CRM_CALL_KEY}" "${workerOrigin}/api/sip/recording?secret=${encodeURIComponent(secret)}&lineId=\${CRM_LINE_ID}" "\${CHANNEL(name)}" "\${DIALSTATUS}" "\${CDR(disposition)}")
  same => n,Return()
 `;
   // Исходящие: контекст на линию → набор через её транк с её Caller ID
@@ -11476,6 +11476,33 @@ async function handleSipRoute(request, env) {
 
 // Asterisk загружает завершённую запись разговора. URL защищён общим SIP
 // secret; наружу отдаём только случайный UUID без исходного номера/ФИО.
+// A physical Grandstream call without audio still belongs in the communication history.
+async function handleGrandstreamCallAttempt(request, env) {
+  const query = new URL(request.url).searchParams;
+  const secret = query.get('secret') || '';
+  if (!env.SIP_ROUTE_SECRET || secret !== env.SIP_ROUTE_SECRET) return json({error:'invalid secret'},401,request);
+  const phone = normalPhone(query.get('phone'));
+  const callKey = query.get('callKey') || '';
+  const started = Number(query.get('started'));
+  const duration = Number(query.get('duration'));
+  if (query.get('lineId') !== 'binotel-1918' || query.get('direction') !== 'out' ||
+      !/^[1-9]\d{6,14}$/.test(phone) || !/^[\w.-]{1,160}$/.test(callKey) ||
+      !Number.isSafeInteger(started) || started <= 0 || started > Date.now()/1000+60 ||
+      !Number.isSafeInteger(duration) || duration < 0 || duration > 86400) return json({error:'invalid call metadata'},400,request);
+  const statuses = {ANSWER:'connected',ANSWERED:'connected',BUSY:'busy',NOANSWER:'no_answer','NO ANSWER':'no_answer',
+    CANCEL:'cancelled',CHANUNAVAIL:'failed',CONGESTION:'failed',FAILED:'failed'};
+  const status = duration > 0 ? 'connected' : statuses[query.get('status')] || 'attempted';
+  const startedAt = new Date(started*1000).toISOString();
+  const now = new Date().toISOString();
+  const note = 'Grandstream · ' + await recordingToken(callKey,env.SIP_ROUTE_SECRET);
+  const links = await lookupRecordingLinks(env,phone);
+  await env.DB.prepare(`INSERT INTO call_log(caller_uid,direction,phone,started_at,ended_at,duration_sec,status,provider,contact_id,deal_id,sip_line_id,note)
+    SELECT 'asterisk','out',?,?,?,?,?,'asterisk-binotel',?,?,'binotel-1918',?
+    WHERE NOT EXISTS(SELECT 1 FROM call_log WHERE note=?)`)
+    .bind(phone,startedAt,now,duration,status,links.contactId,links.dealId,note,note).run();
+  return json({ok:true},200,request);
+}
+
 async function handleSipRecordingUpload(request, env) {
   const url = new URL(request.url);
   const secret = url.searchParams.get('secret') || request.headers.get('x-sip-route-secret') || '';
@@ -13213,7 +13240,7 @@ export default {
       response.headers.set('Cache-Control', 'private, no-store');
       return response;
     }
-    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json, onInbound: createPllatoMetaInboundDeal });
+    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json, onInbound: createPllatoMetaInboundDeal, onCreateDeal: createPllatoMetaInboundDeal });
     const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|templates|send)$/);
     if (dealMeta && request.method === (dealMeta[2] === 'send' ? 'POST' : 'GET')) {
       return handleDealMetaConversation(request, env, dealMeta[1], dealMeta[2]);
@@ -13597,6 +13624,7 @@ export default {
     if (path === "/api/sip/route" && request.method === "GET") {
       return handleSipRoute(request, env);
     }
+    if (path === "/api/sip/call-attempt" && request.method === "POST") return handleGrandstreamCallAttempt(request,env);
     if (path === "/api/sip/recording" && request.method === "POST") {
       return handleSipRecordingUpload(request, env);
     }

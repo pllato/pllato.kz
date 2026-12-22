@@ -125,7 +125,7 @@ export async function ingestMetaInbox(env, body, onInbound) {
   }
 }
 
-export async function handleMetaInbox(request, env, { requireAdmin, json, onInbound }) {
+export async function handleMetaInbox(request, env, { requireAdmin, json, onInbound, onCreateDeal }) {
   const url = new URL(request.url);
   const route = url.pathname.split('/').pop();
   if (route === 'webhook') {
@@ -158,7 +158,7 @@ export async function handleMetaInbox(request, env, { requireAdmin, json, onInbo
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   const token = env.WA_META_INBOX_ACCESS_TOKEN;
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
-  if (['communication','timeline','handled','seen','revision'].includes(route)) {
+  if (['communication','timeline','handled','seen','revision','create-deal'].includes(route)) {
     await ensureSchema(env.DB);
     const uid=guard.me.canonicalUid||guard.me.firebaseUid||guard.me.email||'';
     if (route==='revision' && request.method==='GET') return json({revision:await communicationRevision(env.DB,uid)},200,request);
@@ -166,6 +166,20 @@ export async function handleMetaInbox(request, env, { requireAdmin, json, onInbo
     const phone=url.searchParams.get('phone') || '';
     if (!PHONE_PATTERN.test(phone)) return json({error:'Некорректный номер.'},400,request);
     if (route==='timeline' && request.method==='GET') return json(await communicationThread(env.DB,phone,url.searchParams.get('before'),url.searchParams.get('beforeId')),200,request);
+    if (route==='create-deal' && request.method==='POST') {
+      if (!onCreateDeal) return json({error:'Создание сделки недоступно.'},503,request);
+      const variants = /^7\d{10}$/.test(phone) ? [phone,'8'+phone.slice(1)] : [phone];
+      const call=await env.DB.prepare(`SELECT id FROM call_log WHERE sip_line_id='binotel-1918' AND direction='out'
+        AND phone IN (SELECT value FROM json_each(?)) ORDER BY started_at DESC LIMIT 1`).bind(JSON.stringify(variants)).first();
+      if (!call) return json({error:'Исходящий звонок Pllato не найден.'},404,request);
+      const body=await request.json();
+      const dealId=await onCreateDeal(env,{id:'manual-call:'+call.id,phone,ts:Date.now(),name:String(body?.name||'').slice(0,120),source:'IP-телефония'});
+      if (!dealId) return json({error:'Не удалось создать сделку.'},409,request);
+      await env.DB.prepare(`UPDATE call_log SET deal_id=?,contact_id=(SELECT contact_id FROM deals WHERE id=?)
+        WHERE sip_line_id='binotel-1918' AND phone IN (SELECT value FROM json_each(?)) AND (deal_id IS NULL OR deal_id='')`)
+        .bind(dealId,dealId,JSON.stringify(variants)).run();
+      return json({ok:true,dealId},200,request);
+    }
     if (route==='seen' && request.method==='POST') {
       if(!uid)return json({error:'Пользователь не определён.'},403,request);
       const body=await request.json();

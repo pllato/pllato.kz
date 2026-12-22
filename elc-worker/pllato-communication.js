@@ -51,11 +51,12 @@ export async function communicationList(db, query, filter = 'all', page = 0, uid
       max(CASE WHEN kind='message' AND direction='out' AND status NOT IN ('failed','unsynced') THEN e.ts ELSE 0 END) AS outgoing,
       max(CASE WHEN kind='call' AND direction='in' AND status IN ${MISSED} THEN e.ts ELSE 0 END) AS missed,
       max(CASE WHEN kind='call' AND status='connected' THEN e.ts ELSE 0 END) AS connected,
+      max(CASE WHEN kind='call' AND direction='out' THEN e.ts ELSE 0 END) AS lastOutgoingCall,
       sum(CASE WHEN direction='in' AND status!='unsynced' AND e.ts>max(coalesce(r.ts,0),?) THEN 1 ELSE 0 END) AS unreadCount,
       max(CASE WHEN direction='in' AND status!='unsynced' AND e.ts>max(coalesce(r.ts,0),?) THEN e.ts ELSE 0 END) AS lastUnreadAt
     FROM latest e LEFT JOIN wa_pllato_inbox_reads r ON r.uid=? AND r.phone=e.phone GROUP BY e.phone
   ) SELECT l.phone,l.ts,l.preview,l.direction,l.kind,l.channel,l.status,
-      a.incoming,a.outgoing,a.missed,a.connected,a.unreadCount,a.lastUnreadAt,coalesce(h.ts,0) AS handled
+      a.incoming,a.outgoing,a.missed,a.connected,a.lastOutgoingCall,a.unreadCount,a.lastUnreadAt,coalesce(h.ts,0) AS handled
     FROM latest l JOIN activity a ON a.phone=l.phone LEFT JOIN wa_pllato_inbox_handled h ON h.phone=l.phone
     WHERE l.rn=1 ORDER BY l.ts DESC,l.phone`).bind(PLLATO_TECH_INSTANCE,LINE,UNREAD_FROM,UNREAD_FROM,uid).all(),
     db.prepare(`SELECT c.phones,trim(coalesce(c.name,'')||' '||coalesce(c.last_name,'')) AS name,d.id AS deal_id
@@ -70,6 +71,7 @@ export async function communicationList(db, query, filter = 'all', page = 0, uid
     for(const value of phones){const phone=normalize(typeof value==='string'?value:value?.value??value?.VALUE);if(phone&&!names.has(phone))names.set(phone,{name:contact.name,deal_id:contact.deal_id});}
   }
   const rows=events.results.filter(r=>/^[1-9]\d{6,14}$/.test(r.phone)).map(r=>({...r,...names.get(r.phone),
+    withoutDeal:!!r.lastOutgoingCall&&!names.get(r.phone)?.deal_id,
     unanswered:r.incoming>Math.max(r.outgoing,r.handled),
     missedPending:r.missed>Math.max(r.connected,r.outgoing,r.handled),
     failedPending:r.status==='failed'&&r.ts>r.handled,
