@@ -1,0 +1,945 @@
+<!doctype html>
+<!--
+  Автономная версия демо «Қорған Металл · заявки WhatsApp, калькулятор забора, склад, счета и ЭСФ, AI-контроль менеджеров · демо».
+  Один файл: разметка, стили, логика и картинки внутри. Интернет не нужен —
+  шрифты подгружаются при наличии сети, иначе берутся системные.
+  Собирается скриптом tools/sales-kit/scripts/standalone.py из app/zabory-gulzhanat.html.
+-->
+<html lang="ru"><head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>Қорған Металл · заявки WhatsApp, калькулятор забора, склад, счета и ЭСФ, AI-контроль менеджеров · демо (автономный файл)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231f5a3e'/><path d='M22 14v72M50 14v72M78 14v72M10 34h80M10 66h80' stroke='%23e6e9e4' stroke-width='7'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+ --br:#1f5a3e;--brd:#174630;--brl:#e3eee7;
+ --ink:#1d2326;--ink2:#2b3236;--ink3:#4d575c;
+ --zn:#c7ccc9;--paper:#eff1ee;--card:#fff;--line:#dde1dd;--line2:#c3c9c4;
+ --text:#192022;--muted:#5d676b;--muted2:#98a1a4;
+ --ok:#24784a;--okl:#dcefe3;--bad:#b3352a;--badl:#f7e0dc;--wr:#9a6400;--wrl:#f8ecd3;--bl:#2a5f96;--bll:#e2ecf6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Onest',system-ui,sans-serif;font-size:14px;color:var(--text);background:var(--paper);line-height:1.45}
+.num,.code,td.r,th.r,.kpi b,.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer;color:inherit}input,select,textarea{font:inherit;color:inherit}
+a.lk{color:var(--br);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+/* ===== вход ===== */
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.gl{position:relative;padding:44px 54px;background:var(--br);color:#f2f5f1;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.gl:before{content:"";position:absolute;inset:0;opacity:.16;background:
+ linear-gradient(90deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%) 0 0/46px 100%,
+ linear-gradient(transparent 22%,#fff 22%,#fff 25%,transparent 25%,transparent 75%,#fff 75%,#fff 78%,transparent 78%) 0 0/100% 92px}
+.gl>*{position:relative}
+.glogo{display:flex;gap:14px;align-items:center;margin-bottom:30px}.glogo b{display:block;font-size:19px;letter-spacing:.08em;font-weight:800}.glogo small{display:block;font-size:12.5px;opacity:.8}
+.gtag{align-self:flex-start;font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid rgba(255,255,255,.5);padding:4px 9px;margin-bottom:18px}
+.gl h1{font-size:32px;line-height:1.16;max-width:720px;font-weight:700;margin-bottom:16px;letter-spacing:-.015em}
+.gl p{max-width:640px;margin-bottom:26px;font-size:15.5px;opacity:.9}
+.gflow{display:flex;flex-wrap:wrap;gap:0;max-width:720px;margin-bottom:26px;border-top:1px solid rgba(255,255,255,.35)}
+.gflow span{font-size:12.5px;padding:8px 12px 8px 0;margin-right:12px;position:relative;opacity:.95}
+.gflow span:after{content:"→";position:absolute;right:-10px;opacity:.6}.gflow span:last-child:after{content:""}
+.gstat{display:grid;grid-template-columns:repeat(4,1fr);max-width:600px;border:1px solid rgba(255,255,255,.45)}
+.gstat div{padding:9px 13px;border-right:1px solid rgba(255,255,255,.3)}.gstat div:last-child{border:0}.gstat small{display:block;font-size:11.5px;opacity:.8}.gstat b{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:600}
+.gr{padding:38px 44px;display:flex;align-items:center;background:var(--card)}
+.lf{width:100%;max-width:540px}.lf h2{font-size:23px;margin-bottom:4px}.lf>p{color:var(--muted);margin-bottom:16px}
+.role{display:grid;grid-template-columns:42px 1fr 14px;gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.role:first-child{border-top:2px solid var(--ink)}
+.role:hover{background:var(--brl)}.role i{font-style:normal;color:var(--muted2);font-size:20px}
+.rav{width:38px;height:38px;border-radius:50%;background:var(--brl);color:var(--brd);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.role b{display:block;font-size:15px}.role span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.lnote{margin-top:18px;font-size:13px;color:var(--ink3);background:var(--paper);padding:10px 14px}.lnote b{display:block;color:var(--text);margin-bottom:2px}
+/* ===== приложение: рейл слева + шапка с вкладками ===== */
+.app{display:grid;grid-template-columns:88px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--ink);color:#c9d0cd;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:stretch}
+.rlogo{height:62px;display:grid;place-items:center;border-bottom:1px solid #353c40}
+#railnav{display:flex;flex-direction:column;overflow-y:auto;padding:6px 0}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.15;border-left:3px solid transparent}
+.ri svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ri:hover{color:#fff;background:#262d31}.ri.on{color:#fff;border-left-color:var(--br);background:#2a3236}.ri.on svg{stroke:#9fd3b6;stroke:color-mix(in srgb,var(--br) 45%,#fff)}
+.main{min-width:0;display:flex;flex-direction:column}
+.top{background:var(--card);border-bottom:1px solid var(--line2);position:sticky;top:0;z-index:20}
+.tr1{display:flex;align-items:center;gap:12px;padding:10px 24px 4px}
+.brand{display:flex;flex-direction:column;min-width:0}.brand b{font-size:14px;letter-spacing:.07em;font-weight:800;color:var(--br);white-space:nowrap}.brand small{font-size:11.5px;color:var(--muted);white-space:nowrap}
+#crumb{font-size:12.5px;color:var(--muted);margin-left:14px;padding-left:14px;border-left:1px solid var(--line2);white-space:nowrap}#crumb span{font-family:'IBM Plex Mono',monospace;color:var(--br)}
+.tr1 .sp{flex:1}
+.tr1 select{border:1px solid var(--line2);background:#fff;padding:6px 8px;max-width:200px;border-radius:3px}
+.me{width:32px;height:32px;border-radius:50%;background:var(--br);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.tbtn{background:var(--br);color:#fff;border:0;padding:7px 13px;font-weight:600;display:flex;align-items:center;gap:7px;white-space:nowrap;border-radius:3px}
+.tbtn.g{background:transparent;color:var(--ink3);border:1px solid var(--line2)}
+#tabs{display:flex;gap:2px;padding:0 18px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{padding:9px 10px 8px;font-size:13.5px;color:var(--ink3);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);font-weight:600;border-bottom-color:var(--br)}
+#content{padding:22px 28px 70px;min-width:0;max-width:1500px}
+.ph1{font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.01em}.psub{color:var(--muted);margin:5px 0 16px;max-width:980px}
+.small{font-size:12.5px}.muted{color:var(--muted)}.neg{color:var(--bad)}.pos{color:var(--ok)}.nw{white-space:nowrap}
+/* показатели */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0;background:var(--card);border-top:3px solid var(--br);margin-bottom:18px;box-shadow:0 0 0 1px var(--line)}
+.kpi>div{padding:10px 14px;border-right:1px solid var(--line)}.kpi>div:last-child{border-right:0}
+.kpi small{display:block;font-size:12px;color:var(--muted);line-height:1.25}.kpi b{display:block;font-size:20px;font-weight:600;margin:3px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi i{font-style:normal;font-size:11.5px;color:var(--ink3)}
+.kpi .bad b{color:var(--bad)}.kpi .ok b{color:var(--ok)}.kpi .wr b{color:var(--wr)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}.g64{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px}
+.blk{margin-bottom:22px;min-width:0}
+.g64>div,.grid2>div{min-width:0}.fm select{max-width:100%;min-width:0}.ai2 span{min-width:0;overflow-wrap:anywhere}
+.blk h3{font-size:15px;font-weight:700;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--ink);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.blk h3 span{font-weight:400;color:var(--muted);font-size:12.5px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--card);box-shadow:0 0 0 1px var(--line)}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{text-align:left;font-weight:600;font-size:11.5px;color:var(--muted);padding:7px 9px;border-bottom:1px solid var(--line2);white-space:nowrap;background:#f7f8f6}
+.t td{padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+.t tr:last-child td{border-bottom:0}
+.t tr.cl{cursor:pointer}.t tr.cl:hover td{background:var(--brl)}
+.t .r{text-align:right;white-space:nowrap}
+.t tr.hl td{background:#fbf3e1}.t tr.bad td{background:var(--badl)}.t tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.code{font-size:12px;font-weight:500;color:var(--ink3);white-space:nowrap}
+.d{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted2);margin-right:6px;vertical-align:1px}
+.d.ok{background:var(--ok)}.d.bad{background:var(--bad)}.d.wr{background:#d99a1c}.d.bl{background:var(--bl)}.d.mu{background:var(--muted2)}.d.k{background:var(--ink)}.d.y{background:var(--br)}
+.st{white-space:nowrap}.st.bad{color:var(--bad);font-weight:600}.st.ok{color:var(--ok)}.st.wr{color:var(--wr)}.st.mu{color:var(--muted)}
+.bar{height:7px;background:#e5e8e4;position:relative;min-width:60px}.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.bar.g i{background:var(--br)}.bar.r i{background:var(--bad)}.bar.y i{background:#d99a1c}
+.bt{border:1px solid var(--line2);background:#fff;padding:6px 12px;font-size:13px;font-weight:500;border-radius:3px}
+.bt:hover{border-color:var(--br);color:var(--br)}.bt.y{background:var(--br);border-color:var(--br);color:#fff;font-weight:600}.bt.y:hover{background:var(--brd);color:#fff}
+.bt.k{background:var(--ink);border-color:var(--ink);color:#fff}.bt.k:hover{color:#fff;background:#000}.bt.s{padding:3px 8px;font-size:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.acts.col{flex-direction:column;align-items:stretch}
+.hint{display:flex;gap:10px;align-items:flex-start;border-left:3px solid var(--br);background:var(--card);padding:10px 14px;font-size:13px;margin:4px 0 20px;max-width:1100px;color:var(--ink3)}.hint svg{flex:none;color:var(--br);margin-top:2px}.hint b{color:var(--text)}
+.note{border:1px dashed var(--line2);padding:9px 12px;font-size:13px;color:var(--ink3);background:var(--card);margin:8px 0}
+.seg{display:flex;flex-wrap:wrap;gap:0;margin:0 0 12px;border-bottom:1px solid var(--line2)}
+.seg button{border:0;background:none;padding:7px 12px;font-size:13px;color:var(--ink3);border-bottom:2px solid transparent;margin-bottom:-1px}
+.seg button.on{color:var(--text);font-weight:600;border-bottom-color:var(--ink)}.seg button small{font-family:'IBM Plex Mono',monospace;color:var(--muted2)}
+.srch input{width:100%;max-width:420px;border:1px solid var(--line2);background:#fff;padding:7px 10px;margin-bottom:12px;border-radius:3px}
+/* пульт */
+.alist{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.ai2{display:grid;grid-template-columns:14px 1fr 14px;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}.ai2:last-child{border:0}.ai2:hover{background:var(--brl)}.ai2 b{color:var(--muted2)}
+.money{display:grid;background:var(--card);box-shadow:0 0 0 1px var(--line)}.money div{padding:9px 13px;border-bottom:1px solid var(--line)}.money div:last-child{border:0}.money small{display:block;color:var(--muted);font-size:12px}.money b{font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600}
+.hb{display:grid;grid-template-columns:150px 1fr 64px;gap:10px;align-items:center;font-size:13px;padding:4px 0}.hb b{text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:500;font-size:12.5px}
+.cols{display:flex;align-items:flex-end;gap:10px;height:160px;border-bottom:1.5px solid var(--ink);padding-top:12px}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;font-size:10.5px;height:100%;min-width:0}
+.cols div i{display:block;width:100%;background:var(--ink)}.cols div i.y{background:var(--br)}
+.cols div em{font-style:normal;font-family:'IBM Plex Mono',monospace;margin-bottom:2px;text-align:center}
+.cl2{display:flex;gap:10px;font-size:11px;color:var(--muted);margin-top:3px}.cl2 span{flex:1;text-align:center}
+.abc{font-family:'IBM Plex Mono',monospace;display:inline-block;width:20px;text-align:center}.abc.A{color:var(--ok)}.abc.B{color:var(--wr)}.abc.C{color:var(--muted2)}
+/* источники */
+.src{white-space:nowrap;font-size:12.5px}.src i{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:0;border-radius:2px;background:var(--muted2)}
+.src.wa i{background:#25a35a}.src.ig i{background:#c13584}.src.mf i{background:#1877f2}.src.ph i{background:var(--ink)}.src.gs i{background:#7cb342}.src.sf i{background:#d99a1c}.src.st i{background:var(--bl)}
+/* чат */
+.chatw{display:grid;grid-template-columns:300px minmax(0,1fr);background:var(--card);box-shadow:0 0 0 1px var(--line);margin-bottom:18px;min-height:520px}
+.clist{border-right:1px solid var(--line);overflow-y:auto;max-height:640px}
+.ci{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}.ci .src{grid-column:1/3}
+.ci b{font-size:13.5px}.ci small{grid-column:1/3;color:var(--muted);font-size:12px;line-height:1.3}.ci em{font-style:normal;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted2);grid-row:2;grid-column:2}
+.ci.on{background:var(--brl);box-shadow:inset 3px 0 0 var(--br)}.ci:hover{background:var(--paper)}
+.cwin{display:flex;flex-direction:column;min-width:0}
+.chd{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.chd b{display:block}.chd small{color:var(--muted);font-size:12px}
+.msgs{flex:1;padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:420px;background:#f4f2ec}
+.msg{max-width:78%;padding:8px 11px;border-radius:8px;background:#fff;font-size:13.5px;box-shadow:0 1px 0 rgba(0,0,0,.06)}.msg small{display:block;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted2)}
+.msg.m{align-self:flex-end;background:#dcf3e2}
+.aisug{margin:0 14px;margin-top:10px;padding:8px 12px;font-size:13px;background:var(--bll);border-left:3px solid var(--bl)}.aisug b{display:block;font-size:12px;color:var(--bl)}
+.tpls{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0}
+.cin{display:flex;gap:8px;padding:10px 14px 14px}.cin input{flex:1;border:1px solid var(--line2);padding:8px 10px;border-radius:3px;min-width:0}
+/* калькулятор */
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;margin-bottom:12px}
+.fm label{display:block;font-size:12px;color:var(--muted)}.fm input,.fm select,.fm textarea{width:100%;border:1px solid var(--line2);background:#fff;padding:7px 9px;margin-top:3px;border-radius:3px;color:var(--text)}
+.fm input[type=color]{padding:2px;height:36px}
+.sum1{background:var(--ink);color:#fff;padding:14px 16px}.sum1 small{display:block;opacity:.75;font-size:12.5px}.sum1 b{display:block;font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:600;margin:4px 0}.sum1 span{font-size:12.5px;opacity:.85}
+.warnb{background:var(--badl);border-left:3px solid var(--bad);padding:8px 12px;font-size:13px;margin:10px 0}.okb{background:var(--okl);border-left:3px solid var(--ok);padding:8px 12px;font-size:13px;margin:10px 0}
+.ups{display:grid;gap:0;background:var(--card);box-shadow:0 0 0 1px var(--line)}.ups div{padding:8px 12px;border-bottom:1px solid var(--line)}.ups div:last-child{border:0}.ups b{display:block;font-size:13px}.ups small{color:var(--muted);font-size:12px}
+/* канбан */
+.kan{display:grid;grid-template-columns:repeat(var(--n,4),minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px;margin-bottom:18px}
+.kc{background:#e7eae6;min-width:0}.kc h4{font-size:13px;padding:8px 10px;display:flex;justify-content:space-between;border-bottom:2px solid var(--ink)}
+.kc h4 span{font-family:'IBM Plex Mono',monospace;color:var(--muted)}
+.ki{padding:9px 10px;margin:6px;background:#fff;font-size:13px;cursor:pointer;box-shadow:0 0 0 1px var(--line)}.ki:hover{box-shadow:0 0 0 1px var(--br)}
+.ki small{display:block;color:var(--muted);font-size:12px}.ki .bt{margin-top:6px}
+/* карточки */
+.dl2{display:grid;grid-template-columns:150px 1fr;gap:0;background:var(--card);box-shadow:0 0 0 1px var(--line);font-size:13px}.dl2 dt,.dl2 dd{padding:7px 11px;border-bottom:1px solid var(--line)}.dl2 dt{color:var(--muted)}
+.trail{display:flex;margin:0 0 14px;flex-wrap:wrap}.trail span{flex:1;min-width:90px;font-size:12px;color:var(--muted);padding:6px 6px 6px 0;border-top:3px solid var(--line)}.trail b{font-family:'IBM Plex Mono',monospace;margin-right:5px}
+.trail span.done{border-top-color:var(--br);color:var(--text)}.trail span.now{border-top-color:var(--ink);color:var(--text);font-weight:600}
+.nin{width:86px;border:1px solid var(--line2);padding:4px 6px;text-align:right;font-family:'IBM Plex Mono',monospace;border-radius:3px}.nin.w{width:120px}
+.chk{display:flex;gap:9px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.chk .bx{width:18px;height:18px;border:1.5px solid var(--ink);flex:none;display:grid;place-items:center;background:#fff;margin-top:1px;border-radius:2px}
+.chk.on .bx{background:var(--br);border-color:var(--br)}.chk.on .bx:after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+/* AI */
+.sev{font-size:11px;letter-spacing:1px;color:var(--muted2)}.sev.s3{color:var(--bad)}.sev.s2{color:var(--wr)}.sev.s1{color:var(--bl)}
+.tr{background:var(--card);box-shadow:0 0 0 1px var(--line);padding:6px 14px}
+.tl{padding:9px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:90px 1fr;gap:4px 12px}.tl:last-child{border:0}.tl b{font-size:12px;color:var(--muted)}.tl.m b{color:var(--br)}.tl p{font-size:14px}
+.tl.err p{background:var(--badl);box-shadow:-6px 0 0 var(--badl),6px 0 0 var(--badl);text-decoration:underline wavy var(--bad);text-underline-offset:4px}.tl em{grid-column:2;font-style:normal;font-size:12px;color:var(--bad);font-weight:600}
+.aibox{background:var(--card);box-shadow:0 0 0 1px var(--line);border-top:3px solid var(--bad);padding:12px 14px;font-size:13.5px}.aibox b{display:block;font-size:16px;margin:2px 0 6px}.aibox p{margin-bottom:6px}
+.mk3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:18px}
+.mk{background:var(--card);box-shadow:0 0 0 1px var(--line)}.mkh{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}.mkh b{display:block}.mkh small{color:var(--muted);font-size:12px}
+.mkv{padding:10px 14px;border-bottom:1px solid var(--line)}.mkv small{display:block;color:var(--muted);font-size:12px;margin:2px 0}.mkv b{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;display:block;margin-bottom:4px}
+.mk .dl2{box-shadow:none;grid-template-columns:1fr auto}.mk .dl2 dd{text-align:right;font-family:'IBM Plex Mono',monospace}
+/* табель */
+.heat{display:grid;gap:2px;font-size:12px;overflow-x:auto}.heat div{padding:5px 4px;text-align:center;font-family:'IBM Plex Mono',monospace}
+.heat .h{color:var(--muted);font-family:'Onest',sans-serif;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l0{background:#eceee9;color:var(--muted2)}.l1{background:var(--brl)}.l4{background:#e6a092;color:#fff}
+/* телефон */
+.mwrap{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}.mwrap>.side2{flex:1;min-width:260px}
+.phone{width:360px;max-width:100%;border:10px solid var(--ink);border-radius:30px;background:#f4f5f3;overflow:hidden}
+.ph-top{background:var(--br);color:#fff;padding:8px 16px 12px;font-size:12px}.ph-top b{display:block;font-size:16px}.ph-top small{opacity:.8}
+.ph-tabs{display:flex;background:#fff;border-bottom:1px solid var(--line)}.ph-tabs button{flex:1;border:0;background:none;padding:9px;font-size:13px;border-bottom:2px solid transparent}.ph-tabs button.on{border-bottom-color:var(--br);font-weight:600}
+.ph-b{padding:12px;max-height:660px;overflow-y:auto}
+.ph-card{background:#fff;padding:11px;margin-bottom:10px;box-shadow:0 0 0 1px var(--line);border-radius:4px}.ph-card.cur{box-shadow:0 0 0 2px var(--br)}
+.ph-card h5{font-size:14px;margin-bottom:5px;display:flex;justify-content:space-between;gap:8px}.ph-card h5 span{font-weight:400;font-size:12px;color:var(--muted)}.ph-card>small{display:block;font-size:12.5px}
+.bigb{display:block;width:100%;border:0;background:var(--br);color:#fff;padding:12px;font-weight:600;font-size:14.5px;margin-top:8px;border-radius:4px}
+.bigb.k{background:var(--ink)}.bigb.o{background:#fff;color:var(--text);border:1.5px solid var(--ink)}
+.photos{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.photos span{width:66px;height:48px;background:repeating-linear-gradient(90deg,#b9c0bb 0 3px,#d6dbd7 3px 16px),#d6dbd7;font-size:9px;display:flex;align-items:flex-end;padding:2px;font-family:'IBM Plex Mono',monospace;color:#2d3335;border-radius:3px}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:12px}
+.steps{counter-reset:s;list-style:none;background:var(--card);box-shadow:0 0 0 1px var(--line);padding:0 14px}.steps li{counter-increment:s;padding:9px 0 9px 34px;position:relative;border-bottom:1px solid var(--line);font-size:13.5px}.steps li:last-child{border:0}
+.steps li:before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:9px;font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--br)}
+/* документ */
+.paper{background:#fff;box-shadow:0 0 0 1px var(--line2);padding:18px 20px;margin-bottom:10px}
+.pp-h{display:flex;justify-content:space-between;gap:14px;border-bottom:2px solid var(--br);padding-bottom:10px;margin-bottom:10px}.pp-h b{display:block;color:var(--br);font-size:15px}.pp-h small{font-size:11.5px;color:var(--muted)}
+.pp-n{text-align:right;font-size:12.5px;white-space:nowrap}.pp-s{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px;font-size:12.5px}
+.paper .tw{box-shadow:none;margin:8px 0}
+/* настройки */
+.pals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:20px}
+.pal{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:center;text-align:left;background:#fff;border:1px solid var(--line2);padding:10px;border-radius:4px}.pal i{grid-row:1/3;width:34px;height:34px;border-radius:50%}.pal small{font-family:'IBM Plex Mono',monospace;color:var(--muted)}
+.pal.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.price{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.price .pr{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.price .pr b{font-family:'IBM Plex Mono',monospace;white-space:nowrap}.price .pr.tot{background:var(--br);color:#fff;font-size:17px;border-bottom:0}
+.pay{display:grid;grid-template-columns:1fr 1fr 1fr;box-shadow:0 0 0 1px var(--line);background:var(--card);margin:12px 0 22px}
+.pay div{padding:10px 13px;border-right:1px solid var(--line)}.pay div:last-child{border:0}
+.pay small{display:block;color:var(--muted);font-size:12px}.pay b{font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600}
+/* модалка, тост */
+.mbg{position:fixed;inset:0;background:rgba(22,28,30,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:40px 14px;overflow-y:auto}
+.mbg.show{display:flex}
+.mod{background:var(--paper);width:820px;max-width:100%;border-top:4px solid var(--br)}
+.mh{padding:13px 18px;border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;gap:10px;background:#fff}
+.mh b{font-size:16.5px;display:block}.mh small{color:var(--muted);font-size:12.5px}.mh button{border:0;background:none;font-size:24px;line-height:1}
+#mbody{padding:16px 18px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;background:var(--ink);color:#fff;padding:11px 16px;max-width:min(700px,calc(100vw - 24px));font-size:13.5px;transition:.25s;z-index:60;border-left:5px solid var(--br);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1150px){.g64{grid-template-columns:minmax(0,1fr)}.mk3{grid-template-columns:1fr}}
+@media (max-width:860px){
+ .gate{grid-template-columns:1fr}.gl{padding:28px 18px}.gl h1{font-size:24px}.gr{padding:22px 16px}
+ .gstat{grid-template-columns:1fr 1fr}.gstat div:nth-child(2){border-right:0}.gstat div:nth-child(-n+2){border-bottom:1px solid rgba(255,255,255,.3)}
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ .rail{position:sticky;top:0;height:auto;flex-direction:row;z-index:30}.rlogo{display:none}
+ #railnav{flex-direction:row;overflow-x:auto;padding:0;-webkit-overflow-scrolling:touch}
+ .ri{min-width:70px;padding:7px 4px;border-left:0;border-bottom:3px solid transparent}.ri.on{border-bottom-color:var(--br)}
+ .top{position:static}.tr1{padding:8px 12px 2px;gap:8px;flex-wrap:wrap}#crumb{display:none}.brand small{display:none}.tr1 select{max-width:150px;font-size:13px}.tbtn{padding:6px 9px;font-size:13px}.tbtn .tx{display:none}
+ #tabs{padding:0 8px}
+ #content{padding:16px 12px 60px}.ph1{font-size:20px}
+ .grid2{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:1fr 1fr}.kpi>div{border-bottom:1px solid var(--line)}.kpi b{font-size:17px}
+ .chatw{grid-template-columns:1fr}.clist{max-height:200px;border-right:0;border-bottom:1px solid var(--line)}.msg{max-width:92%}
+ .hb{grid-template-columns:110px 1fr 56px}.dl2{grid-template-columns:120px 1fr}
+ .phone{border-width:0;border-radius:0;width:100%}.ph-b{max-height:none;padding:8px 0}
+ .pay{grid-template-columns:1fr}.pay div{border-right:0;border-bottom:1px solid var(--line)}
+ .pp-h{flex-direction:column}.pp-n{text-align:left}
+}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <div class="gl">
+  <div class="glogo"><svg width="48" height="48" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#fff" opacity=".12"/><path d="M22 12v76M50 12v76M78 12v76M8 34h84M8 66h84" stroke="#fff" stroke-width="6"/><path d="M8 34l6 4M8 66l6 4" stroke="#fff" stroke-width="4"/></svg><div><b class="blogo">ҚОРҒАН МЕТАЛЛ</b><small class="bsub">заборы · ворота · стройматериалы</small></div></div>
+  <span class="gtag">демо для Гульжанат · ограждения и стройматериалы, опт и розница</span>
+  <h1>Заявка из WhatsApp → расчёт забора → бронь на складе → счёт, накладная и ЭСФ — в одной системе, без 1С и Excel.</h1>
+  <p>Менеджеры отвечают клиентам из CRM, калькулятор сам считает панели, столбы и хомуты по нужному прайсу, склад видит бронь, бухгалтерия получает готовые документы. AI проверяет звонки и переписки — неверная цена или размер ловятся до отгрузки.</p>
+  <div class="gflow"><span>WhatsApp / Instagram</span><span>Расчёт</span><span>Бронь</span><span>Счёт</span><span>Оплата Kaspi</span><span>Отгрузка</span><span>Накладная и ЭСФ</span><span>AI-контроль</span></div>
+  <div class="gstat"><div><small>экранов</small><b id="nsc">—</b></div><div><small>ролей</small><b id="nro">—</b></div><div><small>позиций товара</small><b id="nsku">—</b></div><div><small>сотрудников</small><b>12</b></div></div>
+ </div>
+ <div class="gr"><div class="lf"><h2>Вход</h2><p>Выберите роль — у каждого свои разделы и права.</p><div id="roles"></div>
+  <div class="lnote"><b>Как смотреть</b>Руководителю — «Пульт», «AI-контроль» и «Деньги». Менеджеру — «Заявки», «Чат» и «Калькулятор». Кладовщику и водителю — экраны телефона. Кнопка «Сценарий» проведёт путь заявки от WhatsApp до ЭСФ за 15 шагов. Всё можно менять — данные сохраняются в этом браузере.</div></div></div>
+</section>
+<div class="app hidden" id="app">
+ <nav class="rail"><div class="rlogo"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 10v80M50 10v80M78 10v80M6 34h88M6 66h88" stroke="currentColor" stroke-width="7"/></svg></div><div id="railnav"></div></nav>
+ <div class="main">
+  <header class="top"><div class="tr1">
+   <div class="brand"><b class="blogo">ҚОРҒАН МЕТАЛЛ</b><small class="bsub">заборы · ворота · стройматериалы</small></div>
+   <div id="crumb"></div><span class="hidden" id="ttl"></span>
+   <div class="sp"></div>
+   <select id="rsel" aria-label="Роль"></select>
+   <div class="me" id="me">—</div>
+   <button class="tbtn" onclick="tour()"><svg width="11" height="12" viewBox="0 0 11 12"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg><span class="tx">Сценарий</span></button>
+   <button class="tbtn g" onclick="resetAll()" title="Вернуть исходные данные"><span class="tx">Сброс</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6a4 4 0 1 0 1.2-2.8M2 1.5v2.7h2.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div><div id="tabs"></div></header>
+  <main id="content"></main>
+ </div>
+</div>
+<div class="mbg" id="mbg" onclick="if(event.target===this)closeM()"><div class="mod"><div class="mh"><div><b id="mt"></b><small id="ms"></small></div><button onclick="closeM()" aria-label="Закрыть">×</button></div><div id="mbody"></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// Қорған Металл — демо единого окна для компании по продаже ограждений и стройматериалов (для Гульжанат).
+// Компания, клиенты, сотрудники и цифры вымышленные; товары, цены и процессы — типичные для рынка заборов Казахстана.
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n||0));
+const tg=n=>fmt(n)+' ₸';
+const mln=n=>((n||0)/1e6).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' млн';
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const bar=(w,c)=>`<div class="bar ${c||''}"><i style="width:${Math.max(1,Math.min(100,w||0))}%"></i></div>`;
+const tbl=(h,rows,cls)=>`<div class="tw"><table class="t ${cls||''}"><thead><tr>${h.map(x=>`<th${x[0]==='>'?' class="r"':''}>${x.replace(/^>/,'')}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${h.length}" class="muted">Пусто</td></tr>`}</tbody></table></div>`;
+const kpi=a=>`<div class="kpi">${a.map(x=>`<div class="${x[3]||''}"><small>${x[0]}</small><b>${x[1]}</b>${x[2]?`<i>${x[2]}</i>`:''}</div>`).join('')}</div>`;
+const hint=t=>`<div class="hint"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.2M8 4.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><div><b>Как это работает.</b> ${t}</div></div>`;
+const head=(t,s)=>`<h1 class="ph1">${t}</h1><p class="psub">${s}</p>`;
+const blk=(t,b,s)=>`<section class="blk"><h3>${t}${s?`<span>${s}</span>`:''}</h3>${b}</section>`;
+const dot=(c,t)=>`<span class="st ${c}"><i class="d ${c}"></i>${t}</span>`;
+const TODAY=new Date(2026,11,22);
+const ISO=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addD=(n,from)=>{const d=from?new Date(from+'T00:00:00'):new Date(TODAY);d.setDate(d.getDate()+n);return ISO(d)};
+const days=iso=>Math.round((new Date(iso+'T00:00:00')-TODAY)/864e5);
+const dt=iso=>iso?iso.split('-').reverse().join('.'):'—';
+const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
+const rr=n=>n>5000?Math.round(n/50)*50:Math.round(n/10)*10;
+
+/* ---------- разделы и роли ---------- */
+const SEC=[
+ {k:'own',c:'01',n:'Пульт',ic:'M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z',sub:[['dash','Пульт руководителя'],['anl','Аналитика продаж']]},
+ {k:'sal',c:'02',n:'Продажи',ic:'M4 5h16v11H8l-4 4z',sub:[['leads','Входящие заявки'],['chat','WhatsApp и Instagram'],['calc','Калькулятор забора'],['deals','Воронка сделок'],['client','Карточка клиента'],['orders','Заказы и бронь']]},
+ {k:'cat',c:'03',n:'Товары',ic:'M4 4h16v16H4zM4 10h16M10 4v16',sub:[['cat','Каталог 104 позиции'],['price','Прайс-листы опт и розница']]},
+ {k:'wh',c:'04',n:'Склад',ic:'M3 10l9-6 9 6v10H3zM8 20v-6h8v6',sub:[['stock','Остатки и бронь'],['inc','Приход от поставщика'],['out','Отгрузки'],['inv','Инвентаризация'],['wo','Списание и брак'],['wmob','Кладовщик — телефон']]},
+ {k:'doc',c:'05',n:'Документы',ic:'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',sub:[['docs','Счета, накладные, АВР'],['esf','ЭСФ: срок 15 дней'],['ret','Возвраты'],['sverka','Акт сверки']]},
+ {k:'fin',c:'06',n:'Деньги',ic:'M3 7h18v12H3zM3 11h18M7 15h3',sub:[['dds','Движение денег (ДДС)'],['debt','Долги клиентов'],['budget','Бюджет по отделам']]},
+ {k:'ai',c:'07',n:'AI-контроль',ic:'M12 3a7 7 0 0 1 7 7c0 3-2 4.5-3 6v3H8v-3c-1-1.5-3-3-3-6a7 7 0 0 1 7-7zM9 22h6',sub:[['ai','Нарушения в звонках и чатах'],['aicall','Разбор разговора'],['mkpi','KPI менеджеров']]},
+ {k:'mkt',c:'08',n:'Маркетинг',ic:'M3 11l14-6v14L3 13zM17 9h3v4h-3M7 13l1 6h3l-1-5',sub:[['mkt','Источники и цена заявки']]},
+ {k:'team',c:'09',n:'Команда',ic:'M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2.3.6 4 2.8 4 6',sub:[['hr','Сотрудники и график'],['tasks','Задачи']]},
+ {k:'dlv',c:'10',n:'Доставка',ic:'M2 6h12v10H2zM14 10h4l3 3v3h-7M5.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',sub:[['route','Доставки на сегодня'],['drv','Водитель — телефон']]},
+ {k:'set',c:'11',n:'Настройки',ic:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',sub:[['brand','Ваши цвета и логотип'],['cost','Стоимость и этапы']]}
+];
+const SECOF={},SUBN={},ALL=[];SEC.forEach(s=>s.sub.forEach(x=>{SECOF[x[0]]=s.k;SUBN[x[0]]=x[1];ALL.push(x[0])}));
+const ROLES={
+ 'Руководитель':{av:'ГЖ',n:'Гульжанат, координатор продаж и партнёр',note:'всё: пульт, продажи, склад, деньги, AI-контроль',s:ALL.slice()},
+ 'Бухгалтер':{av:'АС',n:'Асемай, бухгалтерия и партнёр',note:'счета, накладные, АВР, ЭСФ, возвраты, ДДС, долги, бюджет',s:['docs','esf','ret','sverka','dds','debt','budget','orders','client','stock','cost']},
+ 'Менеджер розницы':{av:'АЙ',n:'Айдана Сейтова, розница и WhatsApp',note:'заявки, чаты, калькулятор, заказы и бронь',s:['leads','chat','calc','deals','client','orders','stock','cat','price','mkpi','tasks']},
+ 'Менеджер опта':{av:'ТА',n:'Тимур Абдрахманов, оптовые клиенты',note:'опт-прайс, заказы, долги и лимиты, акт сверки',s:['leads','chat','calc','deals','client','orders','debt','sverka','price','cat','stock','tasks']},
+ 'Закуп и склад':{av:'ДН',n:'Динара, партнёр: закуп и склад',note:'остатки, приход, инвентаризация, списание, цены',s:['stock','inc','out','inv','wo','cat','price','budget','tasks']},
+ 'Кладовщик':{av:'БЖ',n:'Бауыржан Жумабаев, база в Боралдае',note:'телефон: отгрузка по заказу, приход, пересчёт',s:['wmob','stock','out','inc','inv','wo']},
+ 'Водитель':{av:'СК',n:'Серик Касымов, Газель 3 т',note:'телефон: маршрут, фото выгрузки, оплата на месте',s:['drv','route']},
+ 'Маркетинг':{av:'МК',n:'таргетолог (подрядчик)',note:'источники заявок, цена заявки и продажи',s:['mkt','leads','anl']}
+};
+let role='Руководитель',cur='dash';
+function allowed(k){return ROLES[role].s.indexOf(k)>=0}
+
+/* ---------- справочники ---------- */
+const MG=['Айдана Сейтова','Ерасыл Нурланов','Тимур Абдрахманов'];
+const MGS={'Айдана Сейтова':'АЙ','Ерасыл Нурланов':'ЕН','Тимур Абдрахманов':'ТА'};
+const FUN=['Новая','Расчёт','КП отправлено','Счёт','Оплата','Отгрузка','Отказ'];
+const SRC=['WhatsApp','Instagram','Meta-форма','Звонок','2ГИС','Сарафан','Сайт'];
+const OST=['Бронь','Счёт выставлен','Оплачен','Отгружен','Закрыт'];
+const COLS={'6005':'зелёный RAL 6005','7016':'графит RAL 7016','ZN':'оцинковка','8017':'коричневый RAL 8017','3005':'вишня RAL 3005'};
+const HS=[1.03,1.23,1.53,1.73,2.03,2.43];
+const POSTL={1.03:1.5,1.23:2.0,1.53:2.5,1.73:2.5,2.03:3.0,2.43:3.0};
+const CLAMPS={1.03:2,1.23:2,1.53:3,1.73:3,2.03:4,2.43:4};
+const hs=h=>String(Math.round(h*100));
+const c3d=(h,w,c)=>`3D-${hs(h)}-${w}-${c}`;
+const cpost=(l,c)=>`СТ-6040-${String(l*10)}-${c}`;
+const FIRM={n:'ТОО «Қорған Металл»',bin:'240340018826',adr:'Алматинская обл., Карасайский р-н, п. Боралдай, ул. Промышленная 7',iik:'KZ00 722S 0000 0000 0001',bank:'АО «Kaspi Bank»',bik:'CASPKZKA',dir:'Гульжанат'};
+
+/* ---------- товары: 104 позиции ---------- */
+function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function genP(){
+ const P=[],R=rnd(11);const q=(a,b)=>Math.round(a+R()*(b-a));
+ const add=(c,n,g,u,cost,qq,min,sup)=>P.push({c,n,g,u,cost:Math.round(cost),ro:rr(cost*1.36),op:rr(cost*1.17),q:qq,res:0,min:min||0,sup:sup||'—'});
+ HS.forEach(h=>[4,5].forEach(w=>['6005','7016','ZN'].forEach(c=>{
+  const base=2400+h*2300+(w===5?1350:0)-(c==='ZN'?350:0);const pop=(h===1.53||h===1.73||h===2.03)&&w===4&&c!=='ZN';
+  add(c3d(h,w,c),`Панель 3D ${String(h).replace('.',',')}×2,5 м, пруток Ø${w} мм, ${COLS[c]}`,'3D-сетка','шт',base,pop?q(160,520):q(0,140),pop?120:30,'ТОО «СеткаПром» (Караганда)')})));
+ [1.5,2.0,2.5,3.0].forEach(l=>['6005','7016','ZN'].forEach(c=>add(cpost(l,c),`Столб 60×40×1,5 мм, ${String(l).replace('.',',')} м, с фланцем-заглушкой, ${COLS[c]}`,'Столбы и крепёж','шт',1350+l*1100-(c==='ZN'?150:0),q(40,420),60,'ТОО «Профиль-Труба Алматы»')));
+ ['6005','7016','ZN'].forEach(c=>add('КР-ХОМ-'+c,`Хомут крепления панели к столбу 60×40, ${COLS[c]}`,'Столбы и крепёж','шт',115,q(900,3800),800,'ТОО «СеткаПром» (Караганда)'));
+ add('КР-САМ-100','Саморез кровельный 4,8×29 с шайбой ЭПДМ, упак. 100 шт','Столбы и крепёж','уп',1450,q(30,120),20,'ИП «Метизы Алатау»');
+ [['С8','С8 трапеция, 0,40 мм'],['С10','С10 трапеция, 0,45 мм'],['С21','С21 стеновой, 0,50 мм'],['НС35','НС35 несущий, 0,55 мм']].forEach(([k,n],i)=>['ZN','8017','6005','3005'].forEach(c=>add(`ПН-${k}-${c}`,`Профнастил ${n}, лист 2,0×1,15 м, ${COLS[c]}`,'Профнастил','лист',3900+i*900+(c==='ZN'?-500:0),q(0,260),40,'ТОО «КазПрофЛист»')));
+ [['П','П-образный 118 мм'],['М','М-образный 95 мм']].forEach(([k,n])=>['ZN','8017','6005','7016'].forEach(c=>add(`ЕШ-${k}-${c}`,`Евроштакетник ${n}, 1,8 м, ${COLS[c]}`,'Евроштакетник','шт',760+(k==='М'?60:0),q(0,1600),300,'ТОО «КазПрофЛист»')));
+ [['40×20',4200],['60×40',7600],['60×60',9900]].forEach(([k,p])=>add('ТР-'+k,`Труба профильная ${k}×2 мм, 6 м (лага)`,'Столбы и крепёж','шт',p,q(20,180),30,'ТОО «Профиль-Труба Алматы»'));
+ [['ВР-300-153','Ворота распашные 3,0×1,53 м, заполнение 3D, RAL 6005',96000],['ВР-350-173','Ворота распашные 3,5×1,73 м, заполнение 3D, RAL 6005',118000],['ВР-400-203','Ворота распашные 4,0×2,03 м, заполнение 3D, RAL 6005',139000],['ВР-400-ПН','Ворота распашные 4,0×2,0 м под профнастил, каркас',124000],['ВО-400-203','Ворота откатные 4,0×2,03 м, комплект фурнитуры',318000],['КЛ-100-153','Калитка 1,0×1,53 м, заполнение 3D, замок',38000],['КЛ-100-173','Калитка 1,0×1,73 м, заполнение 3D, замок',43000],['КЛ-100-203','Калитка 1,0×2,03 м, заполнение 3D, замок',49000]].forEach(([c,n,p])=>add(c,n,'Ворота и калитки','шт',p,q(0,9),2,'Цех «Сварка-Боралдай» (своё производство под заказ)'));
+ add('СК-200-150','Секция сварная 2,0×1,5 м, пика, RAL 7016','Секции','шт',21500,q(0,40),8,'Цех «Сварка-Боралдай»');
+ add('СК-250-180','Секция сварная 2,5×1,8 м, пика, RAL 7016','Секции','шт',27400,q(0,30),6,'Цех «Сварка-Боралдай»');
+ add('РБ-150-ZN','Сетка-рабица 1,5×10 м, ячейка 50 мм, оцинковка','Сетка-рабица','рулон',9800,q(10,90),15,'ТОО «СеткаПром» (Караганда)');
+ add('РБ-180-ZN','Сетка-рабица 1,8×10 м, ячейка 50 мм, оцинковка','Сетка-рабица','рулон',11600,q(10,80),15,'ТОО «СеткаПром» (Караганда)');
+ add('РБ-150-ПВХ','Сетка-рабица 1,5×10 м, ПВХ зелёная','Сетка-рабица','рулон',12400,q(0,40),10,'ТОО «СеткаПром» (Караганда)');
+ [['СМ-М400','Цемент М400 (ЦЕМ II), 50 кг',2250],['СМ-М500','Цемент М500 (ЦЕМ I), 50 кг',2650],['СМ-ПБ300','Пескобетон М300, 40 кг',1450],['СМ-КЛ','Смесь кладочная, 40 кг',1350],['СМ-ЦПС','ЦПС штукатурная, 40 кг',1250],['СМ-ГШ','Штукатурка гипсовая, 30 кг',2350],['СМ-КП','Клей плиточный, 25 кг',1650],['СМ-ЩБ','Щебень 5–20 мм, мешок 50 кг',850]].forEach(([c,n,p])=>add(c,n,'Смеси и цемент','мешок',p,q(40,640),80,'ТОО «Стройсмеси Капшагай»'));
+ [['КП-6060-6005','Колпак на столб 60×60, RAL 6005',320],['КП-6060-7016','Колпак на столб 60×60, RAL 7016',320],['КП-8080-6005','Колпак на столб 80×80, RAL 6005',420],['КП-8080-8017','Колпак на столб 80×80, RAL 8017',420]].forEach(([c,n,p])=>add(c,n,'Столбы и крепёж','шт',p,q(50,400),50,'ИП «Метизы Алатау»'));
+ return P;
+}
+
+/* ---------- исходные данные ---------- */
+function seed(){
+ const P=genP();
+ const CL=[
+  {id:'К-01',n:'ТОО «Береке Құрылыс»',t:'Опт',ph:'+7 701 *** 22 18',city:'Алматы',mgr:'Тимур Абдрахманов',bin:'190440021178',lim:3000000,term:14,src:'Сарафан',since:'2025-03-11',note:'Строят коттеджи в Каскелене, берут 3D-сетку RAL 7016 машинами'},
+  {id:'К-02',n:'ИП «Заборы Каскелен»',t:'Опт',ph:'+7 705 *** 40 91',city:'Каскелен',mgr:'Тимур Абдрахманов',bin:'870512301455',lim:1500000,term:7,src:'2ГИС',since:'2025-06-02',note:'Перекупщик и монтаж, берёт опт-прайс, платит Kaspi'},
+  {id:'К-03',n:'ТОО «Алатау Девелопмент»',t:'Опт',ph:'+7 727 *** 18 60',city:'Алматы',mgr:'Тимур Абдрахманов',bin:'200140017764',lim:5000000,term:21,src:'Звонок',since:'2025-09-18',note:'ИЖС-массив «Жас Қала», 120 участков — забор по периметру очередями'},
+  {id:'К-04',n:'ИП «Строймаркет Талгар»',t:'Опт',ph:'+7 777 *** 61 05',city:'Талгар',mgr:'Тимур Абдрахманов',bin:'910203400318',lim:1000000,term:7,src:'Сайт',since:'2025-11-20',note:'Магазин стройматериалов, берёт смеси и профнастил'},
+  {id:'К-05',n:'ТОО «QazStroy Service»',t:'Опт',ph:'+7 702 *** 08 77',city:'Конаев',mgr:'Тимур Абдрахманов',bin:'211040029931',lim:2000000,term:14,src:'Instagram',since:'2026-02-14',note:'Подрядчик акимата, ограждения школ и площадок'},
+  {id:'К-06',n:'Ахметов Нурлан',t:'Розница',ph:'+7 701 *** 55 12',city:'Есик',mgr:'Айдана Сейтова',bin:'',lim:0,term:0,src:'WhatsApp',since:'2026-12-15',note:'Дача, 48 м забора 3D 1,73 + ворота и калитка'},
+  {id:'К-07',n:'Сагындыкова Мадина',t:'Розница',ph:'+7 747 *** 31 40',city:'Алматы, мкр. Алгабас',mgr:'Ерасыл Нурланов',bin:'',lim:0,term:0,src:'Instagram',since:'2026-12-18',note:'Частный дом, профнастил С8 коричневый 36 м'},
+  {id:'К-08',n:'Ким Виктор',t:'Розница',ph:'+7 707 *** 90 03',city:'Талгар',mgr:'Айдана Сейтова',bin:'',lim:0,term:0,src:'Meta-форма',since:'2026-12-10',note:'Евроштакетник графит, шахматка, 22 м'},
+  {id:'К-09',n:'Жумабаев Ерлан',t:'Розница',ph:'+7 776 *** 14 28',city:'Каскелен',mgr:'Ерасыл Нурланов',bin:'',lim:0,term:0,src:'2ГИС',since:'2026-12-08',note:'Забор 3D 2,03 по периметру участка, 64 м'},
+  {id:'К-10',n:'ОСИ «Нурлы Тау»',t:'Розница',ph:'+7 727 *** 77 21',city:'Алматы',mgr:'Айдана Сейтова',bin:'190840033202',lim:0,term:0,src:'Звонок',since:'2026-11-27',note:'Ограждение детской площадки, нужен АВР и ЭСФ'},
+  {id:'К-11',n:'Тлеубаева Асель',t:'Розница',ph:'+7 708 *** 42 66',city:'Алматы, Боралдай',mgr:'Ерасыл Нурланов',bin:'',lim:0,term:0,src:'Сарафан',since:'2026-12-19',note:'Цемент и пескобетон — самовывоз'},
+  {id:'К-12',n:'ТОО «Агрофирма Шелек»',t:'Опт',ph:'+7 728 *** 20 15',city:'Шелек',mgr:'Тимур Абдрахманов',bin:'050240012287',lim:2500000,term:21,src:'Звонок',since:'2025-08-05',note:'Ограждение садов и складов, берут рабицу и столбы'},
+  {id:'К-13',n:'Исмаилов Руслан',t:'Розница',ph:'+7 771 *** 63 09',city:'Узынагаш',mgr:'Айдана Сейтова',bin:'',lim:0,term:0,src:'WhatsApp',since:'2026-12-20',note:'Ворота откатные 4 м + 30 м 3D'},
+  {id:'К-14',n:'ИП «Оразов» (бригада монтажа)',t:'Опт',ph:'+7 700 *** 85 30',city:'Алматы',mgr:'Тимур Абдрахманов',bin:'880915301276',lim:800000,term:7,src:'Сарафан',since:'2025-04-22',note:'Монтажники, приводят своих клиентов — опт-прайс'}
+ ];
+ const O=[
+  {id:'З-2061',cl:'К-06',mgr:'Айдана Сейтова',pl:'Розница',d:'2026-12-21',st:0,lines:[[c3d(1.73,4,'6005'),20],[cpost(2.5,'6005'),21],['КР-ХОМ-6005',63],['ВР-350-173',1],['КЛ-100-173',1],['СМ-ПБ300',12]],dlv:{addr:'Есик, ул. Абая 112',date:'2026-12-24',cost:12000},paid:0,src:'WhatsApp'},
+  {id:'З-2060',cl:'К-03',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-20',st:1,lines:[[c3d(2.03,5,'7016'),120],[cpost(3.0,'7016'),121],['КР-ХОМ-7016',484],['КП-6060-7016',121]],dlv:{addr:'ИЖС «Жас Қала», 2-я очередь',date:'2026-12-26',cost:25000},paid:0,src:'Звонок'},
+  {id:'З-2059',cl:'К-07',mgr:'Ерасыл Нурланов',pl:'Розница',d:'2026-12-19',st:2,lines:[['ПН-С8-8017',36],['ТР-40×20',14],[cpost(2.5,'ZN'),13],['КР-САМ-100',3],['СМ-ПБ300',7]],dlv:{addr:'Алматы, мкр. Алгабас, ул. 7, д. 41',date:'2026-12-22',cost:8000},paid:1,src:'Instagram'},
+  {id:'З-2058',cl:'К-01',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-18',st:3,lines:[[c3d(1.73,4,'7016'),80],[cpost(2.5,'7016'),81],['КР-ХОМ-7016',243]],dlv:{addr:'Каскелен, КП «Береке Сити»',date:'2026-12-19',cost:18000},paid:0.5,src:'Сарафан',ship:'2026-12-19'},
+  {id:'З-2057',cl:'К-09',mgr:'Ерасыл Нурланов',pl:'Розница',d:'2026-12-17',st:3,lines:[[c3d(2.03,4,'6005'),26],[cpost(3.0,'6005'),27],['КР-ХОМ-6005',108],['КЛ-100-203',1],['СМ-ПБ300',14]],dlv:{addr:'Каскелен, ул. Тауелсиздик 18',date:'2026-12-18',cost:10000},paid:1,src:'2ГИС',ship:'2026-12-18'},
+  {id:'З-2056',cl:'К-10',mgr:'Айдана Сейтова',pl:'Розница',d:'2026-12-12',st:4,lines:[[c3d(1.23,4,'6005'),18],[cpost(2.0,'6005'),19],['КР-ХОМ-6005',38],['КЛ-100-153',1]],dlv:{addr:'Алматы, ЖК «Нурлы Тау», двор 2',date:'2026-12-14',cost:8000},paid:1,src:'Звонок',ship:'2026-12-14'},
+  {id:'З-2055',cl:'К-02',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-11',st:3,lines:[[c3d(1.53,4,'6005'),60],[cpost(2.5,'6005'),60],['КР-ХОМ-6005',180],['ЕШ-П-8017',240]],dlv:null,paid:0,src:'2ГИС',ship:'2026-12-12'},
+  {id:'З-2054',cl:'К-05',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-09',st:4,lines:[[c3d(2.03,5,'6005'),44],[cpost(3.0,'6005'),45],['КР-ХОМ-6005',180],['ВР-400-203',2],['КЛ-100-203',2]],dlv:{addr:'Конаев, школа №4',date:'2026-12-10',cost:22000},paid:1,src:'Instagram',ship:'2026-12-10'},
+  {id:'З-2053',cl:'К-08',mgr:'Айдана Сейтова',pl:'Розница',d:'2026-12-10',st:4,lines:[['ЕШ-М-7016',150],['ТР-40×20',8],[cpost(2.0,'7016'),12],['КР-САМ-100',4]],dlv:{addr:'Талгар, ул. Кунаева 9',date:'2026-12-11',cost:8000},paid:1,src:'Meta-форма',ship:'2026-12-11'},
+  {id:'З-2052',cl:'К-12',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-03',st:3,lines:[['РБ-180-ZN',40],[cpost(2.5,'ZN'),110],['СМ-М400',60]],dlv:{addr:'Шелек, склад агрофирмы',date:'2026-12-05',cost:30000},paid:0,src:'Звонок',ship:'2026-12-05'},
+  {id:'З-2051',cl:'К-14',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-12-02',st:4,lines:[[c3d(1.53,4,'7016'),40],[cpost(2.5,'7016'),41],['КР-ХОМ-7016',123]],dlv:null,paid:1,src:'Сарафан',ship:'2026-12-02'},
+  {id:'З-2050',cl:'К-04',mgr:'Тимур Абдрахманов',pl:'Опт',d:'2026-11-28',st:3,lines:[['СМ-М400',200],['СМ-ПБ300',120],['ПН-С8-ZN',80]],dlv:{addr:'Талгар, Строймаркет',date:'2026-11-29',cost:15000},paid:0.4,src:'Сайт',ship:'2026-11-29'},
+  {id:'З-2049',cl:'К-11',mgr:'Ерасыл Нурланов',pl:'Розница',d:'2026-12-19',st:2,lines:[['СМ-М400',10],['СМ-ПБ300',6]],dlv:null,paid:1,src:'Сарафан'}
+ ];
+ O.forEach(o=>{o.lines=o.lines.map(([c,q])=>{const p=P.find(x=>x.c===c);return [c,q,o.pl==='Опт'?p.op:p.ro]});o.sum=sum(o.lines,l=>l[1]*l[2])+(o.dlv?o.dlv.cost:0);o.paid=Math.round(o.sum*o.paid)});
+ // бронь: всё, что не отгружено
+ O.filter(o=>o.st<3).forEach(o=>o.lines.forEach(([c,q])=>{const p=P.find(x=>x.c===c);p.res+=q;if(p.q<p.res)p.q=p.res+Math.round(p.min/2)}));
+ const ESF=O.filter(o=>o.ship).map((o,i)=>({id:'ЭСФ-'+(318+i),ord:o.id,cl:o.cl,sum:o.sum,ship:o.ship,due:addD(15,o.ship),st:o.ship>='2026-12-12'&&o.ship!=='2026-12-14'?'Черновик':'Принят ИС ЭСФ'}));
+ const DOCS=[];let dn=740;
+ O.forEach(o=>{if(o.st>=1)DOCS.push({id:'СЧ-'+(dn++),t:'Счёт на оплату',ord:o.id,cl:o.cl,sum:o.sum,d:o.d,st:o.paid>=o.sum?'Оплачен':o.paid>0?'Частично':'Ожидает'});
+  if(o.ship){DOCS.push({id:'НК-'+(dn++),t:'Накладная на отпуск',ord:o.id,cl:o.cl,sum:o.sum-(o.dlv?o.dlv.cost:0),d:o.ship,st:'Подписана'});if(o.dlv)DOCS.push({id:'АВР-'+(dn++),t:'АВР (доставка)',ord:o.id,cl:o.cl,sum:o.dlv.cost,d:o.ship,st:o.st===4?'Подписан':'Ждёт подписи'})}});
+ return {
+  chg:0,seq:{o:2062,l:419,d:dn,c:15,t:60,a:28},
+  P,cl:CL,ord:O,esf:ESF,docs:DOCS,
+  leads:[
+   {id:'Л-418',nm:'Бекова Жанар',ph:'+7 702 *** 19 44',src:'WhatsApp',mgr:'Айдана Сейтова',st:0,d:'2026-12-22 09:14',msg:'Здравствуйте, нужен забор 3D зелёный, 35 метров, высота 1,7. Сколько будет с доставкой в Каскелен?',est:620000,ans:0},
+   {id:'Л-417',nm:'ТОО «Нұр Строй Инвест»',ph:'+7 727 *** 44 10',src:'Звонок',mgr:'Тимур Абдрахманов',st:1,d:'2026-12-22 08:40',msg:'Оптом 200 панелей 2,03 графит + столбы, нужен счёт на ТОО и отсрочка',est:3900000,ans:4},
+   {id:'Л-416',nm:'@arman_dacha',ph:'Instagram',src:'Instagram',mgr:'Ерасыл Нурланов',st:0,d:'2026-12-22 08:02',msg:'Евроштакетник коричневый есть в наличии? На 20 метров',est:180000,ans:0},
+   {id:'Л-415',nm:'Мухтаров Данияр',ph:'+7 777 *** 08 51',src:'Meta-форма',mgr:'Айдана Сейтова',st:2,d:'2026-12-21 18:25',msg:'Форма: «Забор под ключ, 60 м, 3D 2,03, ворота откатные»',est:1450000,ans:11},
+   {id:'Л-414',nm:'Ибраева Алия',ph:'+7 705 *** 91 32',src:'2ГИС',mgr:'Ерасыл Нурланов',st:1,d:'2026-12-21 16:10',msg:'Профнастил С8 вишня, 24 листа, есть сегодня?',est:140000,ans:6},
+   {id:'Л-413',nm:'Исмаилов Руслан',ph:'+7 771 *** 63 09',src:'WhatsApp',mgr:'Айдана Сейтова',st:3,d:'2026-12-20 12:47',msg:'Ворота откатные 4 м и 30 метров 3D, высота 2 м',est:790000,ans:3},
+   {id:'Л-412',nm:'Оспанов Берик',ph:'+7 747 *** 27 18',src:'Сайт',mgr:'Ерасыл Нурланов',st:6,d:'2026-12-19 11:30',msg:'Нужна только рабица 3 рулона',est:36000,ans:52,why:'Дорого, купил на рынке «Арзан»'},
+   {id:'Л-411',nm:'Ким Ольга',ph:'+7 701 *** 15 77',src:'Instagram',mgr:'Айдана Сейтова',st:2,d:'2026-12-19 10:05',msg:'Секции сварные с пикой 2×1,5, 14 штук',est:420000,ans:8},
+   {id:'Л-410',nm:'ТОО «Береке Құрылыс»',ph:'+7 701 *** 22 18',src:'Звонок',mgr:'Тимур Абдрахманов',st:4,d:'2026-12-18 15:20',msg:'Повтор: 80 панелей 1,73 графит, столбы 2,5',est:1350000,ans:2},
+   {id:'Л-409',nm:'Сейткали Аружан',ph:'+7 708 *** 40 02',src:'Meta-форма',mgr:'Ерасыл Нурланов',st:6,d:'2026-12-17 20:44',msg:'Хочу узнать цены',est:0,ans:94,why:'Не дозвонились 3 раза'},
+   {id:'Л-408',nm:'Абенов Самат',ph:'+7 700 *** 33 91',src:'WhatsApp',mgr:'Айдана Сейтова',st:5,d:'2026-12-16 09:58',msg:'3D 1,53 зелёный 40 м + калитка',est:540000,ans:2},
+   {id:'Л-407',nm:'ИП «Оразов»',ph:'+7 700 *** 85 30',src:'Сарафан',mgr:'Тимур Абдрахманов',st:2,d:'2026-12-15 14:12',msg:'Под клиента: 50 панелей 1,53, нужен опт-прайс',est:610000,ans:5}
+  ],
+  chat:{
+   'Л-418':[['c','09:14','Здравствуйте, нужен забор 3D зелёный, 35 метров, высота 1,7. Сколько будет с доставкой в Каскелен?']],
+   'Л-416':[['c','08:02','Евроштакетник коричневый есть в наличии? На 20 метров']],
+   'Л-413':[['c','12:47','Здравствуйте. Ворота откатные 4 м и 30 метров 3D, высота 2 м'],['m','12:50','Добрый день, Руслан! Есть в наличии. Столбы 60×40 по 3 м, панель 2,03. Ворота откатные 4,0×2,03 — комплект с фурнитурой. Скинуть расчёт?'],['c','12:52','Да, и доставка в Узынагаш сколько?'],['m','13:05','Расчёт во вложении: 12 панелей, 13 столбов, хомуты, ворота. Доставка в Узынагаш — 15 000 ₸. Бронирую на 3 дня?'],['c','13:20','Бронируйте, завтра оплачу Kaspi']],
+   'Л-415':[['c','18:25','Форма: «Забор под ключ, 60 м, 3D 2,03, ворота откатные»'],['m','18:36','Здравствуйте, Данияр! Монтаж делают наши партнёры-бригады, материалы — от нас. Отправляю расчёт материалов, монтаж бригада посчитает после выезда.']],
+   'Л-414':[['c','16:10','Профнастил С8 вишня, 24 листа, есть сегодня?'],['m','16:16','Здравствуйте! В наличии 0 — ближайший приход 24.12. Могу предложить С8 коричневый RAL 8017, есть 140 листов.']]
+  },
+  sup:[
+   {id:'ПР-118',d:'2026-12-21',sup:'ТОО «СеткаПром» (Караганда)',lines:[[c3d(1.73,4,'6005'),200],[c3d(2.03,4,'7016'),160],['КР-ХОМ-6005',1500]],sum:0,st:'Принят',paid:'Оплачено 50%'},
+   {id:'ПР-117',d:'2026-12-18',sup:'ТОО «Стройсмеси Капшагай»',lines:[['СМ-М400',400],['СМ-ПБ300',300]],sum:0,st:'Принят',paid:'Оплачено'},
+   {id:'ПР-119',d:'2026-12-24',sup:'ТОО «КазПрофЛист»',lines:[['ПН-С8-3005',120],['ПН-С8-8017',120],['ЕШ-П-8017',600]],sum:0,st:'В пути',paid:'Предоплата 30%'}
+  ],
+  inv:{d:'2026-12-22',zone:'3D-сетка',done:0,fact:{}},
+  wo:[
+   {id:'СП-31',d:'2026-12-20',c:c3d(1.53,4,'6005'),q:3,why:'Погнуты при разгрузке фуры',who:'Бауыржан Жумабаев',ok:1},
+   {id:'СП-30',d:'2026-12-14',c:'СМ-М400',q:4,why:'Порваны мешки, намокли',who:'Бауыржан Жумабаев',ok:1},
+   {id:'СП-29',d:'2026-12-06',c:'ПН-С8-8017',q:2,why:'Царапины покрытия — уценка 50%',who:'Динара',ok:1}
+  ],
+  ret:[
+   {id:'ВЗ-12',d:'2026-12-20',ord:'З-2057',cl:'К-09',c:'СМ-ПБ300',q:4,sum:0,why:'Остались лишние мешки, целые',st:'Принят на склад'},
+   {id:'ВЗ-11',d:'2026-12-13',ord:'З-2053',cl:'К-08',c:'ЕШ-М-7016',q:10,sum:0,why:'Лишний штакетник',st:'Деньги возвращены'}
+  ],
+  dds:[
+   ['2026-12-21','in','Оплата заказа З-2059 (Kaspi)','Продажи розница',0],['2026-12-21','out','СеткаПром — 50% за партию ПР-118','Закуп товара',2480000],['2026-12-20','in','Оплата З-2049 (Kaspi QR)','Продажи розница',0],
+   ['2026-12-20','out','ГСМ Газель + Портер','Доставка',46000],['2026-12-19','in','Береке Құрылыс — 50% З-2058','Продажи опт',0],['2026-12-18','out','Стройсмеси Капшагай — ПР-117','Закуп товара',1365000],
+   ['2026-12-18','in','Оплата З-2057 (Kaspi)','Продажи розница',0],['2026-12-17','out','Таргет Instagram/Meta — декабрь','Маркетинг',350000],['2026-12-15','out','Аренда базы Боралдай — декабрь','Аренда',650000],
+   ['2026-12-12','in','ОСИ «Нурлы Тау» — З-2056 (безнал)','Продажи розница',0],['2026-12-10','in','QazStroy Service — З-2054','Продажи опт',0],['2026-12-10','out','Зарплата — аванс','ФОТ',1180000],
+   ['2026-12-10','in','Ким Виктор — З-2053','Продажи розница',0],['2026-12-05','out','Налоги (ИПН, СН, ОПВ) за ноябрь','Налоги',412000],['2026-12-03','in','ИП «Оразов» — З-2051','Продажи опт',0],
+   ['2026-12-02','out','КазПрофЛист — ПР-114','Закуп товара',1920000],['2026-12-01','out','Связь, WhatsApp API, сервер','Офис',38000],['2026-11-30','in','Строймаркет Талгар — 40% З-2050','Продажи опт',0]
+  ],
+  bud:[
+   {dep:'Закуп товара',pl:7800000,ft:5765000},{dep:'ФОТ (12 человек)',pl:3450000,ft:1180000},{dep:'Аренда базы и офиса',pl:780000,ft:650000},{dep:'Доставка (ГСМ, ремонт)',pl:240000,ft:146000},
+   {dep:'Маркетинг',pl:450000,ft:350000},{dep:'Налоги',pl:520000,ft:412000},{dep:'Офис, связь, сервисы',pl:90000,ft:38000}
+  ],
+  plan:{m:'Декабрь 2026',rev:12800000,byM:{'Айдана Сейтова':2000000,'Ерасыл Нурланов':1800000,'Тимур Абдрахманов':9000000}},
+  hist:[['Июл',9.8,6.1,2.3],['Авг',12.4,7.2,2.9],['Сен',14.1,8.4,3.4],['Окт',13.2,8.9,3.3],['Ноя',10.6,7.1,2.6],['Дек',0,0,0]],
+  ai:[
+   {id:'AI-27',mgr:'Ерасыл Нурланов',ch:'Звонок',cl:'Жумабаев Ерлан',d:'2026-12-21 15:42',type:'Неверный размер',sev:3,q:'Клиент: «у меня 30 метров по фасаду». Менеджер вбил в калькулятор 50 м — в счёт ушло 20 панелей вместо 12.',fix:'Перепроверить длину вслух и прислать клиенту расчёт на подтверждение до счёта.',st:0,loss:154000},
+   {id:'AI-26',mgr:'Айдана Сейтова',ch:'WhatsApp',cl:'Бекова Жанар',d:'2026-12-21 11:18',type:'Неверная цена',sev:3,q:'Менеджер: «панель 1,73 — 7 600 ₸». Это опт-цена; клиент розничный, прайс 8 840 ₸.',fix:'Калькулятор сам берёт прайс по типу клиента. Ручной ввод цены — только с согласования.',st:0,loss:24800},
+   {id:'AI-25',mgr:'Ерасыл Нурланов',ch:'Звонок',cl:'Оспанов Берик',d:'2026-12-19 11:34',type:'Грубость',sev:2,q:'«Ну я же вам уже сказал, читайте прайс». Клиент положил трубку, заявка — отказ.',fix:'Разобрать на планёрке, повторить блок «Возражение — дорого».',st:0,loss:36000},
+   {id:'AI-24',mgr:'Айдана Сейтова',ch:'WhatsApp',cl:'Ким Ольга',d:'2026-12-19 10:40',type:'Отклонение от скрипта',sev:1,q:'Не уточнила высоту и цвет, сразу выслала прайс-лист PDF. Клиент молчит 3 дня.',fix:'Скрипт: 3 вопроса (длина, высота, цвет) → расчёт → бронь.',st:0,loss:0},
+   {id:'AI-23',mgr:'Тимур Абдрахманов',ch:'Звонок',cl:'ИП «Оразов»',d:'2026-12-18 16:05',type:'Не предложил доп. товар',sev:1,q:'Продал панели и столбы, не предложил колпаки и пескобетон (+6% к чеку).',fix:'Подсказка калькулятора «С этим берут» включена по умолчанию.',st:1,loss:0},
+   {id:'AI-22',mgr:'Ерасыл Нурланов',ch:'WhatsApp',cl:'Сейткали Аружан',d:'2026-12-17 20:44',type:'Долгий ответ',sev:2,q:'Заявка из Meta-формы пришла в 20:44, первый ответ — через 13 ч 10 мин.',fix:'Автоответ вне рабочего времени + утренний список «ответить первыми».',st:0,loss:0},
+   {id:'AI-21',mgr:'Айдана Сейтова',ch:'Звонок',cl:'Ахметов Нурлан',d:'2026-12-15 12:20',type:'Отклонение от скрипта',sev:1,q:'Не назвала срок брони (3 дня) — клиент думал, что товар закреплён до весны.',fix:'Фраза о сроке брони обязательна, AI проверяет её в каждом звонке.',st:1,loss:0},
+   {id:'AI-20',mgr:'Тимур Абдрахманов',ch:'WhatsApp',cl:'ТОО «Агрофирма Шелек»',d:'2026-12-12 09:30',type:'Неверная цена',sev:2,q:'Дал скидку 8% сверх опт-прайса без согласования руководителя.',fix:'Скидка больше 3% — через кнопку «Запросить скидку».',st:1,loss:62000}
+  ],
+  mkt:[
+   {s:'Instagram (таргет)',sp:220000,l:64,dl:13,rev:3150000},{s:'Meta-формы',sp:130000,l:52,dl:7,rev:1640000},{s:'WhatsApp (органика)',sp:0,l:41,dl:15,rev:2480000},
+   {s:'2ГИС',sp:45000,l:26,dl:8,rev:2210000},{s:'Звонки',sp:0,l:22,dl:9,rev:7300000},{s:'Сарафан и повторные',sp:0,l:18,dl:11,rev:4980000},{s:'Сайт',sp:15000,l:9,dl:2,rev:910000}
+  ],
+  hr:[
+   ['Гульжанат','Партнёр, координатор продаж','Офис','пн–сб 9–18','—','—'],['Асемай','Партнёр, бухгалтерия','Офис','пн–пт 9–18','—','—'],['Динара','Партнёр, закуп и склад','База','пн–сб 9–18','—','—'],
+   ['Айдана Сейтова','Менеджер розницы, WhatsApp','Офис','пн–сб 9–18','оклад + 1,5% с оплат','отпуск 13–24.01'],['Ерасыл Нурланов','Менеджер розницы, WhatsApp','Офис','вт–вс 9–18','оклад + 1,5% с оплат','—'],['Тимур Абдрахманов','Менеджер опта','Офис / выезды','пн–сб 9–18','оклад + 1% с оплат','—'],
+   ['Бауыржан Жумабаев','Кладовщик','База','пн–сб 8–18','оклад','—'],['Азамат Сейдахмет','Грузчик','База','пн–сб 8–18','оклад + сдельно','—'],['Нурбол Ермеков','Грузчик','База','пн–сб 8–18','оклад + сдельно','больничный до 23.12'],
+   ['Серик Касымов','Водитель, Газель 3 т','Доставка','пн–сб 8–19','оклад + рейс','—'],['Олжас Бекенов','Водитель, Hyundai Porter','Доставка','пн–сб 8–19','оклад + рейс','—'],['Мадина Ахмет','Офис-менеджер, касса','Офис','пн–пт 9–18','оклад','—']
+  ],
+  tasks:[
+   {id:'Т-59',t:'Перезвонить Бековой Жанар — расчёт 35 м 3D 1,73',who:'Айдана Сейтова',due:'2026-12-22',st:0,from:'Заявка Л-418'},
+   {id:'Т-58',t:'Подтвердить отсрочку 14 дней для «Нұр Строй Инвест» (новый, лимит 0)',who:'Гульжанат',due:'2026-12-22',st:0,from:'Заявка Л-417'},
+   {id:'Т-57',t:'Отправить ЭСФ по З-2058 и З-2055 — срок 27.12',who:'Асемай',due:'2026-12-24',st:0,from:'ЭСФ'},
+   {id:'Т-56',t:'Заказать 3D 1,53 RAL 6005 Ø4 — остаток ниже минимума',who:'Динара',due:'2026-12-23',st:0,from:'Склад'},
+   {id:'Т-55',t:'Разобрать звонок AI-27 (30 м → 50 м) с Ерасылом',who:'Гульжанат',due:'2026-12-23',st:0,from:'AI-контроль'},
+   {id:'Т-54',t:'Акт сверки с «Агрофирма Шелек» — долг 19 дней',who:'Тимур Абдрахманов',due:'2026-12-21',st:0,from:'Долги'},
+   {id:'Т-53',t:'Инвентаризация зоны «3D-сетка»',who:'Бауыржан Жумабаев',due:'2026-12-22',st:0,from:'Склад'},
+   {id:'Т-52',t:'Согласовать новые цены КазПрофЛист с 1 января',who:'Динара',due:'2026-12-28',st:1,from:'Закуп'}
+  ],
+  route:[
+   {id:'Д-1',ord:'З-2059',car:'Газель 3 т',drv:'Серик Касымов',t:'10:00',addr:'Алматы, мкр. Алгабас, ул. 7, д. 41',st:1,cash:0,photo:0,km:23},
+   {id:'Д-2',ord:'З-2049',car:'—',drv:'самовывоз',t:'12:00',addr:'База Боралдай, самовывоз',st:0,cash:0,photo:0,km:0},
+   {id:'Д-3',ord:'З-2061',car:'Газель 3 т',drv:'Серик Касымов',t:'15:30',addr:'Есик, ул. Абая 112',st:0,cash:0,photo:0,km:61}
+  ],
+  brand:{pal:'6005',logo:'ҚОРҒАН МЕТАЛЛ',sub:'заборы · ворота · стройматериалы',custom:''},
+  sc:{lead:'Л-413',ord:'З-2061',cl:'К-06',ai:'AI-27'},
+  calc:{len:35,h:1.73,w:4,col:'6005',gate:0,gtype:'ВР-350-173',wick:1,bet:1,caps:0,dlv:1,zone:'Каскелен',pl:'Розница',cl:'Бекова Жанар',lead:'Л-418'}
+ };
+}
+const LS='zabory-gulzhanat-v1';
+let D;try{D=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){D=null}
+if(!D||!D.P||!D.sc)D=seed();
+function save(){D.chg=(D.chg||0)+1;try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
+function resetAll(){D=seed();try{localStorage.removeItem(LS)}catch(e){}applyBrand();build();toast('Данные демо возвращены к исходным.')}
+const PR=c=>D.P.find(p=>p.c===c);
+const CLI=id=>D.cl.find(c=>c.id===id);
+const ORD=id=>D.ord.find(o=>o.id===id);
+const free=p=>p.q-p.res;
+const cost=o=>sum(o.lines,l=>{const p=PR(l[0]);return p?p.cost*l[1]:0});
+const debt=o=>Math.max(0,o.sum-o.paid);
+const ordLink=id=>`<a class="code lk" onclick="openOrd('${id}')">${esc(id)}</a>`;
+const clLink=id=>{const c=CLI(id);return c?`<a class="lk" onclick="openCl('${id}')">${esc(c.n)}</a>`:esc(id)};
+const pLink=c=>`<a class="code lk" onclick="openP('${esc(c)}')">${esc(c)}</a>`;
+const ostTag=o=>{const s=OST[o.st];return dot(o.st===0?'wr':o.st===1?'bl':o.st===2?'ok':o.st===3?(debt(o)>0?'bad':'ok'):'mu',s+(o.st===3&&debt(o)>0?' · долг':''))};
+const stockTag=p=>free(p)<=0?dot('bad','нет в наличии'):free(p)<p.min?dot('wr','мало: '+fmt(free(p))):dot('ok','есть: '+fmt(free(p)));
+const shipped=()=>D.ord.filter(o=>o.st>=3);
+const mon=o=>o.d.slice(0,7)==='2026-12';
+const DDSIN=()=>{ // поступления считаем из оплат заказов, расходы — из списка
+ const ins=D.ord.filter(o=>o.paid>0).map(o=>[o.ship||o.d,'in',`Оплата ${o.id} — ${CLI(o.cl).n}`,o.pl==='Опт'?'Продажи опт':'Продажи розница',o.paid]);
+ return ins.concat(D.dds.filter(x=>x[1]==='out')).sort((a,b)=>a[0]<b[0]?1:-1)};
+
+/* ================= экраны ================= */
+const SC={};
+let LF='all',CG='3D-сетка',CQ='',OF='act';
+
+/* ---------- 01 Пульт ---------- */
+function decRev(){return sum(D.ord.filter(mon),o=>o.sum)}
+function byMgr(m){return sum(D.ord.filter(o=>mon(o)&&o.mgr===m),o=>o.sum)}
+SC.dash=()=>{
+ const rev=decRev(),mar=sum(D.ord.filter(mon),o=>o.sum-cost(o)-(o.dlv?o.dlv.cost*0.6:0));
+ const newL=D.leads.filter(l=>l.st===0),dbt=sum(D.ord.filter(o=>o.ship),debt),overdue=D.ord.filter(o=>debt(o)>0&&o.ship&&days(addD(CLI(o.cl).term||0,o.ship))<0);
+ const esfHot=D.esf.filter(e=>e.st==='Черновик'&&days(e.due)<=5),low=D.P.filter(p=>free(p)<p.min),aiN=D.ai.filter(a=>!a.st);
+ const att=[];
+ newL.forEach(l=>att.push(['bad',`Заявка ${l.id} без ответа: ${esc(l.nm)} (${esc(l.src)})`,`go('leads')`]));
+ esfHot.forEach(e=>att.push([days(e.due)<=2?'bad':'wr',`ЭСФ по ${e.ord} — осталось ${days(e.due)} дн. (до ${dt(e.due)})`,`go('esf')`]));
+ overdue.forEach(o=>att.push(['bad',`Просрочен долг ${esc(CLI(o.cl).n)}: ${tg(debt(o))} по ${o.id}`,`go('debt')`]));
+ aiN.filter(a=>a.sev===3).forEach(a=>att.push(['bad',`AI: «${esc(a.type)}» у ${esc(a.mgr)} — ${esc(a.cl)}`,`openAI('${a.id}')`]));
+ if(low.length)att.push(['wr',`${low.length} позиций ниже минимального остатка — пора заказывать`,`go('stock')`]);
+ const pl=D.plan;
+ return head('Пульт руководителя',`${pl.m}: продажи, деньги, склад и качество работы менеджеров — одним экраном. Всё кликается.`)+
+ kpi([['Продажи за декабрь',mln(rev),pct(rev,pl.rev)+'% плана '+mln(pl.rev)],['Валовая маржа',mln(mar),pct(mar,rev)+'% от продаж','ok'],['Заявок без ответа',newL.length,'среднее время ответа 14 мин',newL.length?'bad':''],['Долги клиентов',mln(dbt),overdue.length+' просрочено',overdue.length?'bad':''],['ЭСФ горят',esfHot.length,'срок 15 дней с отгрузки',esfHot.length?'wr':''],['AI: нарушения',aiN.length,'не разобрано','wr']])+
+ `<div class="g64"><div>`+
+ blk('Требует внимания',`<div class="alist">${att.map(a=>`<div class="ai2" onclick="${a[2]}"><i class="d ${a[0]}"></i><span>${a[1]}</span><b>›</b></div>`).join('')}</div>`,att.length+' пунктов')+
+ blk('План продаж по менеджерам',tbl(['Менеджер','Направление','>План','>Факт','Выполнение'],MG.map(m=>{const f=byMgr(m),p=pl.byM[m];return `<tr class="cl" onclick="go('mkpi')"><td>${esc(m)}</td><td class="muted">${m==='Тимур Абдрахманов'?'опт':'розница, WhatsApp'}</td><td class="r">${tg(p)}</td><td class="r">${tg(f)}</td><td style="width:180px">${bar(pct(f,p),pct(f,p)<50?'r':'g')}<small class="muted">${pct(f,p)}%</small></td></tr>`})))+
+ blk('Заказы в работе',tbl(['Заказ','Клиент','Прайс','>Сумма','Статус'],D.ord.filter(o=>o.st<3).map(o=>`<tr class="cl" onclick="openOrd('${o.id}')"><td class="code">${o.id}</td><td>${esc(CLI(o.cl).n)}</td><td class="muted">${o.pl}</td><td class="r">${tg(o.sum)}</td><td>${ostTag(o)}</td></tr>`)))+
+ `</div><div>`+
+ blk('Деньги сегодня',`<div class="money"><div><small>На счетах и Kaspi</small><b>${tg(8460000)}</b></div><div><small>Ожидаем оплат по счетам</small><b>${tg(sum(D.ord.filter(o=>o.st===1),o=>o.sum))}</b></div><div><small>Заплатить поставщикам до 31.12</small><b class="neg">${tg(2480000+1150000)}</b></div></div>`)+
+ blk('Склад: заканчивается',tbl(['Позиция','>Свободно','>Мин.'],low.slice(0,7).map(p=>`<tr class="cl" onclick="openP('${esc(p.c)}')"><td><span class="code">${esc(p.c)}</span><br><small class="muted">${esc(p.n.split(', ')[0])}</small></td><td class="r ${free(p)<=0?'neg':''}">${fmt(free(p))}</td><td class="r muted">${fmt(p.min)}</td></tr>`)),low.length+' поз.')+
+ blk('Откуда заявки (декабрь)',D.mkt.map(m=>`<div class="hb"><span>${esc(m.s)}</span>${bar(pct(m.l,70),'g')}<b>${m.l}</b></div>`).join(''))+
+ `</div></div>`;
+};
+SC.anl=()=>{
+ const h=D.hist.map(x=>x.slice());const dec=h[h.length-1];
+ dec[1]=+(sum(D.ord.filter(o=>mon(o)&&o.pl==='Опт'),o=>o.sum)/1e6).toFixed(1);dec[2]=+(sum(D.ord.filter(o=>mon(o)&&o.pl==='Розница'),o=>o.sum)/1e6).toFixed(1);
+ dec[3]=+((sum(D.ord.filter(mon),o=>o.sum-cost(o)))/1e6).toFixed(1);
+ const mx=Math.max(...h.map(x=>x[1]+x[2]));
+ const G={};D.ord.filter(mon).forEach(o=>o.lines.forEach(([c,q,pr])=>{const p=PR(c);if(!p)return;const g=G[p.g]||(G[p.g]={r:0,c:0});g.r+=q*pr;g.c+=q*p.cost}));
+ const sk={};D.ord.forEach(o=>o.lines.forEach(([c,q,pr])=>{sk[c]=(sk[c]||0)+q*pr}));const top=Object.entries(sk).sort((a,b)=>b[1]-a[1]);const tot=sum(top,x=>x[1]);let acc=0;
+ const avgR=sum(D.ord.filter(o=>o.pl==='Розница'),o=>o.sum)/D.ord.filter(o=>o.pl==='Розница').length,avgO=sum(D.ord.filter(o=>o.pl==='Опт'),o=>o.sum)/D.ord.filter(o=>o.pl==='Опт').length;
+ return head('Аналитика продаж','Опт и розница по месяцам, маржа по группам товаров, средний чек, ABC-анализ: что приносит деньги, а что лежит на складе.')+
+ kpi([['Средний чек розница',tg(avgR)],['Средний чек опт',tg(avgO)],['Доля опта в декабре',pct(dec[1],dec[1]+dec[2])+'%'],['Конверсия заявка → оплата',pct(sum(D.mkt,m=>m.dl),sum(D.mkt,m=>m.l))+'%','за 30 дней','ok']])+
+ `<div class="grid2">`+blk('Продажи по месяцам, млн ₸',`<div class="cols">${h.map(x=>`<div><em>${(x[1]+x[2]).toFixed(1)}</em><i style="height:${pct(x[2],mx)}%" class="y"></i><i style="height:${pct(x[1],mx)}%"></i></div>`).join('')}</div><div class="cl2">${h.map(x=>`<span>${x[0]}</span>`).join('')}</div><p class="small muted" style="margin-top:6px"><i class="d k"></i>опт <i class="d y" style="margin-left:10px"></i>розница · декабрь — по текущим заказам</p>`,'2026')+
+ blk('Маржа по группам товаров, декабрь',tbl(['Группа','>Продажи','>Маржа','%'],Object.entries(G).sort((a,b)=>b[1].r-a[1].r).map(([g,v])=>`<tr class="cl" onclick="CG='${esc(g)}';go('cat')"><td>${esc(g)}</td><td class="r">${tg(v.r)}</td><td class="r">${tg(v.r-v.c)}</td><td style="width:120px">${bar(pct(v.r-v.c,v.r)*2.5,'g')}<small class="muted">${pct(v.r-v.c,v.r)}%</small></td></tr>`)))+`</div>`+
+ blk('ABC-анализ товаров (по выручке)',tbl(['Код','Товар','>Выручка','>Доля','Класс'],top.slice(0,14).map(([c,v])=>{acc+=v;const k=pct(acc,tot)<=80?'A':pct(acc,tot)<=95?'B':'C';const p=PR(c);return `<tr class="cl" onclick="openP('${esc(c)}')"><td class="code">${esc(c)}</td><td>${esc(p?p.n:c)}</td><td class="r">${tg(v)}</td><td class="r">${pct(v,tot)}%</td><td><b class="abc ${k}">${k}</b></td></tr>`})),'A — 80% выручки')+
+ hint('цифры считаются из заказов, оплат и склада — никто не сводит таблицы вручную. Отчёт можно выгрузить в Excel или открыть на телефоне.');
+};
+
+/* ---------- 02 Продажи ---------- */
+SC.leads=()=>{
+ const L=D.leads.filter(l=>LF==='all'?l.st<6:LF==='new'?l.st===0:LF==='lost'?l.st===6:l.src===LF);
+ const flt=[['all','В работе'],['new','Без ответа'],['WhatsApp','WhatsApp'],['Instagram','Instagram'],['Meta-форма','Meta-формы'],['Звонок','Звонки'],['lost','Отказы']];
+ return head('Входящие заявки','WhatsApp, Instagram, Meta-формы, звонки и 2ГИС падают в одну ленту. Видно, кто ответил и через сколько минут, у кого заявка зависла.')+
+ kpi([['Заявок сегодня',D.leads.filter(l=>l.d.startsWith('2026-12-22')).length],['Без ответа',D.leads.filter(l=>l.st===0).length,'ответить до 15 мин','bad'],['Среднее время ответа','14 мин','цель — 10 мин'],['Отказов за неделю',D.leads.filter(l=>l.st===6).length,'причины ниже']])+
+ `<div class="seg">${flt.map(f=>`<button class="${LF===f[0]?'on':''}" onclick="LF='${f[0]}';build()">${f[1]}</button>`).join('')}</div>`+
+ tbl(['№','Когда','Клиент','Канал','Сообщение','Менеджер','>Сумма','Этап',''],L.map(l=>`<tr class="${l.st===0?'hl':''}"><td class="code">${l.id}</td><td class="num small">${l.d.slice(8,10)}.12 ${l.d.slice(11)}</td><td><b>${esc(l.nm)}</b><br><small class="muted">${esc(l.ph)}</small></td><td>${srcIc(l.src)}</td><td class="small" style="max-width:320px">${esc(l.msg)}${l.why?`<br><span class="neg">Отказ: ${esc(l.why)}</span>`:''}</td><td class="small">${esc(l.mgr)}</td><td class="r">${l.est?tg(l.est):'—'}</td><td>${l.st===0?dot('bad','новая'):dot(l.st===6?'mu':l.st>=4?'ok':'bl',FUN[l.st])}<br><small class="muted">${l.ans?'ответ за '+l.ans+' мин':''}</small></td><td class="nw">${l.st===0?`<button class="bt s y" onclick="takeLead('${l.id}')">Взять</button>`:''} <button class="bt s" onclick="D.sc.lead='${l.id}';go('chat')">Чат</button> <button class="bt s" onclick="leadCalc('${l.id}')">Расчёт</button></td></tr>`))+
+ hint('у каждого менеджера свои заявки, руководитель видит все. Если на заявку не ответили 15 минут — она подсвечивается и приходит уведомление Гульжанат. Отказ закрывается только с причиной — потом видно, почему теряем клиентов.');
+};
+function srcIc(s){const m={WhatsApp:'wa',Instagram:'ig','Meta-форма':'mf','Звонок':'ph','2ГИС':'gs','Сарафан':'sf','Сайт':'st'};return `<span class="src ${m[s]||''}"><i></i>${esc(s)}</span>`}
+function takeLead(id){const l=D.leads.find(x=>x.id===id);l.st=1;l.ans=Math.max(1,l.ans||4);if(role.startsWith('Менеджер'))l.mgr=ROLES[role].n.split(', ')[0];save();D.sc.lead=id;go('chat');toast(`Заявка ${id} взята в работу — время ответа зафиксировано.`)}
+function leadCalc(id){const l=D.leads.find(x=>x.id===id);D.sc.lead=id;const C=D.calc;C.cl=l.nm;C.lead=id;C.pl=/ТОО|ИП/.test(l.nm)?'Опт':'Розница';const m=l.msg.match(/(\d+)\s*(м|метр)/);if(m)C.len=+m[1];if(/2[,.]0/.test(l.msg))C.h=2.03;else if(/1[,.]7/.test(l.msg))C.h=1.73;else if(/1[,.]5/.test(l.msg))C.h=1.53;if(/графит/i.test(l.msg))C.col='7016';if(/зел/i.test(l.msg))C.col='6005';C.gate=/ворот/i.test(l.msg)?1:0;if(/откатн/i.test(l.msg))C.gtype='ВО-400-203';if(/Каскелен/.test(l.msg))C.zone='Каскелен';if(l.st<1){l.st=1;l.ans=l.ans||5}save();go('calc')}
+
+const TPL=[['Приветствие','Здравствуйте! Меня зовут {m}, компания «Қорған Металл». Подскажите длину забора, высоту и цвет — сразу посчитаю.'],['Расчёт готов','Расчёт во вложении. Цены по прайсу на сегодня, бронирую товар на 3 дня. Оплата Kaspi или счёт на ТОО.'],['Наличие','Есть в наличии на базе в Боралдае, отгрузим сегодня или доставим завтра.'],['Реквизиты для счёта','Пришлите, пожалуйста, БИН и название ТОО — выставлю счёт за 1 минуту.']];
+SC.chat=()=>{
+ const ids=Object.keys(D.chat);const id=D.sc.lead&&D.chat[D.sc.lead]?D.sc.lead:ids[0];const l=D.leads.find(x=>x.id===id);const M=D.chat[id]||[];
+ const me=role.startsWith('Менеджер')?ROLES[role].n.split(', ')[0]:l.mgr;
+ const sug=/забор|3D|панел/i.test(l.msg)?'Предложить расчёт: длина, высота 1,73, зелёный RAL 6005 — открыть калькулятор с этими данными.':/штакет/i.test(l.msg)?'Есть: евроштакетник П-образный RAL 8017 — 4 цвета в наличии. Спросить про шаг установки (шахматка?).':/профнаст/i.test(l.msg)?'Вишни нет до 24.12 — предложить коричневый RAL 8017 или бронь из поставки ПР-119.':'Уточнить размеры и цвет, затем расчёт.';
+ return head('WhatsApp и Instagram','Все переписки с клиентами — в CRM, а не в личных телефонах. Менеджер ушёл — история осталась у компании. AI подсказывает ответ и проверяет цены.')+
+ `<div class="chatw"><div class="clist">${ids.map(k=>{const x=D.leads.find(y=>y.id===k);const last=D.chat[k][D.chat[k].length-1];return `<div class="ci ${k===id?'on':''}" onclick="D.sc.lead='${k}';build()">${srcIc(x.src)}<b>${esc(x.nm)}</b><small>${esc(last[2].slice(0,58))}…</small><em>${last[1]}</em></div>`}).join('')}</div>
+ <div class="cwin"><div class="chd"><div><b>${esc(l.nm)}</b><small>${esc(l.ph)} · ${esc(l.src)} · менеджер ${esc(l.mgr)}</small></div><div class="acts" style="margin:0"><button class="bt s" onclick="leadCalc('${id}')">Калькулятор</button>${l.cl?'':`<button class="bt s" onclick="leadToClient('${id}')">В клиенты</button>`}</div></div>
+ <div class="msgs" id="msgs">${M.map(m=>`<div class="msg ${m[0]}"><p>${esc(m[2])}</p><small>${m[1]}${m[0]==='m'?' · ✓✓':''}</small></div>`).join('')}</div>
+ <div class="aisug"><b>AI-подсказка</b>${esc(sug)}</div>
+ <div class="tpls">${TPL.map((t,i)=>`<button class="bt s" onclick="sendTpl('${id}',${i})">${t[0]}</button>`).join('')}</div>
+ <div class="cin"><input id="cmsg" placeholder="Сообщение клиенту…" onkeydown="if(event.key==='Enter')sendMsg('${id}')"><button class="bt y" onclick="sendMsg('${id}')">Отправить</button></div></div></div>`+
+ hint('сообщения идут через официальный WhatsApp Business API (≈5 000 ₸/мес) и Instagram Direct. Шаблоны ответов, расчёт и счёт отправляются из чата одной кнопкой. AI читает переписку и ловит ошибки: не та цена, не тот размер, грубость.');
+};
+function nowT(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function sendTpl(id,i){const l=D.leads.find(x=>x.id===id);const t=TPL[i][1].replace('{m}',l.mgr.split(' ')[0]);D.chat[id].push(['m',nowT(),t]);if(l.st===0){l.st=1;l.ans=3}save();build();toast('Отправлено в '+esc(l.src)+'.')}
+function sendMsg(id){const v=(document.getElementById('cmsg')||{}).value;if(!v){toast('Напишите текст сообщения.');return}const l=D.leads.find(x=>x.id===id);D.chat[id].push(['m',nowT(),v]);if(/7\s?600/.test(v)&&!/ТОО|ИП/.test(l.nm))toast('<b>AI:</b> 7 600 ₸ — это опт-цена, клиент розничный. Розница — 8 840 ₸.');else toast('Отправлено.');save();build()}
+function leadToClient(id){const l=D.leads.find(x=>x.id===id);const ex=D.cl.find(c=>c.n===l.nm);if(ex){l.cl=ex.id;save();openCl(ex.id);return}const c={id:'К-'+String(D.seq.c++).padStart(2,'0'),n:l.nm,t:/ТОО|ИП/.test(l.nm)?'Опт':'Розница',ph:l.ph,city:'—',mgr:l.mgr,bin:'',lim:0,term:0,src:l.src,since:ISO(TODAY),note:l.msg};D.cl.push(c);l.cl=c.id;save();build();toast(`Клиент ${esc(c.n)} создан, переписка привязана к карточке.`)}
+
+/* калькулятор */
+const ZONES={'Самовывоз (Боралдай)':0,'Алматы':8000,'Каскелен':12000,'Талгар':12000,'Есик':12000,'Узынагаш':15000,'Конаев':22000,'Шелек':30000};
+function calcLines(){const C=D.calc;const n=Math.ceil(C.len/2.5),posts=n+1;const L=[[c3d(C.h,C.w,C.col),n,'панели: '+C.len+' м ÷ 2,5'],[cpost(POSTL[C.h],C.col),posts,'панелей + 1'],['КР-ХОМ-'+C.col,posts*CLAMPS[C.h],CLAMPS[C.h]+' хомута на столб']];
+ if(C.bet)L.push(['СМ-ПБ300',Math.ceil(posts*0.5),'бетонирование: ½ мешка на столб']);
+ if(C.gate)L.push([C.gtype,1,'ворота']);
+ if(C.wick)L.push(['КЛ-100-'+(C.h>=2.03?'203':C.h>=1.73?'173':'153'),1,'калитка под высоту забора']);
+ return L.map(([c,q,why])=>{const p=PR(c);return {c,q,why,p,pr:p?(C.pl==='Опт'?p.op:p.ro):0}})}
+SC.calc=()=>{
+ const C=D.calc,L=calcLines(),mat=sum(L,x=>x.q*x.pr),dl=C.dlv?ZONES[C.zone]||0:0,tot=mat+dl,cs=sum(L,x=>x.q*(x.p?x.p.cost:0));
+ const short=L.filter(x=>x.p&&free(x.p)<x.q);
+ const opt=(a,v,f)=>a.map(x=>`<option value="${x[0]}" ${String(v)===String(x[0])?'selected':''}>${x[1]}</option>`).join('');
+ return head('Калькулятор забора','Менеджер вводит длину, высоту и цвет — система сама считает панели, столбы, хомуты, смесь, ворота и доставку по нужному прайсу и сразу проверяет остаток на складе.')+
+ `<div class="g64"><div>`+blk('Параметры',`<div class="fm">
+  <label>Клиент<input value="${esc(C.cl)}" onchange="D.calc.cl=this.value;save()"></label>
+  <label>Прайс<select onchange="D.calc.pl=this.value;save();build()">${opt([['Розница','Розница'],['Опт','Опт']],C.pl)}</select></label>
+  <label>Длина забора, м<input type="number" min="1" value="${C.len}" onchange="D.calc.len=Math.max(1,+this.value||1);save();build()"></label>
+  <label>Высота панели<select onchange="D.calc.h=+this.value;save();build()">${opt(HS.map(h=>[h,String(h).replace('.',',')+' м']),C.h)}</select></label>
+  <label>Пруток<select onchange="D.calc.w=+this.value;save();build()">${opt([[4,'Ø4 мм — стандарт'],[5,'Ø5 мм — усиленная']],C.w)}</select></label>
+  <label>Цвет<select onchange="D.calc.col=this.value;save();build()">${opt([['6005','зелёный RAL 6005'],['7016','графит RAL 7016'],['ZN','оцинковка']],C.col)}</select></label>
+  <label>Ворота<select onchange="D.calc.gate=this.value?1:0;if(this.value)D.calc.gtype=this.value;save();build()"><option value="">без ворот</option>${opt(D.P.filter(p=>p.g==='Ворота и калитки'&&p.c[0]==='В').map(p=>[p.c,p.n.split(', ')[0]+' '+p.c.slice(3)]),C.gate?C.gtype:'')}</select></label>
+  <label>Калитка<select onchange="D.calc.wick=+this.value;save();build()">${opt([[0,'нет'],[1,'да, под высоту']],C.wick)}</select></label>
+  <label>Бетонирование столбов<select onchange="D.calc.bet=+this.value;save();build()">${opt([[1,'да, пескобетон'],[0,'нет, забивные']],C.bet)}</select></label>
+  <label>Доставка<select onchange="D.calc.zone=this.value;D.calc.dlv=1;save();build()">${opt(Object.keys(ZONES).map(z=>[z,z+(ZONES[z]?' — '+fmt(ZONES[z])+' ₸':'')]),C.zone)}</select></label></div>`)+
+ blk('Расчёт',tbl(['Код','Позиция','Как посчитано','>Кол-во','>Цена','>Сумма','Склад'],L.map(x=>`<tr class="${x.p&&free(x.p)<x.q?'bad':''}"><td class="code">${esc(x.c)}</td><td>${esc(x.p?x.p.n:x.c)}</td><td class="small muted">${esc(x.why)}</td><td class="r">${fmt(x.q)} ${x.p?x.p.u:''}</td><td class="r">${fmt(x.pr)}</td><td class="r">${fmt(x.q*x.pr)}</td><td>${x.p?(free(x.p)>=x.q?dot('ok','есть '+fmt(free(x.p))):dot('bad','свободно '+fmt(Math.max(0,free(x.p))))):''}</td></tr>`).concat(dl?[`<tr><td class="code">ДОСТ</td><td>Доставка: ${esc(C.zone)}</td><td class="small muted">Газель 3 т</td><td class="r">1</td><td class="r">${fmt(dl)}</td><td class="r">${fmt(dl)}</td><td></td></tr>`]:[]).concat([`<tr class="tot"><td></td><td colspan="4">Итого по прайсу «${C.pl}»</td><td class="r">${fmt(tot)}</td><td></td></tr>`])))+
+ `</div><div>`+blk('Итог для клиента',`<div class="sum1"><small>${esc(C.cl)} · ${C.len} м · ${String(C.h).replace('.',',')} м · ${COLS[C.col]}</small><b>${tg(tot)}</b><span>материалы ${tg(mat)}${dl?' + доставка '+tg(dl):''}</span></div>
+  ${short.length?`<div class="warnb"><b>Не хватает на складе:</b> ${short.map(x=>esc(x.c)+' — нужно '+x.q+', свободно '+Math.max(0,free(x.p))).join('; ')}. Ближайший приход — ПР-119, 24.12.</div>`:`<div class="okb">Всё есть на складе — можно бронировать.</div>`}
+  ${role==='Руководитель'||role==='Менеджер опта'?`<div class="note small">Маржа расчёта (видит только руководитель и опт): <b>${tg(mat-cs)}</b> · ${pct(mat-cs,mat)}%</div>`:''}
+  <div class="acts col"><button class="bt y" onclick="calcSend()">Отправить расчёт в WhatsApp</button><button class="bt k" onclick="calcOrder()">Забронировать и создать заказ</button><button class="bt" onclick="calcOrder(1)">Счёт в 1 клик</button></div>`)+
+ blk('С этим обычно берут',`<div class="ups">${[['КП-6060-'+(C.col==='ZN'?'6005':C.col==='7016'?'7016':'6005'),'колпаки на столбы ворот'],['СМ-М400','цемент для ворот'],['КР-САМ-100','саморезы']].map(([c,w])=>{const p=PR(c);return p?`<div><b>${esc(p.n.split(', ')[0])}</b><small>${esc(w)} · ${fmt(C.pl==='Опт'?p.op:p.ro)} ₸</small></div>`:''}).join('')}</div>`)+
+ hint('цены берутся из прайса по типу клиента: розница или опт — менеджер не может случайно дать оптовую цену частнику. Длину и высоту AI сверяет с перепиской: если клиент писал «30 метров», а в расчёте 50 — предупреждение до отправки счёта.')+`</div></div>`;
+};
+function calcSend(){const id=D.calc.lead;const L=calcLines();const tot=sum(L,x=>x.q*x.pr)+(D.calc.dlv?ZONES[D.calc.zone]||0:0);
+ if(id&&D.chat[id]===undefined)D.chat[id]=[];if(id){D.chat[id].push(['m',nowT(),`Расчёт: ${D.calc.len} м забора 3D ${String(D.calc.h).replace('.',',')} м, ${COLS[D.calc.col]}. ${L.map(x=>x.p.n.split(', ')[0]+' — '+x.q+' '+x.p.u).join('; ')}. Итого ${fmt(tot)} ₸ с доставкой. Бронирую на 3 дня?`]);const l=D.leads.find(x=>x.id===id);if(l&&l.st<2)l.st=2;if(l)l.est=tot}
+ save();toast('Расчёт на '+tg(tot)+' отправлен клиенту в WhatsApp, заявка перешла в «КП отправлено».')}
+function calcOrder(inv){const C=D.calc;const L=calcLines();
+ let cl=D.cl.find(c=>c.n===C.cl);if(!cl){cl={id:'К-'+String(D.seq.c++).padStart(2,'0'),n:C.cl,t:C.pl,ph:'—',city:C.zone,mgr:role.startsWith('Менеджер')?ROLES[role].n.split(', ')[0]:'Айдана Сейтова',bin:'',lim:0,term:0,src:'WhatsApp',since:ISO(TODAY),note:'Создан из калькулятора'};D.cl.push(cl)}
+ const o={id:'З-'+(D.seq.o++),cl:cl.id,mgr:cl.mgr,pl:C.pl,d:ISO(TODAY),st:0,lines:L.map(x=>[x.c,x.q,x.pr]),dlv:C.dlv&&ZONES[C.zone]?{addr:C.zone,date:addD(2),cost:ZONES[C.zone]}:null,paid:0,src:'Калькулятор'};
+ o.sum=sum(o.lines,l=>l[1]*l[2])+(o.dlv?o.dlv.cost:0);o.lines.forEach(([c,q])=>{const p=PR(c);if(p)p.res+=q});D.ord.unshift(o);D.sc.ord=o.id;D.sc.cl=cl.id;
+ const l=D.leads.find(x=>x.id===C.lead);if(l){l.st=Math.max(l.st,3);l.cl=cl.id}
+ if(inv)invoice(o.id,1);save();go('orders');openOrd(o.id);toast(`Заказ ${o.id} создан, товар забронирован на 3 дня${inv?', счёт выставлен и отправлен клиенту':''}.`)}
+
+/* воронка */
+SC.deals=()=>{const st=[0,1,2,3,4,5];
+ return head('Воронка сделок','Каждая заявка движется по этапам: новая → расчёт → КП → счёт → оплата → отгрузка. Видно, где застревают деньги.')+
+ kpi(st.map(i=>[FUN[i],D.leads.filter(l=>l.st===i).length,tg(sum(D.leads.filter(l=>l.st===i),l=>l.est))]))+
+ `<div class="kan" style="--n:6">${st.map(i=>`<div class="kc"><h4>${FUN[i]}<span>${D.leads.filter(l=>l.st===i).length}</span></h4>${D.leads.filter(l=>l.st===i).map(l=>`<div class="ki" onclick="D.sc.lead='${l.id}';go('chat')"><b>${esc(l.nm)}</b><small>${esc(l.src)} · ${esc(l.mgr.split(' ')[0])}</small><small>${l.est?tg(l.est):'сумма не известна'}</small>${i<5?`<button class="bt s" onclick="event.stopPropagation();moveLead('${l.id}')">→ ${FUN[i+1]}</button>`:''}</div>`).join('')||'<div class="ki muted">—</div>'}</div>`).join('')}</div>`+
+ blk('Причины отказов',tbl(['Заявка','Клиент','Менеджер','Причина'],D.leads.filter(l=>l.st===6).map(l=>`<tr><td class="code">${l.id}</td><td>${esc(l.nm)}</td><td>${esc(l.mgr)}</td><td class="neg">${esc(l.why||'—')}</td></tr>`)))+
+ hint('перетаскивание этапов вручную не нужно: выставили счёт — сделка сама на «Счёт», пришла оплата Kaspi — на «Оплата», отгрузили — на «Отгрузка».');
+};
+function moveLead(id){const l=D.leads.find(x=>x.id===id);if(l.st<5)l.st++;save();build();toast(`${esc(l.nm)} → «${FUN[l.st]}».`)}
+
+/* клиент */
+SC.client=()=>{const c=CLI(D.sc.cl)||D.cl[0];const O=D.ord.filter(o=>o.cl===c.id);const db=sum(O,debt);const chatL=D.leads.find(l=>l.cl===c.id||l.nm===c.n);
+ return head(esc(c.n),`${c.t} · ${esc(c.city)} · клиент с ${dt(c.since)} · менеджер ${esc(c.mgr)}`)+
+ `<div class="seg">${D.cl.map(x=>`<button class="${x.id===c.id?'on':''}" onclick="D.sc.cl='${x.id}';build()">${esc(x.n.replace(/ТОО |ИП /,'').replace(/[«»]/g,'').slice(0,18))}</button>`).join('')}</div>`+
+ kpi([['Куплено всего',tg(sum(O,o=>o.sum)),O.length+' заказов'],['Долг',tg(db),c.term?'отсрочка '+c.term+' дн.':'предоплата',db?'bad':'ok'],['Кредитный лимит',c.lim?tg(c.lim):'—',c.lim?'свободно '+tg(Math.max(0,c.lim-db)):''],['Прайс',c.t==='Опт'?'Опт':'Розница',c.bin?'БИН '+c.bin:'физлицо']])+
+ `<div class="grid2">`+blk('Заказы',tbl(['Заказ','Дата','>Сумма','>Долг','Статус'],O.map(o=>`<tr class="cl" onclick="openOrd('${o.id}')"><td class="code">${o.id}</td><td class="num">${dt(o.d)}</td><td class="r">${tg(o.sum)}</td><td class="r ${debt(o)?'neg':''}">${debt(o)?tg(debt(o)):'—'}</td><td>${ostTag(o)}</td></tr>`)))+
+ blk('Карточка',`<dl class="dl2"><dt>Телефон / WhatsApp</dt><dd>${esc(c.ph)}</dd><dt>Источник</dt><dd>${esc(c.src)}</dd><dt>Заметка</dt><dd>${esc(c.note)}</dd><dt>Документы</dt><dd>${D.docs.filter(d=>d.cl===c.id).length} шт. — счета, накладные, АВР</dd><dt>Переписка</dt><dd>${chatL&&D.chat[chatL.id]?`<a class="lk" onclick="D.sc.lead='${chatL.id}';go('chat')">${D.chat[chatL.id].length} сообщений в WhatsApp</a>`:'звонки, записи в разделе AI'}</dd></dl><div class="acts"><button class="bt y" onclick="D.calc.cl='${esc(c.n)}';D.calc.pl='${c.t}';save();go('calc')">Новый расчёт</button>${c.t==='Опт'?`<button class="bt" onclick="D.sc.cl='${c.id}';go('sverka')">Акт сверки</button>`:''}</div>`)+`</div>`+
+ hint('вся история клиента в одном месте: заказы, оплаты, долги, документы, переписка и звонки. Повторный клиент звонит — менеджер сразу видит, что он брал в прошлый раз и по какой цене.');
+};
+
+/* заказы */
+SC.orders=()=>{const O=D.ord.filter(o=>OF==='all'?1:OF==='act'?o.st<3:OF==='debt'?debt(o)>0:o.st>=3);
+ return head('Заказы и бронь','Заказ бронирует товар на складе на 3 дня. Счёт, оплата, накладная, доставка и ЭСФ — кнопками из заказа, без перепечатывания в Excel.')+
+ kpi([['В брони',D.ord.filter(o=>o.st===0).length,tg(sum(D.ord.filter(o=>o.st===0),o=>o.sum))],['Ждут оплату',D.ord.filter(o=>o.st===1).length,tg(sum(D.ord.filter(o=>o.st===1),o=>o.sum)),'wr'],['Оплачены, к отгрузке',D.ord.filter(o=>o.st===2).length,'','ok'],['Отгружены с долгом',D.ord.filter(o=>o.st===3&&debt(o)).length,tg(sum(D.ord.filter(o=>o.st===3),debt)),'bad']])+
+ `<div class="seg">${[['act','В работе'],['debt','С долгом'],['done','Отгружены'],['all','Все']].map(f=>`<button class="${OF===f[0]?'on':''}" onclick="OF='${f[0]}';build()">${f[1]}</button>`).join('')}</div>`+
+ tbl(['Заказ','Дата','Клиент','Прайс','Менеджер','>Сумма','>Оплачено','Статус','Следующий шаг'],O.map(o=>`<tr class="cl ${D.sc.ord===o.id?'hl':''}" onclick="openOrd('${o.id}')"><td class="code">${o.id}</td><td class="num">${dt(o.d)}</td><td>${esc(CLI(o.cl).n)}</td><td class="muted">${o.pl}</td><td class="small">${esc(o.mgr)}</td><td class="r">${tg(o.sum)}</td><td class="r">${tg(o.paid)}</td><td>${ostTag(o)}</td><td>${nextBtn(o)}</td></tr>`))+
+ hint('бронь снимается автоматически через 3 дня, если нет оплаты, — товар возвращается в свободный остаток. Оптовым клиентам с лимитом отгрузка возможна до оплаты, в пределах лимита и отсрочки.');
+};
+function nextBtn(o){const b=(f,t,c)=>`<button class="bt s ${c||''}" onclick="event.stopPropagation();${f}('${o.id}')">${t}</button>`;
+ if(o.st===0)return b('invoice','Выставить счёт','y');if(o.st===1)return b('payOrd','Отметить оплату','y')+(CLI(o.cl).lim?' '+b('shipOrd','Отгрузить в долг'):'');if(o.st===2)return b('shipOrd','Отгрузить','k');if(o.st===3)return debt(o)?b('payOrd','Оплата долга','y'):b('closeOrd','Закрыть');return '<span class="muted small">закрыт</span>'}
+function invoice(id,silent){const o=ORD(id);if(o.st<1)o.st=1;if(!D.docs.find(d=>d.ord===id&&d.t==='Счёт на оплату'))D.docs.unshift({id:'СЧ-'+(D.seq.d++),t:'Счёт на оплату',ord:id,cl:o.cl,sum:o.sum,d:ISO(TODAY),st:'Ожидает'});const l=D.leads.find(x=>x.cl===o.cl);if(l&&l.st<3)l.st=3;if(!silent){save();build();toast(`Счёт по ${id} на ${tg(o.sum)} сформирован и отправлен клиенту в WhatsApp (PDF).`)}}
+function payOrd(id){const o=ORD(id);const was=o.paid;o.paid=o.sum;if(o.st<2)o.st=2;if(o.st===3)o.st=4;D.docs.filter(d=>d.ord===id&&d.t==='Счёт на оплату').forEach(d=>d.st='Оплачен');const l=D.leads.find(x=>x.cl===o.cl);if(l&&l.st<4)l.st=4;save();build();toast(`Оплата ${tg(o.sum-was)} по ${id} зачислена (Kaspi), попала в ДДС.`)}
+function shipOrd(id){const o=ORD(id);if(o.st<1)invoice(id,1);o.lines.forEach(([c,q])=>{const p=PR(c);if(p){p.q-=q;p.res=Math.max(0,p.res-q)}});o.st=3;o.ship=ISO(TODAY);
+ D.docs.unshift({id:'НК-'+(D.seq.d++),t:'Накладная на отпуск',ord:id,cl:o.cl,sum:o.sum-(o.dlv?o.dlv.cost:0),d:o.ship,st:'Подписана'});if(o.dlv){D.docs.unshift({id:'АВР-'+(D.seq.d++),t:'АВР (доставка)',ord:id,cl:o.cl,sum:o.dlv.cost,d:o.ship,st:'Ждёт подписи'});if(!D.route.find(r=>r.ord===id))D.route.push({id:'Д-'+(D.route.length+1),ord:id,car:'Газель 3 т',drv:'Серик Касымов',t:'17:00',addr:o.dlv.addr,st:0,cash:0,photo:0,km:30})}
+ D.esf.unshift({id:'ЭСФ-'+(330+D.esf.length),ord:id,cl:o.cl,sum:o.sum,ship:o.ship,due:addD(15,o.ship),st:'Черновик'});if(debt(o)===0)o.st=3;
+ const l=D.leads.find(x=>x.cl===o.cl);if(l&&l.st<5)l.st=5;save();build();toast(`${id} отгружен: остатки списаны, накладная${o.dlv?', АВР на доставку':''} и черновик ЭСФ созданы. Срок ЭСФ — ${dt(addD(15,o.ship))}.`)}
+function closeOrd(id){const o=ORD(id);o.st=4;save();build();toast(`Заказ ${id} закрыт.`)}
+function cancelOrd(id){const o=ORD(id);if(o.st>=3){toast('Отгруженный заказ не отменить — оформите возврат.');return}o.lines.forEach(([c,q])=>{const p=PR(c);if(p)p.res=Math.max(0,p.res-q)});D.ord=D.ord.filter(x=>x.id!==id);closeM();save();build();toast(`Заказ ${id} отменён, бронь снята.`)}
+function openOrd(id){const o=ORD(id);if(!o)return;D.sc.ord=id;const c=CLI(o.cl);
+ openM(`Заказ ${o.id} · ${esc(c.n)}`,`${o.pl} · ${dt(o.d)} · ${esc(o.mgr)} · ${OST[o.st]}`,
+ `<div class="trail">${OST.map((s,i)=>`<span class="${i<o.st?'done':i===o.st?'now':''}"><b>${i+1}</b>${s}</span>`).join('')}</div>`+
+ tbl(['Код','Позиция','>Кол-во','>Цена','>Сумма'],o.lines.map(([cc,q,pr])=>{const p=PR(cc);return `<tr><td class="code">${esc(cc)}</td><td>${esc(p?p.n:cc)}</td><td class="r">${fmt(q)}</td><td class="r">${fmt(pr)}</td><td class="r">${fmt(q*pr)}</td></tr>`}).concat(o.dlv?[`<tr><td class="code">ДОСТ</td><td>Доставка: ${esc(o.dlv.addr)}, ${dt(o.dlv.date)}</td><td class="r">1</td><td class="r">${fmt(o.dlv.cost)}</td><td class="r">${fmt(o.dlv.cost)}</td></tr>`]:[]).concat([`<tr class="tot"><td></td><td>Итого · оплачено ${tg(o.paid)}</td><td></td><td></td><td class="r">${fmt(o.sum)}</td></tr>`]))+
+ `<p class="small muted" style="margin:8px 0">Документы: ${D.docs.filter(d=>d.ord===id).map(d=>`<a class="lk" onclick="openDoc('${d.id}')">${d.id}</a>`).join(', ')||'ещё нет'}${D.esf.find(e=>e.ord===id)?' · ЭСФ '+D.esf.find(e=>e.ord===id).st.toLowerCase():''}</p>
+ <div class="acts">${nextBtn(o).replace(/event\.stopPropagation\(\);/g,'closeM();')}<button class="bt" onclick="closeM();openCl('${o.cl}')">Клиент</button>${o.st<3?`<button class="bt" onclick="cancelOrd('${o.id}')">Отменить и снять бронь</button>`:''}</div>`)}
+function openCl(id){D.sc.cl=id;closeM();go('client')}
+
+/* ---------- 03 Товары ---------- */
+const GROUPS=()=>[...new Set(D.P.map(p=>p.g))];
+SC.cat=()=>{const G=GROUPS();const L=D.P.filter(p=>(CG==='Все'||p.g===CG)&&(!CQ||(p.n+p.c).toLowerCase().includes(CQ.toLowerCase())));
+ return head('Каталог: 104 позиции','Заборы, столбы, крепёж, профнастил, евроштакетник, ворота, секции, рабица и смеси. Одна база — для склада, прайса, калькулятора и документов.')+
+ kpi([['Позиций',D.P.length,G.length+' групп'],['Товара на складе',mln(sum(D.P,p=>p.q*p.cost)),'по себестоимости'],['Ниже минимума',D.P.filter(p=>free(p)<p.min).length,'','wr'],['Нет в наличии',D.P.filter(p=>free(p)<=0).length,'','bad']])+
+ `<div class="seg">${['Все'].concat(G).map(g=>`<button class="${CG===g?'on':''}" onclick="CG='${esc(g)}';build()">${esc(g)} <small>${g==='Все'?D.P.length:D.P.filter(p=>p.g===g).length}</small></button>`).join('')}</div>
+ <div class="srch"><input placeholder="Поиск: «1,73», «графит», «С8»…" value="${esc(CQ)}" oninput="CQ=this.value;clearTimeout(window._cq);window._cq=setTimeout(()=>{build();const i=document.querySelector('.srch input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)"></div>`+
+ tbl(['Код','Наименование','Ед.','>Остаток','>Бронь','Свободно','>Розница','>Опт','>Маржа'],L.map(p=>`<tr class="cl" onclick="openP('${esc(p.c)}')"><td class="code">${esc(p.c)}</td><td>${esc(p.n)}</td><td class="muted">${p.u}</td><td class="r">${fmt(p.q)}</td><td class="r muted">${p.res?fmt(p.res):'—'}</td><td>${stockTag(p)}</td><td class="r">${fmt(p.ro)}</td><td class="r">${fmt(p.op)}</td><td class="r muted">${pct(p.ro-p.cost,p.ro)}%</td></tr>`))+
+ hint('у каждого товара код, остаток, бронь, две цены и поставщик. Новую позицию добавляют за минуту — она сразу появляется в калькуляторе, прайсе и на складе.');
+};
+function openP(c){const p=PR(c);if(!p)return;const O=D.ord.filter(o=>o.lines.some(l=>l[0]===c));
+ openM(esc(p.n),`${esc(p.c)} · ${esc(p.g)} · поставщик ${esc(p.sup)}`,
+ kpi([['На складе',fmt(p.q)+' '+p.u],['В брони',fmt(p.res)],['Свободно',fmt(free(p)),'',free(p)<p.min?'bad':'ok'],['Себестоимость',tg(p.cost)]])+
+ `<div class="fm"><label>Розница, ₸<input type="number" id="pro" value="${p.ro}"></label><label>Опт, ₸<input type="number" id="pop" value="${p.op}"></label><label>Мин. остаток<input type="number" id="pmin" value="${p.min}"></label></div>
+ <div class="acts">${['Руководитель','Закуп и склад'].includes(role)?`<button class="bt y" onclick="saveP('${esc(c)}')">Сохранить цены</button>`:'<span class="small muted">Цены меняют руководитель и закуп.</span>'}<button class="bt" onclick="closeM();CQ='${esc(c)}';CG='Все';go('cat')">Показать в каталоге</button></div>`+
+ blk('В заказах',tbl(['Заказ','Клиент','>Кол-во','Статус'],O.map(o=>`<tr><td class="code">${o.id}</td><td>${esc(CLI(o.cl).n)}</td><td class="r">${fmt(o.lines.find(l=>l[0]===c)[1])}</td><td>${ostTag(o)}</td></tr>`))))}
+function saveP(c){const p=PR(c);p.ro=+document.getElementById('pro').value||p.ro;p.op=+document.getElementById('pop').value||p.op;p.min=+document.getElementById('pmin').value||0;save();closeM();build();toast(`Цены ${esc(c)} обновлены — калькулятор и прайсы уже считают по новым.`)}
+
+SC.price=()=>{const G=GROUPS();
+ return head('Прайс-листы: опт и розница','Два прайса из одной базы. Наценка задаётся на группу, цены пересчитываются сразу везде. Клиенту прайс уходит PDF-ом в WhatsApp.')+
+ kpi([['Прайс «Розница»','от себест. +36%','для частных клиентов'],['Прайс «Опт»','от себест. +17%','ТОО, ИП, монтажники'],['Действует с','01.12.2026','следующий пересмотр 01.01'],['Изменений цен за месяц','14','журнал ниже']])+
+ tbl(['Группа','Позиций','>Ср. себест.','>Ср. розница','>Ср. опт','Наценка розн. / опт',''],G.map(g=>{const L=D.P.filter(p=>p.g===g);const a=f=>sum(L,f)/L.length;return `<tr><td><b>${esc(g)}</b></td><td>${L.length}</td><td class="r">${fmt(a(p=>p.cost))}</td><td class="r">${fmt(a(p=>p.ro))}</td><td class="r">${fmt(a(p=>p.op))}</td><td class="num">${pct(a(p=>p.ro)-a(p=>p.cost),a(p=>p.cost))}% / ${pct(a(p=>p.op)-a(p=>p.cost),a(p=>p.cost))}%</td><td class="nw"><button class="bt s" onclick="bump('${esc(g)}',5)">+5%</button> <button class="bt s" onclick="bump('${esc(g)}',-3)">−3%</button></td></tr>`}))+
+ `<div class="grid2">`+blk('Отправить прайс клиенту',`<div class="fm"><label>Клиент<select id="prc">${D.cl.map(c=>`<option value="${c.id}">${esc(c.n)} — ${c.t}</option>`).join('')}</select></label><label>Группы<select><option>Все группы</option>${G.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label></div><button class="bt y" onclick="const c=CLI(document.getElementById('prc').value);toast('Прайс «'+c.t+'» (PDF) отправлен '+esc(c.n)+' в WhatsApp.')">Отправить PDF в WhatsApp</button>`)+
+ blk('Журнал изменений цен',tbl(['Дата','Что','Кто'],[['21.12','3D-сетка Ø5 — +4% (новая цена СеткаПром)','Динара'],['18.12','Цемент М500 — опт 3 100 → 3 150','Динара'],['10.12','Евроштакетник — акция −5% до 31.12','Гульжанат'],['01.12','Новый прайс на декабрь','Гульжанат']].map(r=>`<tr><td class="num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`)))+`</div>`;
+};
+function bump(g,k){if(!['Руководитель','Закуп и склад'].includes(role)){toast('Цены меняют руководитель и закуп.');return}D.P.filter(p=>p.g===g).forEach(p=>{p.ro=rr(p.ro*(1+k/100));p.op=rr(p.op*(1+k/100))});save();build();toast(`«${esc(g)}»: цены ${k>0?'+':''}${k}% в обоих прайсах.`)}
+
+/* ---------- 04 Склад ---------- */
+SC.stock=()=>{const G=GROUPS();const low=D.P.filter(p=>free(p)<p.min);
+ return head('Остатки и бронь','Сколько лежит на базе, сколько забронировано под заказы и сколько можно продать прямо сейчас. Минимальный остаток подсказывает, что пора заказывать.')+
+ kpi([['Товара на складе',mln(sum(D.P,p=>p.q*p.cost)),'по себестоимости'],['Забронировано',mln(sum(D.P,p=>p.res*p.cost)),D.ord.filter(o=>o.st<3).length+' заказов'],['Ниже минимума',low.length,'','wr'],['Приход в пути',D.sup.filter(s=>s.st==='В пути').length,'ПР-119 — 24.12']])+
+ G.map(g=>{const L=D.P.filter(p=>p.g===g);return blk(esc(g),tbl(['Код','Товар','>Остаток','>Бронь','>Свободно','Состояние'],L.filter(p=>p.res||free(p)<p.min||g!=='3D-сетка'||p.c.endsWith('6005')).slice(0,g==='3D-сетка'?14:8).map(p=>`<tr class="cl" onclick="openP('${esc(p.c)}')"><td class="code">${esc(p.c)}</td><td>${esc(p.n)}</td><td class="r">${fmt(p.q)}</td><td class="r">${p.res?fmt(p.res):'—'}</td><td class="r ${free(p)<=0?'neg':''}">${fmt(free(p))}</td><td>${stockTag(p)}</td></tr>`)),L.length+' поз. · '+mln(sum(L,p=>p.q*p.cost)))}).join('')+
+ `<div class="acts"><button class="bt y" onclick="buyLow()">Сформировать заказ поставщикам (${low.length} поз.)</button></div>`;
+};
+function buyLow(){const low=D.P.filter(p=>free(p)<p.min);const by={};low.forEach(p=>{(by[p.sup]=by[p.sup]||[]).push([p.c,Math.max(p.min*2-free(p),p.min)])});
+ Object.entries(by).forEach(([s,L])=>D.sup.unshift({id:'ПР-'+(120+D.sup.length),d:addD(3),sup:s,lines:L,sum:0,st:'Заказан',paid:'Ждёт оплаты'}));save();go('inc');toast(`Создано ${Object.keys(by).length} заказов поставщикам на ${low.length} позиций.`)}
+SC.inc=()=>{D.sup.forEach(s=>s.sum=sum(s.lines,l=>{const p=PR(l[0]);return p?p.cost*l[1]:0}));
+ return head('Приход от поставщика','Заказ поставщику → в пути → приёмка на базе по факту. Расхождения и брак фиксируются сразу, себестоимость и остатки обновляются сами.')+
+ kpi([['Заказано и в пути',D.sup.filter(s=>s.st!=='Принят').length,tg(sum(D.sup.filter(s=>s.st!=='Принят'),s=>s.sum))],['Принято в декабре',D.sup.filter(s=>s.st==='Принят').length,tg(sum(D.sup.filter(s=>s.st==='Принят'),s=>s.sum))],['Поставщиков',new Set(D.P.map(p=>p.sup)).size]])+
+ D.sup.map(s=>blk(`${s.id} · ${esc(s.sup)}`,tbl(['Код','Товар','>Кол-во','>Себест.','>Сумма'],s.lines.map(([c,q])=>{const p=PR(c);return `<tr><td class="code">${esc(c)}</td><td>${esc(p?p.n:c)}</td><td class="r">${fmt(q)}</td><td class="r">${fmt(p?p.cost:0)}</td><td class="r">${fmt(q*(p?p.cost:0))}</td></tr>`}))+`<div class="acts">${s.st!=='Принят'?`<button class="bt y" onclick="acceptSup('${s.id}')">Принять на склад</button>`:''}<span class="small muted">${dt(s.d)} · ${esc(s.paid)}</span></div>`,`${s.st} · ${tg(s.sum)}`)).join('')+
+ hint('кладовщик принимает приход с телефона: сверяет количество, отмечает брак, фото накладной. Бухгалтер видит, что оплачено поставщику и сколько ещё должны.');
+};
+function acceptSup(id){const s=D.sup.find(x=>x.id===id);s.lines.forEach(([c,q])=>{const p=PR(c);if(p)p.q+=q});s.st='Принят';s.d=ISO(TODAY);save();build();toast(`${id} принят: +${fmt(sum(s.lines,l=>l[1]))} ед. на складе.`)}
+SC.out=()=>{const O=D.ord.filter(o=>o.st===2||o.st===1&&CLI(o.cl).lim||o.ship===ISO(TODAY));
+ return head('Отгрузки','Что сегодня отгружать с базы: по оплаченным заказам и оптовым клиентам с лимитом. Кладовщик собирает по листу, накладная печатается сама.')+
+ kpi([['К отгрузке',D.ord.filter(o=>o.st===2).length,'оплачено'],['Отгружено сегодня',D.ord.filter(o=>o.ship===ISO(TODAY)).length],['Доставок сегодня',D.route.length,'Газель + самовывоз']])+
+ (O.map(o=>blk(`${o.id} · ${esc(CLI(o.cl).n)}`,tbl(['Код','Товар','>Кол-во','Ячейка'],o.lines.map(([c,q],i)=>{const p=PR(c);return `<tr><td class="code">${esc(c)}</td><td>${esc(p?p.n:c)}</td><td class="r">${fmt(q)} ${p?p.u:''}</td><td class="num muted">${p?({'3D-сетка':'Н-','Столбы и крепёж':'С-','Смеси и цемент':'М-','Профнастил':'П-','Евроштакетник':'П-'}[p.g]||'Ц-')+(i+2):''}</td></tr>`}))+`<div class="acts">${o.st<3?`<button class="bt k" onclick="shipOrd('${o.id}')">Отгружено</button>`:dot('ok','отгружен сегодня')}<span class="small muted">${o.dlv?'доставка: '+esc(o.dlv.addr):'самовывоз'}</span></div>`,OST[o.st])).join('')||'<p class="note">Сейчас нечего отгружать — все оплаченные заказы уже отгружены.</p>')+
+ hint('отгрузка без оплаты невозможна, кроме оптовиков с лимитом — так склад не отдаст товар «на честное слово».');
+};
+SC.inv=()=>{const I=D.inv;const L=D.P.filter(p=>p.g===I.zone);
+ return head('Инвентаризация','Пересчёт по зонам: кладовщик вводит факт с телефона, система показывает расхождения в штуках и деньгах. Проведение — после проверки руководителем.')+
+ `<div class="seg">${GROUPS().map(g=>`<button class="${I.zone===g?'on':''}" onclick="D.inv.zone='${esc(g)}';D.inv.fact={};save();build()">${esc(g)}</button>`).join('')}</div>`+
+ tbl(['Код','Товар','>По учёту','Факт','>Разница','>Сумма'],L.map(p=>{const f=I.fact[p.c];const d=f===undefined||f===''?0:f-p.q;return `<tr><td class="code">${esc(p.c)}</td><td>${esc(p.n)}</td><td class="r">${fmt(p.q)}</td><td><input class="nin" type="number" value="${f===undefined?'':f}" onchange="D.inv.fact['${esc(p.c)}']=this.value===''?'':+this.value;save();build()"></td><td class="r ${d<0?'neg':d>0?'pos':''}">${d?fmt(d):'—'}</td><td class="r ${d<0?'neg':''}">${d?fmt(d*p.cost):'—'}</td></tr>`}))+
+ `<div class="acts"><button class="bt" onclick="invAuto()">Заполнить как насчитал кладовщик</button><button class="bt y" onclick="invPost()">Провести инвентаризацию</button></div>`+
+ hint('недостача и излишки видны в деньгах. После проведения остатки исправляются, а в журнале остаётся, кто, когда и что пересчитал.');
+};
+function invAuto(){const L=D.P.filter(p=>p.g===D.inv.zone);L.forEach((p,i)=>D.inv.fact[p.c]=i%5===1?Math.max(0,p.q-2):i%7===3?p.q+1:p.q);save();build();toast('Факт заполнен: найдены 2 недостачи и излишек.')}
+function invPost(){const F=D.inv.fact;let n=0,s=0;Object.entries(F).forEach(([c,f])=>{if(f==='')return;const p=PR(c);if(p&&f!==p.q){s+=(f-p.q)*p.cost;p.q=f;n++}});D.inv.fact={};save();build();toast(n?`Проведено: ${n} расхождений на ${tg(s)}. Остатки исправлены.`:'Расхождений нет — остатки совпали с учётом.')}
+SC.wo=()=>head('Списание и брак','Погнутые панели, порванные мешки, царапины на профнастиле — списание с причиной и фото. Видно, сколько денег теряется на складе за месяц.')+
+ kpi([['Списано в декабре',tg(sum(D.wo,w=>{const p=PR(w.c);return p?p.cost*w.q:0})),D.wo.length+' актов','bad'],['Главная причина','Разгрузка','погнуто при выгрузке фуры']])+
+ tbl(['Акт','Дата','Товар','>Кол-во','>Сумма','Причина','Кто'],D.wo.map(w=>{const p=PR(w.c);return `<tr><td class="code">${w.id}</td><td class="num">${dt(w.d)}</td><td>${esc(p?p.n:w.c)}</td><td class="r">${w.q}</td><td class="r">${fmt(w.q*(p?p.cost:0))}</td><td>${esc(w.why)}</td><td class="small">${esc(w.who)}</td></tr>`}))+
+ blk('Новое списание',`<div class="fm"><label>Товар<select id="woc">${D.P.filter(p=>p.q>0).map(p=>`<option value="${esc(p.c)}">${esc(p.c)} — ${esc(p.n.split(', ')[0])}</option>`).join('')}</select></label><label>Кол-во<input id="woq" type="number" value="1" min="1"></label><label>Причина<select id="wow"><option>Погнуто при разгрузке</option><option>Брак покрытия</option><option>Порваны мешки</option><option>Пересорт</option></select></label></div><button class="bt y" onclick="woAdd()">Списать</button>`);
+function woAdd(){const c=document.getElementById('woc').value,q=+document.getElementById('woq').value||1,w=document.getElementById('wow').value;const p=PR(c);p.q=Math.max(0,p.q-q);D.wo.unshift({id:'СП-'+(32+D.wo.length-3),d:ISO(TODAY),c,q,why:w,who:ROLES[role].n.split(', ')[0],ok:0});save();build();toast(`Списано ${q} ${p.u} ${esc(c)} на ${tg(q*p.cost)}.`)}
+let WM='ship';
+SC.wmob=()=>{const toShip=D.ord.filter(o=>o.st===2);const o=toShip[0];
+ return head('Кладовщик — телефон','Бауыржан работает с телефона на базе: что отгрузить, приход от поставщика, пересчёт. Никаких бумажек и звонков в офис.')+
+ `<div class="mwrap"><div class="phone"><div class="ph-top"><small>Қорған Металл · база Боралдай</small><b>${WM==='ship'?'Отгрузка':WM==='in'?'Приход':'Пересчёт'}</b></div>
+ <div class="ph-tabs">${[['ship','Отгрузка'],['in','Приход'],['cnt','Пересчёт']].map(t=>`<button class="${WM===t[0]?'on':''}" onclick="WM='${t[0]}';build()">${t[1]}</button>`).join('')}</div><div class="ph-b">`+
+ (WM==='ship'?(o?`<div class="ph-card"><h5>${o.id}<span>${esc(CLI(o.cl).n)}</span></h5>${o.lines.map(([c,q])=>`<div class="chk" onclick="this.classList.toggle('on')"><span class="bx"></span><span><b>${fmt(q)} ${PR(c).u}</b> ${esc(PR(c).n.split(', ')[0])} <small class="muted">${esc(c)}</small></span></div>`).join('')}<button class="bigb" onclick="shipOrd('${o.id}')">Всё собрано — отгрузить</button></div>`:'<div class="ph-card">Оплаченных заказов к отгрузке нет.</div>')+D.ord.filter(x=>x.st===1).slice(0,3).map(x=>`<div class="ph-card"><h5>${x.id}<span class="muted">ждёт оплату</span></h5><small>${esc(CLI(x.cl).n)} · ${x.lines.length} поз.</small></div>`).join('')
+ :WM==='in'?D.sup.filter(s=>s.st!=='Принят').map(s=>`<div class="ph-card"><h5>${s.id}<span>${esc(s.sup.split('(')[0])}</span></h5>${s.lines.map(([c,q])=>`<div class="chk" onclick="this.classList.toggle('on')"><span class="bx"></span><span><b>${fmt(q)}</b> ${esc(PR(c)?PR(c).n.split(', ')[0]:c)}</span></div>`).join('')}<div class="photos"><span>накладная</span><span>фура</span></div><button class="bigb" onclick="acceptSup('${s.id}')">Принять</button></div>`).join('')||'<div class="ph-card">Приходов в пути нет.</div>'
+ :`<div class="ph-card"><h5>Зона «${esc(D.inv.zone)}»<span>${D.P.filter(p=>p.g===D.inv.zone).length} поз.</span></h5>${D.P.filter(p=>p.g===D.inv.zone).slice(0,6).map(p=>`<div class="mrow"><span>${esc(p.c)}</span><input class="nin" type="number" placeholder="${p.q}" onchange="D.inv.fact['${esc(p.c)}']=+this.value;save()"></div>`).join('')}<button class="bigb k" onclick="go('inv')">Отправить на проверку</button></div>`)+
+ `</div></div><div class="side2">${blk('Что видит кладовщик',`<ol class="steps"><li>Список отгрузок по оплаченным заказам — без оплаты товар не выдаётся.</li><li>Отмечает собранные позиции, жмёт «Отгрузить» — остатки списываются, накладная готова.</li><li>Принимает приход: количество, брак, фото накладной.</li><li>Пересчитывает зону — расхождения уходят руководителю.</li></ol>`)}</div></div>`;
+};
+
+/* ---------- 05 Документы ---------- */
+let DF='all';
+SC.docs=()=>{const L=D.docs.filter(d=>DF==='all'||d.t.startsWith(DF));
+ return head('Счета, накладные, АВР','Упрощённый учёт без 1С: документы формируются из заказа одной кнопкой, с реквизитами и номерами по порядку. Печать, PDF и отправка клиенту в WhatsApp.')+
+ kpi([['Счетов в декабре',D.docs.filter(d=>d.t==='Счёт на оплату').length,tg(sum(D.docs.filter(d=>d.t==='Счёт на оплату'),d=>d.sum))],['Неоплаченных счетов',D.docs.filter(d=>d.t==='Счёт на оплату'&&d.st!=='Оплачен').length,'','wr'],['Накладных',D.docs.filter(d=>d.t.startsWith('Накл')).length],['АВР ждут подписи',D.docs.filter(d=>d.st==='Ждёт подписи').length,'','wr']])+
+ `<div class="seg">${[['all','Все'],['Счёт','Счета'],['Накладная','Накладные'],['АВР','АВР'],['Возврат','Возвраты']].map(f=>`<button class="${DF===f[0]?'on':''}" onclick="DF='${f[0]}';build()">${f[1]}</button>`).join('')}</div>`+
+ tbl(['№','Тип','Дата','Заказ','Контрагент','>Сумма','Статус'],L.map(d=>`<tr class="cl" onclick="openDoc('${d.id}')"><td class="code">${d.id}</td><td>${d.t}</td><td class="num">${dt(d.d)}</td><td class="code">${d.ord}</td><td>${esc(CLI(d.cl).n)}</td><td class="r">${tg(d.sum)}</td><td>${dot(/Оплачен|Подписан/.test(d.st)?'ok':d.st==='Частично'?'wr':'bl',d.st)}</td></tr>`))+
+ hint('бухгалтер не набивает документы руками: номер, дата, реквизиты, позиции и суммы подтягиваются из заказа. Когда понадобится 1С — эти же документы уйдут туда обменом (интеграция 800 000 ₸, по желанию).');
+};
+function openDoc(id){const d=D.docs.find(x=>x.id===id);if(!d)return;const o=ORD(d.ord),c=CLI(d.cl);const lines=d.t.startsWith('АВР')?[['ДОСТ','Услуга доставки: '+(o&&o.dlv?o.dlv.addr:''),1,d.sum]]:o?o.lines.map(([cc,q,pr])=>[cc,PR(cc)?PR(cc).n:cc,q,pr]).concat(d.t==='Счёт на оплату'&&o.dlv?[['ДОСТ','Доставка',1,o.dlv.cost]]:[]):[];
+ openM(`${esc(d.t)} № ${d.id} от ${dt(d.d)}`,`${esc(c.n)} · заказ ${d.ord}`,
+ `<div class="paper"><div class="pp-h"><div><b>${esc(FIRM.n)}</b><small>БИН ${FIRM.bin} · ${esc(FIRM.adr)}<br>ИИК ${FIRM.iik} · ${esc(FIRM.bank)} · БИК ${FIRM.bik}</small></div><div class="pp-n">${esc(d.t)}<br><b>№ ${d.id}</b><br>${dt(d.d)}</div></div>
+ <p class="small"><b>Покупатель:</b> ${esc(c.n)}${c.bin?', БИН/ИИН '+c.bin:''}, ${esc(c.city)}</p>`+
+ tbl(['№','Наименование','>Кол-во','>Цена','>Сумма'],lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l[1])}</td><td class="r">${fmt(l[2])}</td><td class="r">${fmt(l[3])}</td><td class="r">${fmt(l[2]*l[3])}</td></tr>`).concat([`<tr class="tot"><td></td><td>Итого, без НДС</td><td></td><td></td><td class="r">${fmt(sum(lines,l=>l[2]*l[3]))}</td></tr>`]))+
+ `<div class="pp-s"><span>Руководитель ____________ ${esc(FIRM.dir)}</span><span>Бухгалтер ____________ Асемай</span></div></div>
+ <div class="acts"><button class="bt y" onclick="toast('PDF ${d.id} отправлен ${esc(c.n)} в WhatsApp.')">Отправить в WhatsApp</button><button class="bt" onclick="toast('Документ отправлен на печать.')">Печать</button>${d.st==='Ждёт подписи'?`<button class="bt" onclick="signDoc('${d.id}')">Подписан клиентом</button>`:''}</div>`)}
+function signDoc(id){const d=D.docs.find(x=>x.id===id);d.st='Подписан';save();closeM();build();toast(`${id} подписан.`)}
+SC.esf=()=>{const L=D.esf.slice().sort((a,b)=>a.due<b.due?-1:1);
+ return head('ЭСФ: срок 15 дней','Электронный счёт-фактура выписывается не позднее 15 календарных дней после отгрузки. Система сама создаёт черновик при отгрузке и напоминает, пока срок не прошёл.')+
+ kpi([['Черновиков',D.esf.filter(e=>e.st==='Черновик').length,'нужно отправить','wr'],['Горят (≤ 5 дней)',D.esf.filter(e=>e.st==='Черновик'&&days(e.due)<=5).length,'','bad'],['Отправлено в декабре',D.esf.filter(e=>e.st!=='Черновик').length,'','ok'],['Штрафов за просрочку','0 ₸','с начала работы в системе','ok']])+
+ tbl(['ЭСФ','Заказ','Покупатель','>Сумма','Отгрузка','Срок','Осталось','Статус',''],L.map(e=>{const k=days(e.due);return `<tr class="${e.st==='Черновик'&&k<=5?'hl':''}"><td class="code">${e.id}</td><td>${ordLink(e.ord)}</td><td>${esc(CLI(e.cl).n)}</td><td class="r">${tg(e.sum)}</td><td class="num">${dt(e.ship)}</td><td class="num">${dt(e.due)}</td><td class="r ${e.st==='Черновик'&&k<=5?'neg':''}">${e.st==='Черновик'?k+' дн.':'—'}</td><td>${dot(e.st==='Черновик'?(k<=5?'bad':'wr'):'ok',e.st)}</td><td>${e.st==='Черновик'?`<button class="bt s y" onclick="esfSend('${e.id}')">Отправить</button>`:''}</td></tr>`}))+
+ `<div class="grid2">`+blk('Как уходит в ИС ЭСФ',`<ol class="steps"><li>При отгрузке создаётся черновик ЭСФ с реквизитами покупателя и позициями.</li><li>Бухгалтер проверяет и нажимает «Отправить».</li><li>Вариант А: выгрузка XML и загрузка в портал ИС ЭСФ (esf.gov.kz) — работает сразу.</li><li>Вариант Б: отправка через API ИС ЭСФ с ЭЦП компании — уточняем доступ на старте.</li></ol>`)+blk('Физлицам',`<p class="small">Частным клиентам ЭСФ обычно не требуется — система отметит это сама по отсутствию БИН. Для ТОО, ИП и ОСИ черновик создаётся всегда.</p>`)+`</div>`;
+};
+function esfSend(id){const e=D.esf.find(x=>x.id===id);e.st='Отправлен в ИС ЭСФ';D.tasks.filter(t=>/ЭСФ/.test(t.t)).forEach(t=>{if(!D.esf.some(x=>x.st==='Черновик'&&days(x.due)<=5))t.st=1});save();build();toast(`${id} отправлен в ИС ЭСФ (XML/API). Статус обновится после приёма.`)}
+SC.ret=()=>head('Возвраты','Клиент вернул лишние мешки или штакетник — возврат оформляется от заказа: товар обратно на склад, деньги или зачёт в следующий заказ, документ для бухгалтерии.')+
+ kpi([['Возвратов в декабре',D.ret.length],['На сумму',tg(sum(D.ret,r=>{const o=ORD(r.ord);const l=o&&o.lines.find(x=>x[0]===r.c);return l?l[2]*r.q:0}))],['Причина №1','Лишнее при расчёте','калькулятор снижает']])+
+ tbl(['№','Дата','Заказ','Клиент','Товар','>Кол-во','>Сумма','Причина','Статус'],D.ret.map(r=>{const o=ORD(r.ord);const l=o&&o.lines.find(x=>x[0]===r.c);return `<tr><td class="code">${r.id}</td><td class="num">${dt(r.d)}</td><td>${ordLink(r.ord)}</td><td>${esc(CLI(r.cl).n)}</td><td>${esc(PR(r.c)?PR(r.c).n:r.c)}</td><td class="r">${r.q}</td><td class="r">${l?fmt(l[2]*r.q):'—'}</td><td class="small">${esc(r.why)}</td><td>${dot('ok',r.st)}</td></tr>`}))+
+ blk('Оформить возврат',`<div class="fm"><label>Заказ<select id="rto">${D.ord.filter(o=>o.st>=3).map(o=>`<option value="${o.id}">${o.id} — ${esc(CLI(o.cl).n)}</option>`).join('')}</select></label><label>Кол-во<input id="rtq" type="number" value="2" min="1"></label><label>Деньги<select id="rtm"><option>Вернуть на Kaspi</option><option>Зачесть в следующий заказ</option></select></label></div><button class="bt y" onclick="retAdd()">Оформить возврат первой позиции</button>`);
+function retAdd(){const o=ORD(document.getElementById('rto').value);const q=+document.getElementById('rtq').value||1;const l=o.lines[0];const p=PR(l[0]);const qq=Math.min(q,l[1]);p.q+=qq;
+ D.ret.unshift({id:'ВЗ-'+(13+D.ret.length-2),d:ISO(TODAY),ord:o.id,cl:o.cl,c:l[0],q:qq,sum:qq*l[2],why:'Лишнее',st:document.getElementById('rtm').value==='Вернуть на Kaspi'?'Деньги возвращены':'Зачёт в следующий заказ'});
+ D.docs.unshift({id:'ВЗ-Д-'+(D.seq.d++),t:'Возврат от покупателя',ord:o.id,cl:o.cl,sum:qq*l[2],d:ISO(TODAY),st:'Подписан'});save();build();toast(`Возврат ${qq} ${p.u}: товар на складе, документ для бухгалтерии создан.`)}
+SC.sverka=()=>{const opt=D.cl.filter(c=>c.t==='Опт');const c=CLI(D.sc.cl)&&CLI(D.sc.cl).t==='Опт'?CLI(D.sc.cl):opt[0];const O=D.ord.filter(o=>o.cl===c.id&&o.st>=1).sort((a,b)=>a.d<b.d?-1:1);let bal=0;
+ const rows=[];O.forEach(o=>{if(o.ship||o.st>=1){bal+=o.sum;rows.push(`<tr><td class="num">${dt(o.ship||o.d)}</td><td>Отгрузка / счёт ${o.id}</td><td class="r">${fmt(o.sum)}</td><td class="r"></td><td class="r">${fmt(bal)}</td></tr>`)}if(o.paid){bal-=o.paid;rows.push(`<tr><td class="num">${dt(o.ship||o.d)}</td><td>Оплата по ${o.id}</td><td class="r"></td><td class="r">${fmt(o.paid)}</td><td class="r">${fmt(bal)}</td></tr>`)}});
+ return head('Акт сверки',`Взаиморасчёты с оптовым клиентом за период — формируется сам из заказов и оплат, отправляется клиенту на подпись.`)+
+ `<div class="seg">${opt.map(x=>`<button class="${x.id===c.id?'on':''}" onclick="D.sc.cl='${x.id}';build()">${esc(x.n.replace(/ТОО |ИП /,'').replace(/[«»]/g,''))}</button>`).join('')}</div>`+
+ kpi([['Клиент',esc(c.n),'БИН '+(c.bin||'—')],['Сальдо на 22.12',tg(bal),bal>0?'долг клиента':'нет долга',bal>0?'bad':'ok'],['Лимит / отсрочка',tg(c.lim),c.term+' дней']])+
+ tbl(['Дата','Документ','>Дебет','>Кредит','>Сальдо'],rows.concat([`<tr class="tot"><td></td><td>Сальдо на 22.12.2026</td><td></td><td></td><td class="r">${fmt(bal)}</td></tr>`]))+
+ `<div class="acts"><button class="bt y" onclick="toast('Акт сверки с ${esc(c.n)} отправлен в WhatsApp (PDF).')">Отправить клиенту</button></div>`;
+};
+
+/* ---------- 06 Деньги ---------- */
+SC.dds=()=>{const L=DDSIN();const inn=sum(L.filter(x=>x[1]==='in'),x=>x[4]),out=sum(L.filter(x=>x[1]==='out'),x=>x[4]);const cat={};L.forEach(x=>{cat[x[3]]=(cat[x[3]]||0)+(x[1]==='in'?x[4]:-x[4])});
+ return head('Движение денег (ДДС)','Все поступления и расходы по статьям: продажи опт и розница, закуп, ФОТ, аренда, доставка, маркетинг, налоги. Оплаты клиентов попадают сюда сами.')+
+ kpi([['Поступления',mln(inn),'декабрь','ok'],['Расходы',mln(out),'декабрь','bad'],['Чистый поток',mln(inn-out),'',inn-out>0?'ok':'bad'],['Остаток на счетах',tg(8460000),'Kaspi + Halyk']])+
+ `<div class="g64"><div>`+blk('Операции',tbl(['Дата','Операция','Статья','>Приход','>Расход'],L.map(x=>`<tr><td class="num">${dt(x[0])}</td><td>${esc(x[2])}</td><td class="small muted">${esc(x[3])}</td><td class="r pos">${x[1]==='in'?fmt(x[4]):''}</td><td class="r neg">${x[1]==='out'?fmt(x[4]):''}</td></tr>`)))+`</div><div>`+
+ blk('По статьям',Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="hb"><span>${esc(k)}</span>${bar(pct(Math.abs(v),inn),v>0?'g':'r')}<b class="${v<0?'neg':''}">${mln(v)}</b></div>`).join(''))+
+ blk('Добавить расход',`<div class="fm"><label>Статья<select id="ddc">${D.bud.map(b=>`<option>${esc(b.dep)}</option>`).join('')}</select></label><label>Сумма<input id="dds" type="number" value="25000"></label><label>Комментарий<input id="ddn" value="Ремонт Газели"></label></div><button class="bt y" onclick="ddsAdd()">Провести</button>`)+`</div></div>`;
+};
+function ddsAdd(){const c=document.getElementById('ddc').value,s=+document.getElementById('dds').value||0,n=document.getElementById('ddn').value||c;D.dds.unshift([ISO(TODAY),'out',n,c,s]);const b=D.bud.find(x=>x.dep===c);if(b)b.ft+=s;save();build();toast(`Расход ${tg(s)} проведён по статье «${esc(c)}», бюджет обновлён.`)}
+SC.debt=()=>{const L=D.ord.filter(o=>debt(o)>0).map(o=>{const c=CLI(o.cl);const due=o.ship?addD(c.term||0,o.ship):o.d;return {o,c,due,k:days(due)}}).sort((a,b)=>a.k-b.k);
+ return head('Долги клиентов','Кто сколько должен, когда срок и сколько дней просрочки. Оптовикам — лимит и отсрочка; при превышении лимита новая отгрузка блокируется.')+
+ kpi([['Всего долгов',mln(sum(L,x=>debt(x.o))),L.length+' заказов'],['Просрочено',mln(sum(L.filter(x=>x.k<0&&x.o.ship),x=>debt(x.o))),L.filter(x=>x.k<0&&x.o.ship).length+' клиентов','bad'],['Ждут оплаты по счетам',mln(sum(L.filter(x=>!x.o.ship),x=>debt(x.o))),'без отгрузки']])+
+ tbl(['Клиент','Заказ','>Сумма','>Долг','Отгружено','Срок оплаты','Просрочка','Лимит',''],L.map(x=>`<tr class="${x.k<0&&x.o.ship?'hl':''}"><td>${clLink(x.c.id)}</td><td>${ordLink(x.o.id)}</td><td class="r">${tg(x.o.sum)}</td><td class="r neg">${tg(debt(x.o))}</td><td class="num">${x.o.ship?dt(x.o.ship):'—'}</td><td class="num">${dt(x.due)}</td><td class="r ${x.k<0&&x.o.ship?'neg':''}">${x.o.ship&&x.k<0?(-x.k)+' дн.':'—'}</td><td class="small">${x.c.lim?pct(sum(D.ord.filter(o=>o.cl===x.c.id),debt),x.c.lim)+'% лимита':'—'}</td><td class="nw"><button class="bt s" onclick="toast('Напоминание об оплате ${tg(debt(x.o))} отправлено ${esc(x.c.n)} в WhatsApp.')">Напомнить</button> <button class="bt s y" onclick="payOrd('${x.o.id}')">Оплачено</button></td></tr>`))+
+ hint('напоминание клиенту уходит в WhatsApp по шаблону за день до срока и в день просрочки. Менеджер опта видит долги своих клиентов, руководитель — все.');
+};
+SC.budget=()=>{const pl=sum(D.bud,b=>b.pl),ft=sum(D.bud,b=>b.ft);
+ return head('Бюджет по отделам: план и факт',`${D.plan.m}. План расходов задаётся на месяц, факт подтягивается из ДДС. Видно, кто вышел за бюджет, до конца месяца.`)+
+ kpi([['План расходов',mln(pl)],['Факт на 22.12',mln(ft),pct(ft,pl)+'% плана'],['Остаток бюджета',mln(pl-ft),'',pl-ft<0?'bad':'ok'],['Месяц прошёл','71%','22 из 31 дня']])+
+ tbl(['Статья','>План','>Факт','>Остаток','Исполнение',''],D.bud.map((b,i)=>`<tr><td>${esc(b.dep)}</td><td class="r"><input class="nin w" type="number" value="${b.pl}" onchange="D.bud[${i}].pl=+this.value;save();build()"></td><td class="r">${tg(b.ft)}</td><td class="r ${b.pl-b.ft<0?'neg':''}">${tg(b.pl-b.ft)}</td><td style="width:200px">${bar(pct(b.ft,b.pl),pct(b.ft,b.pl)>100?'r':pct(b.ft,b.pl)>71?'y':'g')}<small class="muted">${pct(b.ft,b.pl)}%</small></td><td>${pct(b.ft,b.pl)>71?dot('wr','темп выше месяца'):''}</td></tr>`).concat([`<tr class="tot"><td>Итого</td><td class="r">${tg(pl)}</td><td class="r">${tg(ft)}</td><td class="r">${tg(pl-ft)}</td><td></td><td></td></tr>`]))+
+ hint('план вводится прямо в таблице. Если статья тратится быстрее, чем идёт месяц, она подсвечивается — руководитель видит это до перерасхода, а не в конце месяца.');
+};
+
+/* ---------- 07 AI-контроль ---------- */
+const AIT=['Неверный размер','Неверная цена','Грубость','Отклонение от скрипта','Не предложил доп. товар','Долгий ответ'];
+let AF='open';
+SC.ai=()=>{const L=D.ai.filter(a=>AF==='all'||(AF==='open'?!a.st:a.type===AF));
+ return head('AI-контроль: звонки и чаты','AI слушает записи звонков и читает переписки WhatsApp. Ловит то, что руководитель раньше узнавал только от недовольного клиента: не та цена, не тот размер, грубость, отход от скрипта.')+
+ kpi([['Проверено за неделю','412','звонков и чатов'],['Нарушений',D.ai.length,D.ai.filter(a=>!a.st).length+' не разобрано','wr'],['Сэкономлено',tg(sum(D.ai,a=>a.loss)),'ошибки пойманы до отгрузки','ok'],['Критичных',D.ai.filter(a=>a.sev===3&&!a.st).length,'цена или размер','bad']])+
+ `<div class="seg">${[['open','Не разобраны'],['all','Все']].concat(AIT.map(t=>[t,t])).map(f=>`<button class="${AF===f[0]?'on':''}" onclick="AF='${esc(f[0])}';build()">${esc(f[1])}</button>`).join('')}</div>`+
+ tbl(['Когда','Менеджер','Канал','Клиент','Нарушение','Что сказано','Риск',''],L.map(a=>`<tr class="cl ${a.sev===3&&!a.st?'hl':''}" onclick="openAI('${a.id}')"><td class="num small">${a.d.slice(8,10)}.12 ${a.d.slice(11)}</td><td>${esc(a.mgr)}</td><td>${srcIc(a.ch==='Звонок'?'Звонок':'WhatsApp')}</td><td>${esc(a.cl)}</td><td><b>${esc(a.type)}</b></td><td class="small" style="max-width:340px">${esc(a.q)}</td><td><span class="sev s${a.sev}">${'●'.repeat(a.sev)}${'○'.repeat(3-a.sev)}</span>${a.loss?`<br><small class="neg">${tg(a.loss)}</small>`:''}</td><td>${a.st?dot('ok','разобрано'):`<button class="bt s y" onclick="event.stopPropagation();aiDone('${a.id}')">Разобрано</button>`}</td></tr>`))+
+ `<div class="grid2">`+blk('Что проверяет AI',`<ol class="steps"><li><b>Цена</b> — совпадает ли названная цена с прайсом для этого типа клиента.</li><li><b>Размер</b> — длина, высота, количество в расчёте против того, что говорил клиент.</li><li><b>Скрипт</b> — уточнил ли длину, высоту, цвет; назвал ли срок брони и доставку.</li><li><b>Тон</b> — грубость, раздражение, перебивание.</li><li><b>Доп. продажа</b> — предложил ли колпаки, смесь, калитку.</li><li><b>Скорость</b> — сколько клиент ждал первого ответа.</li></ol>`)+
+ blk('Стоимость AI',`<p class="small">Расшифровка звонков и анализ переписок оплачиваются по факту — токены языковой модели. Для 3 менеджеров ориентир <b>20 000–50 000 ₸ в месяц</b> сверх сервера, зависит от числа звонков. Оплачивается напрямую, без нашей наценки.</p>`)+`</div>`;
+};
+function aiDone(id){const a=D.ai.find(x=>x.id===id);a.st=1;save();closeM();build();toast(`${id} разобрано с менеджером — попадёт в KPI.`)}
+function openAI(id){D.sc.ai=id;closeM();go('aicall')}
+SC.aicall=()=>{const a=D.ai.find(x=>x.id===D.sc.ai)||D.ai[0];
+ const TR={
+  'Неверный размер':[['К','Алло, здравствуйте, мне забор нужен, 3D, высота два метра.'],['М','Здравствуйте! Да, есть 2,03. Какая длина?'],['К','У меня 30 метров по фасаду, плюс калитка.'],['М','Хорошо… записал, пятьдесят метров. Цвет?','err'],['К','Зелёный. И доставка в Каскелен.'],['М','Отправлю счёт в WhatsApp.']],
+  'Неверная цена':[['К','Сколько панель 1,7 зелёная?'],['М','Панель 1,73 — 7 600 тенге за штуку.','err'],['К','О, дешевле, чем у других. Беру 14 штук.']],
+  'Грубость':[['К','А почему так дорого? На рынке рабица дешевле.'],['М','Ну я же вам уже сказал, читайте прайс.','err'],['К','Понятно. Всего доброго.']]
+ };
+ const T=TR[a.type]||[['К',a.cl+': '+a.q.split('.')[0]],['М',a.q.split('.').slice(1).join('.')||'—','err']];
+ return head('Разбор разговора',`${esc(a.id)} · ${esc(a.ch)} · ${esc(a.mgr)} — ${esc(a.cl)} · ${a.d.slice(8,10)}.12 ${a.d.slice(11)}`)+
+ `<div class="seg">${D.ai.slice(0,6).map(x=>`<button class="${x.id===a.id?'on':''}" onclick="D.sc.ai='${x.id}';build()">${x.id} · ${esc(x.type)}</button>`).join('')}</div>`+
+ `<div class="g64"><div>`+blk('Расшифровка',`<div class="tr">${T.map(t=>`<div class="tl ${t[0]==='К'?'c':'m'} ${t[2]||''}"><b>${t[0]==='К'?'Клиент':'Менеджер'}</b><p>${esc(t[1])}</p>${t[2]?'<em>AI: ошибка здесь</em>':''}</div>`).join('')}</div>`,a.ch==='Звонок'?'запись 2:14, расшифровано автоматически':'переписка WhatsApp')+`</div><div>`+
+ blk('Вывод AI',`<div class="aibox"><span class="sev s${a.sev}">${'●'.repeat(a.sev)}${'○'.repeat(3-a.sev)}</span><b>${esc(a.type)}</b><p>${esc(a.q)}</p>${a.loss?`<p class="neg">Возможный ущерб: ${tg(a.loss)}</p>`:''}<p><b>Как исправить:</b> ${esc(a.fix)}</p></div><div class="acts">${a.st?dot('ok','разобрано'):`<button class="bt y" onclick="aiDone('${a.id}')">Разобрано с менеджером</button>`}<button class="bt" onclick="D.tasks.unshift({id:'Т-'+(D.seq.t++),t:'Повторить скрипт: ${esc(a.type)} (${a.id})',who:'${esc(a.mgr)}',due:'${addD(2)}',st:0,from:'AI-контроль'});save();toast('Задача на обучение поставлена ${esc(a.mgr)}.')">Задача на обучение</button></div>`)+
+ blk('Скрипт-чек',`${['Поздоровался и представился','Уточнил длину, высоту, цвет','Повторил размеры клиенту','Назвал цену по нужному прайсу','Предложил доп. товар','Назвал срок брони и доставку'].map((s,i)=>`<div class="chk ${i===2&&a.type==='Неверный размер'||i===3&&a.type==='Неверная цена'||i===4&&a.type==='Не предложил доп. товар'||i===0&&a.type==='Грубость'?'':'on'}"><span class="bx"></span><span>${s}</span></div>`).join('')}`)+`</div></div>`;
+};
+SC.mkpi=()=>{const rows=MG.map(m=>{const O=D.ord.filter(o=>o.mgr===m&&mon(o));const L=D.leads.filter(l=>l.mgr===m);const A=D.ai.filter(a=>a.mgr===m);return {m,rev:sum(O,o=>o.sum),n:O.length,l:L.length,conv:pct(L.filter(l=>l.st>=4&&l.st<6).length,L.length),ans:Math.round(sum(L,l=>l.ans||0)/Math.max(1,L.filter(l=>l.ans).length)),ai:A.length,crit:A.filter(a=>a.sev===3).length,pl:D.plan.byM[m]}});
+ return head('KPI менеджеров',`${D.plan.m}: выручка к плану, конверсия заявок, скорость ответа и качество по AI-контролю. Бонус считается из оплаченных заказов.`)+
+ `<div class="mk3">${rows.map(r=>`<div class="mk"><div class="mkh"><span class="rav">${MGS[r.m]}</span><div><b>${esc(r.m)}</b><small>${r.m==='Тимур Абдрахманов'?'опт':'розница, WhatsApp'}</small></div></div>
+ <div class="mkv"><small>Выручка / план</small><b>${tg(r.rev)}</b>${bar(pct(r.rev,r.pl),pct(r.rev,r.pl)<50?'r':'g')}<small>${pct(r.rev,r.pl)}% от ${mln(r.pl)}</small></div>
+ <dl class="dl2"><dt>Заказов</dt><dd>${r.n}</dd><dt>Заявок / конверсия</dt><dd>${r.l} / ${r.conv}%</dd><dt>Среднее время ответа</dt><dd class="${r.ans>15?'neg':''}">${r.ans} мин</dd><dt>Замечаний AI</dt><dd class="${r.crit?'neg':''}">${r.ai}${r.crit?' · критичных '+r.crit:''}</dd><dt>Бонус (оценка)</dt><dd>${tg(sum(D.ord.filter(o=>o.mgr===r.m&&mon(o)),o=>o.paid)*(r.m==='Тимур Абдрахманов'?0.01:0.015))}</dd></dl></div>`).join('')}</div>`+
+ hint('KPI считаются сами: выручка — из заказов, конверсия — из заявок, скорость — из чатов, качество — из AI-контроля. Менеджер видит свой результат, руководитель — всех.');
+};
+
+/* ---------- 08 Маркетинг ---------- */
+SC.mkt=()=>{const M=D.mkt;
+ return head('Источники и цена заявки','Сколько стоит заявка и продажа из каждого канала — Instagram, Meta-формы, 2ГИС, WhatsApp, звонки. Видно, куда вкладывать рекламный бюджет.')+
+ kpi([['Заявок за 30 дней',sum(M,m=>m.l)],['Рекламный бюджет',tg(sum(M,m=>m.sp))],['Средняя цена заявки',tg(sum(M,m=>m.sp)/sum(M.filter(m=>m.sp),m=>m.l))],['Выручка с рекламы',mln(sum(M.filter(m=>m.sp),m=>m.rev)),'ROMI '+pct(sum(M.filter(m=>m.sp),m=>m.rev)-sum(M,m=>m.sp),sum(M,m=>m.sp))+'%','ok']])+
+ tbl(['Источник','>Расход','>Заявок','>Цена заявки','>Продаж','Конверсия','>Цена продажи','>Выручка'],M.map(m=>`<tr><td><b>${esc(m.s)}</b></td><td class="r">${m.sp?tg(m.sp):'—'}</td><td class="r">${m.l}</td><td class="r">${m.sp?tg(m.sp/m.l):'—'}</td><td class="r">${m.dl}</td><td style="width:150px">${bar(pct(m.dl,m.l)*2,'g')}<small class="muted">${pct(m.dl,m.l)}%</small></td><td class="r">${m.sp?tg(m.sp/m.dl):'—'}</td><td class="r">${tg(m.rev)}</td></tr>`))+
+ `<div class="grid2">`+blk('Выводы',`<ol class="steps"><li>Звонки и сарафан дают самые крупные чеки — это опт и повторные клиенты.</li><li>Meta-формы дают дешёвые заявки, но конверсия ${pct(M[1].dl,M[1].l)}% — много «просто узнать цену».</li><li>Instagram окупается в ${Math.round(M[0].rev/M[0].sp)} раз — можно поднять бюджет.</li></ol>`)+blk('Откуда берётся источник',`<p class="small">Заявки из Meta и Instagram приходят с меткой кампании, WhatsApp — с номером, звонки — через телефонию. Менеджер ничего не отмечает вручную, поэтому цифрам можно верить.</p>`)+`</div>`;
+};
+
+/* ---------- 09 Команда ---------- */
+SC.hr=()=>head('Сотрудники и график','12 человек: партнёры, менеджеры, склад, водители, офис. График, система оплаты, отпуска и больничные — в одном списке, без отдельного Excel.')+
+ kpi([['Сотрудников',D.hr.length],['Сегодня на работе',D.hr.filter(h=>h[5]==='—'||!/до 23/.test(h[5])).length-1],['Больничный',D.hr.filter(h=>/больнич/.test(h[5])).length,'','wr'],['ФОТ месяц (план)',tg(D.bud[1].pl)]])+
+ tbl(['Сотрудник','Должность','Где','График','Оплата','Отпуск / больничный'],D.hr.map(h=>`<tr><td><b>${esc(h[0])}</b></td><td>${esc(h[1])}</td><td>${esc(h[2])}</td><td class="num small">${esc(h[3])}</td><td class="small">${esc(h[4])}</td><td class="${/больнич/.test(h[5])?'neg':''}">${esc(h[5])}</td></tr>`))+
+ blk('Табель на неделю',`<div class="heat" style="grid-template-columns:180px repeat(7,1fr)"><div class="h"></div>${['пн 21','вт 22','ср 23','чт 24','пт 25','сб 26','вс 27'].map(d=>`<div class="h">${d}</div>`).join('')}${D.hr.slice(3).map((h,i)=>`<div class="h">${esc(h[0])}</div>${[0,1,2,3,4,5,6].map(d=>{const off=/вт–вс/.test(h[3])?d===0:d===6;const sick=/больнич/.test(h[5])&&d<2;return `<div class="${sick?'l4':off?'l0':'l1'}">${sick?'Б':off?'вых':'8'}</div>`}).join('')}`).join('')}</div>`)+
+ hint('простой HR без лишнего: кто работает, кто в отпуске, кто на больничном. Табель для зарплаты собирается из графика, бонусы менеджеров — из KPI.');
+SC.tasks=()=>{const me=ROLES[role].n.split(', ')[0];const L=D.tasks.filter(t=>role==='Руководитель'||t.who===me||t.who===role);
+ return head('Задачи','Задачи ставятся из заявки, заказа, склада, ЭСФ или AI-контроля — с ответственным и сроком. Просроченные видит руководитель.')+
+ kpi([['Открытых',L.filter(t=>!t.st).length],['Просрочено',L.filter(t=>!t.st&&days(t.due)<0).length,'','bad'],['На сегодня',L.filter(t=>!t.st&&days(t.due)===0).length,'','wr'],['Сделано за неделю',L.filter(t=>t.st).length+3,'','ok']])+
+ `<div class="kan" style="--n:3">${[['Просрочено',t=>!t.st&&days(t.due)<0],['В работе',t=>!t.st&&days(t.due)>=0],['Сделано',t=>t.st]].map(([n,f])=>`<div class="kc"><h4>${n}<span>${L.filter(f).length}</span></h4>${L.filter(f).map(t=>`<div class="ki"><b>${esc(t.t)}</b><small>${esc(t.who)} · до ${dt(t.due)} · ${esc(t.from)}</small>${t.st?'':`<button class="bt s" onclick="D.tasks.find(x=>x.id==='${t.id}').st=1;save();build();toast('Задача ${t.id} выполнена.')">Готово</button>`}</div>`).join('')||'<div class="ki muted">—</div>'}</div>`).join('')}</div>`+
+ blk('Новая задача',`<div class="fm"><label>Что сделать<input id="tkt" value="Позвонить клиенту по брони"></label><label>Кому<select id="tkw">${D.hr.map(h=>`<option>${esc(h[0])}</option>`).join('')}</select></label><label>Срок<input id="tkd" type="date" value="${addD(1)}"></label></div><button class="bt y" onclick="D.tasks.unshift({id:'Т-'+(D.seq.t++),t:document.getElementById('tkt').value,who:document.getElementById('tkw').value,due:document.getElementById('tkd').value,st:0,from:'Вручную'});save();build();toast('Задача поставлена, исполнитель получит уведомление.')">Поставить</button>`);
+};
+
+/* ---------- 10 Доставка ---------- */
+SC.route=()=>head('Доставки на сегодня','Маршрут по заказам с доставкой: адрес, что везём, кто везёт, нужно ли взять оплату. Водитель отмечает доставку с фото — менеджер видит сразу.')+
+ kpi([['Рейсов сегодня',D.route.length],['Доставлено',D.route.filter(r=>r.st===2).length,'','ok'],['Взять оплату на месте',tg(sum(D.route,r=>{const o=ORD(r.ord);return o?debt(o):0}))],['Пробег план',sum(D.route,r=>r.km)+' км']])+
+ tbl(['Время','Заказ','Клиент','Адрес','Машина','Груз','>Оплата на месте','Статус'],D.route.map(r=>{const o=ORD(r.ord);return `<tr><td class="num">${r.t}</td><td>${o?ordLink(o.id):r.ord}</td><td>${o?esc(CLI(o.cl).n):''}</td><td>${esc(r.addr)}</td><td class="small">${esc(r.car)}<br><span class="muted">${esc(r.drv)}</span></td><td class="small">${o?o.lines.length+' поз., '+fmt(sum(o.lines,l=>l[1]))+' ед.':''}</td><td class="r">${o&&debt(o)?tg(debt(o)):'—'}</td><td>${dot(r.st===2?'ok':r.st===1?'bl':'mu',['ждёт','в пути','доставлено'][r.st])}</td></tr>`}))+
+ hint('стоимость доставки считается в калькуляторе по зоне. Если клиент платит на месте — водитель принимает Kaspi QR, оплата сразу видна в заказе и ДДС.');
+SC.drv=()=>{const R=D.route.filter(r=>r.drv==='Серик Касымов');const r=R.find(x=>x.st<2)||R[R.length-1];const o=r&&ORD(r.ord);
+ return head('Водитель — телефон','Серик видит маршрут на день, что везти, куда и надо ли взять оплату. Фото выгрузки и подпись клиента — с телефона.')+
+ `<div class="mwrap"><div class="phone"><div class="ph-top"><small>Газель 3 т · Серик Касымов</small><b>Маршрут на 22.12</b></div><div class="ph-b">${R.map(x=>{const oo=ORD(x.ord);return `<div class="ph-card ${x===r?'cur':''}"><h5>${x.t} · ${x.ord}<span>${['ждёт','в пути','доставлено'][x.st]}</span></h5><small>${esc(x.addr)}</small>${oo?`<small class="muted">${esc(CLI(oo.cl).n)} · ${esc(CLI(oo.cl).ph)}</small>`:''}${x===r&&oo?`<div style="margin-top:6px">${oo.lines.map(([c,q])=>`<div class="small">${fmt(q)} ${PR(c).u} — ${esc(PR(c).n.split(', ')[0])}</div>`).join('')}</div>${debt(oo)?`<div class="warnb">Взять оплату: <b>${tg(debt(oo))}</b></div>`:''}<div class="photos">${x.photo?'<span>выгрузка</span><span>подпись</span>':''}</div>${x.st===0?`<button class="bigb" onclick="drvGo('${x.id}')">Выехал</button>`:`<button class="bigb o" onclick="drvPhoto('${x.id}')">Фото выгрузки</button>${debt(oo)?`<button class="bigb o" onclick="payOrd('${oo.id}')">Оплата Kaspi QR получена</button>`:''}<button class="bigb k" onclick="drvDone('${x.id}')">Доставлено</button>`}`:''}</div>`}).join('')}</div></div>
+ <div class="side2">${blk('Как это работает',`<ol class="steps"><li>Маршрут собирается из заказов с доставкой на сегодня.</li><li>«Выехал» — клиент получает сообщение в WhatsApp: «машина в пути».</li><li>Фото выгрузки и подпись — в карточку заказа, споры «привезли не то» закрываются фотографией.</li><li>Оплата на месте Kaspi QR — сразу в заказе и ДДС.</li></ol>`)}</div></div>`;
+};
+function drvGo(id){const r=D.route.find(x=>x.id===id);r.st=1;save();build();toast('Клиенту ушло сообщение в WhatsApp: «Машина выехала, будет через ~40 минут».')}
+function drvPhoto(id){const r=D.route.find(x=>x.id===id);r.photo=1;save();build();toast('Фото выгрузки прикреплено к заказу.')}
+function drvDone(id){const r=D.route.find(x=>x.id===id);r.st=2;r.photo=1;const o=ORD(r.ord);if(o&&o.st<3)shipOrd(o.id);save();build();toast(`Доставка ${r.ord} закрыта, менеджер и клиент получили уведомление.`)}
+
+/* ---------- 11 Настройки ---------- */
+const PALS={'6005':['Зелёный RAL 6005','#1f5a3e','#174630','#e3eee7'],'7016':['Графит RAL 7016','#383e42','#26292c','#e7e9ea'],'8017':['Шоколад RAL 8017','#5a3a2c','#432a1f','#f0e7e2'],'5005':['Синий RAL 5005','#1e4f86','#153a63','#e2ebf5'],'3005':['Вишня RAL 3005','#6b1f2a','#511620','#f3e3e5']};
+function applyBrand(){const b=D.brand;const p=PALS[b.pal]||PALS['6005'];const c=b.custom||p[1];const r=document.documentElement.style;r.setProperty('--br',c);r.setProperty('--brd',b.custom?shade(c,-.25):p[2]);r.setProperty('--brl',b.custom?shade(c,.85):p[3]);
+ document.querySelectorAll('.blogo').forEach(e=>e.textContent=b.logo);document.querySelectorAll('.bsub').forEach(e=>e.textContent=b.sub)}
+function shade(h,k){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=x=>Math.round(k<0?x*(1+k):x+(255-x)*k);return '#'+[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+SC.brand=()=>head('Ваши цвета и логотип','Система оформляется в цвета компании: логотип, фирменный цвет, документы и сообщения клиентам. Попробуйте — переключите цвет ниже, интерфейс сменится сразу.')+
+ `<div class="pals">${Object.entries(PALS).map(([k,p])=>`<button class="pal ${D.brand.pal===k&&!D.brand.custom?'on':''}" onclick="D.brand.pal='${k}';D.brand.custom='';save();applyBrand();build()"><i style="background:${p[1]}"></i><b>${p[0]}</b><small>${p[1]}</small></button>`).join('')}</div>`+
+ `<div class="grid2">`+blk('Логотип и название',`<div class="fm"><label>Название<input value="${esc(D.brand.logo)}" onchange="D.brand.logo=this.value;save();applyBrand()"></label><label>Подпись<input value="${esc(D.brand.sub)}" onchange="D.brand.sub=this.value;save();applyBrand()"></label><label>Свой цвет (HEX)<input type="color" value="${D.brand.custom||PALS[D.brand.pal][1]}" onchange="D.brand.custom=this.value;save();applyBrand();build()"></label></div><p class="small muted">На старте загружаем ваш логотип (SVG/PNG) — он встаёт в шапку, счета, накладные, КП и прайс-листы.</p>`)+
+ blk('Где применяется',`<ol class="steps"><li>Шапка и кнопки системы для всех сотрудников.</li><li>Счета, накладные, АВР, акты сверки — логотип и реквизиты.</li><li>Расчёты и прайс-листы, которые уходят клиентам в WhatsApp.</li><li>Мобильные экраны склада и водителя.</li></ol>`)+`</div>`;
+SC.cost=()=>head('Стоимость и этапы','Стандартный пакет Pllato под вашу компанию: CRM с WhatsApp и Instagram, калькулятор и два прайса, склад, упрощённый учёт с ЭСФ, деньги и бюджет, AI-контроль, роли и мобильные экраны.')+
+ `<div class="g64"><div><div class="price"><div class="pr"><span>Стандартный пакет: всё из этого демо, настройка под ваши 104 позиции и процессы, обучение команды</span><b>2 500 000 ₸</b></div><div class="pr"><span>Перенос данных: товары, остатки, клиенты из Google Drive и Excel</span><b>включено</b></div><div class="pr"><span>Сопровождение 3 месяца после запуска</span><b>включено</b></div><div class="pr tot"><span>Итого</span><b>2 500 000 ₸</b></div></div>
+ <div class="pay"><div><small>Предоплата 10%</small><b>250 000</b></div><div><small>45% — после приёмки этапа 1</small><b>1 125 000</b></div><div><small>45% — после запуска</small><b>1 125 000</b></div></div>
+ ${blk('Этапы, 4–6 недель',`<ol class="steps"><li><b>Неделя 1.</b> Каталог, прайсы, остатки, роли. Подключение WhatsApp Business API и Instagram.</li><li><b>Недели 2–3.</b> Заявки, чаты, калькулятор, заказы и бронь, склад, документы и ЭСФ. Приёмка этапа 1.</li><li><b>Недели 4–5.</b> Деньги и бюджет, AI-контроль звонков и чатов, маркетинг, доставка, мобильные экраны.</li><li><b>Неделя 6.</b> Обучение, перенос данных, запуск, правки по ходу работы.</li></ol>`)}</div><div>`+
+ blk('Ежемесячно, по факту',tbl(['Что','>Сколько'],[['Сервер','5–10 $ / мес'],['WhatsApp Business API','≈ 5 000 ₸ / мес'],['AI-контроль (токены)','20 000–50 000 ₸ / мес'],['Абонентская плата Pllato','нет']].map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`)))+
+ blk('По желанию, позже',tbl(['Опция','>Стоимость'],[['Интеграция с 1С (когда понадобится)','800 000 ₸'],['ЭДО / ЭЦП: подпись документов онлайн','150 000 ₸'],['Доработки после 3 месяцев','20 $ / час']].map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td></tr>`)))+
+ `<p class="note small">Система остаётся вашей: код и данные передаются компании, без привязки к подписке.</p></div></div>`;
+
+/* ================= движок ================= */
+function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="role" onclick="enter('${esc(k)}')"><div class="rav">${v.av}</div><div><b>${esc(k)}</b><span>${esc(v.n)} — ${esc(v.note)}</span></div><i>›</i></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
+function setMe(){document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role}
+function enter(k){role=ROLES[k]?k:'Руководитель';document.getElementById('gate').classList.add('hidden');document.getElementById('app').classList.remove('hidden');setMe();if(!allowed(cur))cur=ROLES[role].s[0];build()}
+function switchRole(k){role=k;setMe();if(!allowed(cur))cur=ROLES[role].s[0];build();toast(`Роль <b>${esc(role)}</b>: ${esc(ROLES[role].note)}.`)}
+function buildNav(){
+ document.getElementById('railnav').innerHTML=SEC.filter(s=>s.sub.some(x=>allowed(x[0]))).map(s=>{const first=s.sub.find(x=>allowed(x[0]))[0];return `<a class="ri ${SECOF[cur]===s.k?'on':''}" onclick="go('${first}')" title="${esc(s.n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.ic}"/></svg><span>${esc(s.n)}</span></a>`}).join('');
+ const S=SEC.find(x=>x.k===SECOF[cur]);
+ document.getElementById('tabs').innerHTML=S.sub.filter(x=>allowed(x[0])).map(x=>`<a class="tab ${x[0]===cur?'on':''}" onclick="go('${x[0]}')">${esc(x[1])}</a>`).join('');
+ document.getElementById('crumb').innerHTML=`<span>${S.c}</span> ${esc(S.n)}`;
+ const on=document.querySelector('.ri.on');if(on&&window.innerWidth<860){const m=on.parentNode;m.scrollLeft=Math.max(0,on.offsetLeft-m.clientWidth/2+on.clientWidth/2)}
+}
+function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildNav();document.getElementById('ttl').textContent=SUBN[cur];document.getElementById('content').innerHTML=SC[cur]();const ms=document.getElementById('msgs');if(ms)ms.scrollTop=ms.scrollHeight;try{history.replaceState(null,'','?s='+cur+(location.search.match(/[?&]k=[^&]*/)||[''])[0].replace('?','&'))}catch(e){}}
+function go(k){if(!allowed(k)){toast('Этой роли раздел недоступен — так работают права. Переключите роль.');return}cur=k;build();window.scrollTo(0,0)}
+function openM(t,s,b){document.getElementById('mt').innerHTML=t;document.getElementById('ms').innerHTML=s;document.getElementById('mbody').innerHTML=b;document.getElementById('mbg').classList.add('show')}
+function closeM(){document.getElementById('mbg').classList.remove('show')}
+let tt=null;function toast(m){const t=document.getElementById('toast');t.innerHTML=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),6500)}
+
+/* сценарий: заявка в WhatsApp → расчёт → бронь → счёт → оплата → отгрузка → ЭСФ → AI */
+const TOUR=[
+ ['dash','Руководитель','1 · Пульт Гульжанат: продажи к плану, маржа, заявки без ответа, долги, горящие ЭСФ и замечания AI — одним экраном.'],
+ ['leads','Менеджер розницы','2 · Утро. В WhatsApp написала Жанар: «забор 3D зелёный, 35 м, 1,7, доставка в Каскелен». Заявка уже в ленте.',()=>{LF='all'}],
+ ['chat','Менеджер розницы','3 · Айдана берёт заявку — переписка идёт в CRM, AI подсказывает ответ.',()=>{const l=D.leads.find(x=>x.id==='Л-418');if(l.st===0){l.st=1;l.ans=4}D.sc.lead='Л-418'}],
+ ['calc','Менеджер розницы','4 · Калькулятор: 35 м → 14 панелей, 15 столбов, 45 хомутов, пескобетон, калитка, доставка — по розничному прайсу, с проверкой остатка.',()=>{leadCalc('Л-418');D.calc.cl='Бекова Жанар';D.calc.zone='Каскелен';D.calc.pl='Розница'}],
+ ['orders','Менеджер розницы','5 · Клиент согласна: «Забронировать» — товар закреплён на 3 дня, счёт ушёл в WhatsApp одной кнопкой.',()=>{if(!D.ord.find(o=>CLI(o.cl).n==='Бекова Жанар'))calcOrder(1);closeM();OF='act'}],
+ ['orders','Бухгалтер','6 · Оплата Kaspi пришла — заказ «Оплачен», деньги в ДДС.',()=>{const o=D.ord.find(o=>CLI(o.cl).n==='Бекова Жанар');if(o&&o.paid<o.sum)payOrd(o.id)}],
+ ['wmob','Кладовщик','7 · Кладовщик на базе видит заказ на телефоне, собирает и жмёт «Отгрузить» — остатки списаны, накладная готова.',()=>{WM='ship'}],
+ ['esf','Бухгалтер','8 · При отгрузке сам создан черновик ЭСФ со сроком 15 дней. Асемай отправляет те, что горят.',()=>{const o=D.ord.find(o=>CLI(o.cl).n==='Бекова Жанар');if(o&&o.st<3)shipOrd(o.id)}],
+ ['drv','Водитель','9 · Водитель: маршрут, фото выгрузки, «Доставлено» — клиент получил уведомление.'],
+ ['ai','Руководитель','10 · AI-контроль: Ерасыл записал 50 м вместо 30 — ошибка поймана до отгрузки, ущерб 154 000 ₸ не случился.',()=>{AF='open'}],
+ ['aicall','Руководитель','11 · Разбор: расшифровка звонка, место ошибки, как исправить, задача на обучение.',()=>{D.sc.ai='AI-27'}],
+ ['inv','Закуп и склад','12 · Инвентаризация зоны «3D-сетка»: факт с телефона, расхождения в деньгах.',()=>{D.inv.zone='3D-сетка';invAuto()}],
+ ['budget','Руководитель','13 · Бюджет отделов: план и факт из ДДС, перерасход видно до конца месяца.'],
+ ['brand','Руководитель','14 · Система в ваших цветах: логотип и фирменный цвет на экранах и в документах.',()=>{D.brand.pal='7016';D.brand.custom='';applyBrand()}],
+ ['cost','Руководитель','15 · Всё это — 2 500 000 ₸, 4–6 недель, оплата 10/45/45, без абонплаты. 1С — позже, когда понадобится.',()=>{D.brand.pal='6005';applyBrand()}]
+];
+let ti=-1,tRun=false,tTo=null;function stopTour(){tRun=false;clearTimeout(tTo)}
+function tour(){if(tRun){stopTour();toast('Сценарий остановлен.');return}D=seed();applyBrand();tRun=true;ti=-1;step()}
+function step(){if(!tRun)return;ti++;if(ti>=TOUR.length){tRun=false;toast('Сценарий закончен — всё можно нажимать самому. Кнопка «Сброс» вернёт исходные данные.');return}
+ const [k,r,m,f]=TOUR[ti];role=r;setMe();cur=k;if(f){try{f()}catch(e){console.warn(e)}}role=r;setMe();cur=k;build();window.scrollTo(0,0);setTimeout(()=>toast('<b>'+m+'</b>'),60);tTo=setTimeout(step,7000)}
+(function(){renderRoles();applyBrand();document.getElementById('nsc').textContent=ALL.length;document.getElementById('nro').textContent=Object.keys(ROLES).length;document.getElementById('nsku').textContent=D.P.length;
+ document.getElementById('rsel').addEventListener('change',e=>switchRole(e.target.value));document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();stopTour()}});
+ let q='';try{q=new URLSearchParams(location.search).get('s')||''}catch(e){}
+ if(q&&SECOF[q]){const pref={wmob:'Кладовщик',drv:'Водитель'};cur=q;enter(pref[q]||'Руководитель')}})();
+
+</script>
+</body></html>
