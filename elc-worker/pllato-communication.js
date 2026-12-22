@@ -74,7 +74,7 @@ export async function communicationList(db, query, filter = 'all', page = 0, uid
     withoutDeal:!!r.lastOutgoingCall&&!names.get(r.phone)?.deal_id,
     unanswered:r.incoming>Math.max(r.outgoing,r.handled),
     missedPending:r.missed>Math.max(r.connected,r.outgoing,r.handled),
-    failedPending:r.status==='failed'&&r.ts>r.handled,
+    failedPending:r.kind==='message'&&r.status==='failed'&&r.ts>r.handled,
   })).filter(r=>!q||r.name?.toLowerCase().includes(q)||digits&&r.phone.includes(digits))
       .filter(r=>filter==='all'||(filter==='unread'?r.unreadCount>0:filter==='failed'?r.failedPending:r[filter]===true));
   rows.sort((a,b)=>Number(b.unreadCount>0)-Number(a.unreadCount>0)||b.ts-a.ts||a.phone.localeCompare(b.phone));
