@@ -1,3 +1,4 @@
+import uniqbookSync from './uniqbook-sync.mjs';
 import { handleSalesCourse, isSalesCourseRecord } from './sales-course.js';
 import { loadPaidProjectAttribution, summarizePaidProjects } from './paid-project-attribution.js';
 import { appendSkillsAttendance, recoverSkillsAttendance } from './skills-attendance.js';
@@ -12895,6 +12896,11 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // У этих двух серверных маршрутов собственная проверка ключа до проверки Firebase.
+    if (path === '/api/uniqbook/v1/lead' || path === '/api/uniqbook/health') {
+      return uniqbookSync.fetch(request, env);
+    }
+
     // This report verifies Google ID tokens and its own viewer allowlist.
     if (path === "/api/public/pllato-lead-sources" && request.method === "GET") {
       return handlePublicPllatoLeadSourceAnalytics(request, env);
@@ -13800,6 +13806,10 @@ export default {
   // ── Cron (каждую минуту) ──────────────────────────────────────────────
   // Обрабатываем отложенные WA-сообщения которые пора слать.
   async scheduled(event, env, ctx) {
+    if (new Date(event.scheduledTime).getUTCMinutes() % 5 === 0) {
+      ctx.waitUntil(uniqbookSync.scheduled(event, env)
+        .catch(() => console.warn('[uniqbook] CRM retry failed')));
+    }
     ctx.waitUntil(recoverSkillsAttendance(env, event.scheduledTime)
       .catch(error=>console.error('[skills-attendance-backup]', error.name, error.message)));
     ctx.waitUntil(repairScheduledWaTimers(env).catch(e=>console.error('[wa-timer-repair]',e.message)));
