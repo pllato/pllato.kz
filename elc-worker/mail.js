@@ -16,9 +16,11 @@ function latin1ToBytes(s) {
   return b;
 }
 function bytesToLatin1(bytes) {
-  let s = "";
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-  return s;
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+  }
+  return chunks.join("");
 }
 
 // ── низкоуровневое соединение ───────────────────────────────────────────
@@ -36,7 +38,15 @@ async function sendRaw(conn, str) {
   await conn.writer.write(latin1ToBytes(str));
 }
 async function readMore(conn) {
-  const { value, done } = await conn.reader.read();
+  let timer;
+  const read = conn.reader.read();
+  let result;
+  try {
+    result = conn.readTimeout ? await Promise.race([read, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Истекло время ожидания IMAP")), conn.readTimeout);
+    })]) : await read;
+  } finally { clearTimeout(timer); }
+  const { value, done } = result;
   if (done) return false;
   conn.buf += bytesToLatin1(value);
   return true;
@@ -77,27 +87,34 @@ async function imapCmd(conn, tag, command) {
   while ((end = imapResponseEnd(conn.buf, tag)) === -1) {
     if (!(await readMore(conn))) break;
   }
-  if (end === -1) end = conn.buf.length;
+  if (end === -1) throw new Error("Соединение с IMAP прервано до ответа сервера");
   const resp = conn.buf.slice(0, end);
   conn.buf = conn.buf.slice(end);
   // статус из тегированной строки
-  const statusM = resp.match(new RegExp(`(?:^|\\r\\n)${tag} (OK|NO|BAD)([^\\r\\n]*)`));
+  const statusM = resp.match(new RegExp(`(?:^|\\r\\n)${tag} (OK|NO|BAD)([^\\r\\n]*)\\r\\n$`));
   const status = statusM ? statusM[1] : "BAD";
   return { resp, status, text: statusM ? statusM[2].trim() : "" };
 }
 
 async function imapLogin(acc) {
   const conn = await openTls(acc.imap_host || "imap.yandex.ru", acc.imap_port || 993);
-  // приветствие
-  while (conn.buf.indexOf(CRLF) === -1) { if (!(await readMore(conn))) break; }
-  conn.buf = "";
-  let tagN = 0;
-  conn._tag = () => "A" + (++tagN);
-  const login = (acc.login || acc.email || "");
-  const pass = (acc.password || "");
-  const r = await imapCmd(conn, conn._tag(), `LOGIN ${imapQuote(login)} ${imapQuote(pass)}`);
-  if (r.status !== "OK") { await closeConn(conn); throw new Error("IMAP login failed: " + (r.text || r.status)); }
-  return conn;
+  conn.readTimeout = 10000;
+  try {
+    while (conn.buf.indexOf(CRLF) === -1) {
+      if (!(await readMore(conn))) throw new Error("Соединение с IMAP прервано до приветствия сервера");
+    }
+    conn.buf = "";
+    let tagN = 0;
+    conn._tag = () => "A" + (++tagN);
+    const login = acc.login || acc.email || "";
+    const pass = acc.password || "";
+    const r = await imapCmd(conn, conn._tag(), `LOGIN ${imapQuote(login)} ${imapQuote(pass)}`);
+    if (r.status !== "OK") throw new Error("IMAP login failed: " + (r.text || r.status));
+    return conn;
+  } catch (error) {
+    await closeConn(conn);
+    throw error;
+  }
 }
 function imapQuote(s) { return '"' + String(s).replace(/([\\"])/g, "\\$1") + '"'; }
 
@@ -140,7 +157,7 @@ export async function imapList(acc, { folder = "INBOX", limit = 30, beforeSeq = 
   const conn = await imapLogin(acc);
   try {
     const sel = await imapCmd(conn, conn._tag(), `SELECT ${imapQuote(folder)}`);
-    if (sel.status !== "OK") throw new Error("SELECT failed: " + sel.text);
+    if (sel.status !== "OK") throw new Error("Не удалось открыть папку: " + (sel.text || sel.status));
     const exM = sel.resp.match(/\* (\d+) EXISTS/);
     const total = exM ? parseInt(exM[1], 10) : 0;
     if (!total) return { total: 0, messages: [], oldestSeq: 1 };
@@ -190,50 +207,170 @@ function parseFetchList(resp) {
   return out;
 }
 
-// Чтение одного письма целиком по UID.
-export async function imapFetchMessage(acc, uid, { folder = "INBOX" } = {}) {
-  const conn = await imapLogin(acc);
-  try {
-    const sel = await imapCmd(conn, conn._tag(), `SELECT ${imapQuote(folder)}`);
-    if (sel.status !== "OK") throw new Error("SELECT failed: " + sel.text);
-    const f = await imapCmd(conn, conn._tag(), `UID FETCH ${Number(uid)} (UID FLAGS BODY.PEEK[])`);
-    // вытащить литерал с полным телом
-    const m = f.resp.match(/\{(\d+)\}\r\n/);
-    if (!m) throw new Error("message not found");
-    const litStart = f.resp.indexOf(m[0]) + m[0].length;
-    const raw = f.resp.slice(litStart, litStart + parseInt(m[1], 10));
-    // отметить прочитанным (не критично если не выйдет)
-    try { await imapCmd(conn, conn._tag(), `UID STORE ${Number(uid)} +FLAGS (\\Seen)`); } catch {}
-    return parseMime(raw);
-  } finally {
-    try { await imapCmd(conn, conn._tag(), "LOGOUT"); } catch {}
-    await closeConn(conn);
+// BODYSTRUCTURE describes the MIME tree without transferring attachment bodies.
+// Parsing literals by byte length is necessary for names containing spaces or parentheses.
+function parseImapValue(input, offset) {
+  let pos = offset;
+  function value(depth = 0) {
+    if (depth > 40) throw new Error("Слишком сложная структура письма");
+    while (/\s/.test(input[pos] || "") && pos < input.length) pos++;
+    if (input[pos] === "(") {
+      pos++;
+      const list = [];
+      while (pos < input.length) {
+        while (/\s/.test(input[pos] || "") && pos < input.length) pos++;
+        if (input[pos] === ")") { pos++; return list; }
+        list.push(value(depth + 1));
+      }
+      throw new Error("Неполная структура письма");
+    }
+    if (input[pos] === '"') {
+      pos++;
+      let text = "";
+      while (pos < input.length) {
+        const char = input[pos++];
+        if (char === '"') return text;
+        text += char === "\\" ? input[pos++] || "" : char;
+      }
+      throw new Error("Неполная строка IMAP");
+    }
+    if (input[pos] === "{") {
+      const match = /^\{(\d+)\+?\}\r\n/.exec(input.slice(pos));
+      if (!match) throw new Error("Некорректный литерал IMAP");
+      pos += match[0].length;
+      const end = pos + Number(match[1]);
+      if (end > input.length) throw new Error("Неполный литерал IMAP");
+      const text = input.slice(pos, end);
+      pos = end;
+      return text;
+    }
+    const atom = /^[^\s()]+/.exec(input.slice(pos));
+    if (!atom) throw new Error("Некорректная структура письма");
+    pos += atom[0].length;
+    if (atom[0].toUpperCase() === "NIL") return null;
+    return /^\d+$/.test(atom[0]) ? Number(atom[0]) : atom[0];
+  }
+  return value();
+}
+
+function imapParams(list) {
+  const result = {};
+  if (Array.isArray(list)) for (let i = 0; i + 1 < list.length; i += 2) {
+    result[String(list[i]).toLowerCase()] = String(list[i+1] || "");
+  }
+  return result;
+}
+
+function mimeParts(structure, path = "", parts = [], depth = 0) {
+  if (!Array.isArray(structure) || !structure.length || depth > 12) return parts;
+  if (Array.isArray(structure[0])) {
+    for (let i = 0; Array.isArray(structure[i]); i++) {
+      mimeParts(structure[i], path ? `${path}.${i+1}` : String(i+1), parts, depth+1);
+    }
+    return parts;
+  }
+  const type = String(structure[0] || "application").toLowerCase();
+  const subtype = String(structure[1] || "octet-stream").toLowerCase();
+  const params = imapParams(structure[2]);
+  const mime = `${type}/${subtype}`;
+  const disposition = structure[type === "text" ? 9 : mime === "message/rfc822" ? 11 : 8];
+  const dispParams = imapParams(Array.isArray(disposition) ? disposition[1] : null);
+  const filename = dispParams.filename || dispParams["filename*"] || params.name || params["name*"] || "";
+  const attachment = String(disposition?.[0] || "").toLowerCase() === "attachment" ||
+    (Boolean(filename) && type !== "text") || mime === "message/rfc822";
+  parts.push({section:path || "1",mime,charset:params.charset,encoding:String(structure[5] || "7bit").toLowerCase(),
+    size:Number(structure[6]) || 0,filename:decodeWords(filename || "файл"),attachment});
+  return parts;
+}
+
+async function readMessageStructure(conn, uid) {
+  const result = await imapCmd(conn, conn._tag(), `UID FETCH ${uid} (BODYSTRUCTURE)`);
+  if (result.status !== "OK") return null;
+  const match = /\bBODYSTRUCTURE\s+(?=\()/i.exec(result.resp);
+  if (!match) throw new Error("Письмо не найдено");
+  try { return mimeParts(parseImapValue(result.resp, match.index + match[0].length)); }
+  catch { return null; }
+}
+
+async function fetchMessageSection(conn, uid, section) {
+  const result = await imapCmd(conn, conn._tag(), `UID FETCH ${uid} (BODY.PEEK[${section}])`);
+  if (result.status !== "OK") throw new Error("Не удалось прочитать письмо: " + (result.text || result.status));
+  const literal = /\{(\d+)\}\r\n/.exec(result.resp);
+  if (literal) {
+    const start = literal.index + literal[0].length;
+    return result.resp.slice(start, start + Number(literal[1]));
+  }
+  if (/BODY\[[^\]]*\]\s+""/i.test(result.resp)) return "";
+  throw new Error("Письмо не найдено");
+}
+
+async function withMailbox(acc, folder, operation) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let conn;
+    try {
+      conn = await imapLogin(acc);
+      const sel = await imapCmd(conn, conn._tag(), `SELECT ${imapQuote(folder)}`);
+      if (sel.status !== "OK") throw new Error("Не удалось открыть папку: " + (sel.text || sel.status));
+      const result = await operation(conn);
+      try { await imapCmd(conn, conn._tag(), "LOGOUT"); } catch {}
+      return result;
+    } catch (error) {
+      if (attempt || !/Соединение с IMAP прервано|Истекло время ожидания IMAP|socket|connection reset|network/i.test(String(error?.message || error))) throw error;
+    } finally {
+      if (conn) await closeConn(conn);
+    }
   }
 }
 
-// Скачать конкретное вложение письма (по индексу) — декодированные байты.
+// Read only the headers and displayable text parts. Download files separately on demand.
+export async function imapFetchMessage(acc, uid, { folder = "INBOX" } = {}) {
+  uid = Number(uid);
+  if (!Number.isSafeInteger(uid) || uid <= 0) throw new Error("Некорректный номер письма");
+  return withMailbox(acc, folder, async conn => {
+    const parts = await readMessageStructure(conn, uid);
+    if (!parts) {
+      const message = parseMime(await fetchMessageSection(conn, uid, ""));
+      try { await imapCmd(conn, conn._tag(), `UID STORE ${uid} +FLAGS (\\Seen)`); } catch {}
+      return message;
+    }
+    const headers = await fetchMessageSection(conn, uid, "HEADER");
+    const message = parseMime(headers);
+    message.attachments = parts.filter(part => part.attachment).map((part,index) => ({
+      index,filename:part.filename,mime:part.mime,size:part.size,
+    }));
+    for (const part of parts) {
+      if (part.attachment || !["text/plain","text/html"].includes(part.mime)) continue;
+      const body = await fetchMessageSection(conn, uid, part.section);
+      const text = decodeTransfer(body, part.encoding, part.charset);
+      if (part.mime === "text/html") message.html += text;
+      else message.text += text;
+    }
+    try { await imapCmd(conn, conn._tag(), `UID STORE ${uid} +FLAGS (\\Seen)`); } catch {}
+    return message;
+  });
+}
+
 export async function imapFetchAttachment(acc, uid, index, { folder = "INBOX" } = {}) {
-  const conn = await imapLogin(acc);
-  try {
-    const sel = await imapCmd(conn, conn._tag(), `SELECT ${imapQuote(folder)}`);
-    if (sel.status !== "OK") throw new Error("SELECT failed: " + sel.text);
-    const f = await imapCmd(conn, conn._tag(), `UID FETCH ${Number(uid)} (BODY.PEEK[])`);
-    const m = f.resp.match(/\{(\d+)\}\r\n/);
-    if (!m) throw new Error("message not found");
-    const litStart = f.resp.indexOf(m[0]) + m[0].length;
-    const raw = f.resp.slice(litStart, litStart + parseInt(m[1], 10));
-    const sepIdx = raw.indexOf("\r\n\r\n");
-    const body = sepIdx === -1 ? "" : raw.slice(sepIdx + 4);
-    const ct = parseContentType(parseHeaders(raw)["content-type"]);
-    const atts = [];
-    collectAttachments(body, ct, parseHeaders(raw), atts, 0);
-    const a = atts[Number(index)];
-    if (!a) throw new Error("attachment not found");
-    return { filename: a.filename, mime: a.mime, bytes: decodeAttachmentBytes(a.body, a.encoding) };
-  } finally {
-    try { await imapCmd(conn, conn._tag(), "LOGOUT"); } catch {}
-    await closeConn(conn);
-  }
+  uid = Number(uid);
+  index = Number(index);
+  if (!Number.isSafeInteger(uid) || uid <= 0 || !Number.isSafeInteger(index) || index < 0) throw new Error("Некорректный номер вложения");
+  return withMailbox(acc, folder, async conn => {
+    const parts = await readMessageStructure(conn, uid);
+    if (!parts) {
+      const raw = await fetchMessageSection(conn, uid, "");
+      const headers = parseHeaders(raw);
+      const sep = raw.indexOf("\r\n\r\n");
+      const attachments = [];
+      collectAttachments(sep === -1 ? "" : raw.slice(sep+4),parseContentType(headers["content-type"]),headers,attachments,0);
+      const attachment = attachments[index];
+      if (!attachment) throw new Error("Вложение не найдено");
+      return {filename:attachment.filename,mime:attachment.mime,bytes:decodeAttachmentBytes(attachment.body,attachment.encoding)};
+    }
+    const part = parts.filter(item => item.attachment)[index];
+    if (!part) throw new Error("Вложение не найдено");
+    const body = await fetchMessageSection(conn, uid, part.section);
+    return {filename:part.filename,mime:part.mime,bytes:decodeAttachmentBytes(body,part.encoding)};
+  });
 }
 
 // Обход MIME-дерева ТОЧНО как walkPart — собираем сырые тела вложений (порядок = индекс).
@@ -289,7 +426,8 @@ function decodeAttachmentBytes(body, encoding) {
 // ════════════════════════ MIME ════════════════════════
 function parseHeaders(raw) {
   const headers = {};
-  const headPart = raw.split(/\r\n\r\n/)[0];
+  const split = raw.indexOf("\r\n\r\n");
+  const headPart = split === -1 ? raw : raw.slice(0, split);
   const lines = headPart.split(/\r\n/);
   let cur = null;
   for (const ln of lines) {
