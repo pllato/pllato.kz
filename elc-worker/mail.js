@@ -58,42 +58,49 @@ async function closeConn(conn) {
 }
 
 // ════════════════════════ IMAP ════════════════════════
-// Полное чтение ответа на тег с учётом литералов {N}.
-function imapResponseEnd(buf, tag) {
-  let i = 0;
-  const n = buf.length;
-  while (i < n) {
-    let eol = buf.indexOf(CRLF, i);
-    if (eol === -1) return -1;
-    let line = buf.slice(i, eol);
-    // литерал в конце строки: {123} или {123+}
-    const m = line.match(/\{(\d+)\+?\}$/);
-    if (m) {
-      const litLen = parseInt(m[1], 10);
-      const litStart = eol + 2;
-      if (litStart + litLen > n) return -1;   // ещё не дочитали литерал
-      i = litStart + litLen;
+// Read protocol lines and literals incrementally, without rescanning a growing attachment.
+async function readImapLine(conn) {
+  let end;
+  while ((end = conn.buf.indexOf(CRLF)) === -1) {
+    if (!(await readMore(conn))) throw new Error("Соединение с IMAP прервано до ответа сервера");
+  }
+  const line = conn.buf.slice(0,end);
+  conn.buf = conn.buf.slice(end+2);
+  return line;
+}
+async function takeLiteralChunk(conn, remaining) {
+  while (!conn.buf.length) {
+    if (!(await readMore(conn))) throw new Error("Соединение с IMAP прервано во время чтения письма");
+  }
+  const length = Math.min(conn.buf.length,remaining);
+  const chunk = conn.buf.slice(0,length);
+  conn.buf = conn.buf.slice(length);
+  return chunk;
+}
+async function readImapReply(conn, tag) {
+  const chunks = [];
+  for (;;) {
+    const line = await readImapLine(conn);
+    chunks.push(line+CRLF);
+    const literal = /\{(\d+)\+?\}$/.exec(line);
+    if (literal) {
+      let remaining = Number(literal[1]);
+      while (remaining > 0) {
+        const chunk = await takeLiteralChunk(conn,remaining);
+        chunks.push(chunk);
+        remaining -= chunk.length;
+      }
       continue;
     }
-    // обычная строка
-    if (line.startsWith(tag + " ")) return eol + 2;   // тегированный ответ-завершение
-    i = eol + 2;
+    if (line.startsWith(tag+" ")) {
+      const status = /^(OK|NO|BAD)(?:\s+(.*))?$/i.exec(line.slice(tag.length+1));
+      return {resp:chunks.join(""),status:status?.[1]?.toUpperCase() || "BAD",text:status?.[2] || ""};
+    }
   }
-  return -1;
 }
 async function imapCmd(conn, tag, command) {
-  await sendLine(conn, `${tag} ${command}`);
-  let end = -1;
-  while ((end = imapResponseEnd(conn.buf, tag)) === -1) {
-    if (!(await readMore(conn))) break;
-  }
-  if (end === -1) throw new Error("Соединение с IMAP прервано до ответа сервера");
-  const resp = conn.buf.slice(0, end);
-  conn.buf = conn.buf.slice(end);
-  // статус из тегированной строки
-  const statusM = resp.match(new RegExp(`(?:^|\\r\\n)${tag} (OK|NO|BAD)([^\\r\\n]*)\\r\\n$`));
-  const status = statusM ? statusM[1] : "BAD";
-  return { resp, status, text: statusM ? statusM[2].trim() : "" };
+  await sendLine(conn,`${tag} ${command}`);
+  return readImapReply(conn,tag);
 }
 
 async function imapLogin(acc) {
@@ -307,17 +314,19 @@ async function fetchMessageSection(conn, uid, section) {
 async function withMailbox(acc, folder, operation) {
   for (let attempt = 0; attempt < 2; attempt++) {
     let conn;
+    let streaming = false;
     try {
       conn = await imapLogin(acc);
       const sel = await imapCmd(conn, conn._tag(), `SELECT ${imapQuote(folder)}`);
       if (sel.status !== "OK") throw new Error("Не удалось открыть папку: " + (sel.text || sel.status));
       const result = await operation(conn);
-      try { await imapCmd(conn, conn._tag(), "LOGOUT"); } catch {}
+      streaming = Boolean(result.stream);
+      if (!streaming) { try { await imapCmd(conn, conn._tag(), "LOGOUT"); } catch {} }
       return result;
     } catch (error) {
       if (attempt || !/Соединение с IMAP прервано|Истекло время ожидания IMAP|socket|connection reset|network/i.test(String(error?.message || error))) throw error;
     } finally {
-      if (conn) await closeConn(conn);
+      if (conn && !streaming) await closeConn(conn);
     }
   }
 }
@@ -350,6 +359,57 @@ export async function imapFetchMessage(acc, uid, { folder = "INBOX" } = {}) {
   });
 }
 
+// Keep a single IMAP connection while the browser downloads the decoded literal.
+// Only an individual socket chunk and up to three residual base64 characters are buffered.
+async function streamBase64Section(conn, uid, section) {
+  const tag = conn._tag();
+  await sendLine(conn,`${tag} UID FETCH ${uid} (BODY.PEEK[${section}])`);
+  let remaining;
+  for (;;) {
+    const line = await readImapLine(conn);
+    const literal = /BODY\[[^\]]*\]\s+\{(\d+)\+?\}$/i.exec(line);
+    if (literal) { remaining = Number(literal[1]); break; }
+    if (line.startsWith(tag+" ")) throw new Error("Вложение не найдено");
+  }
+  let carry = "";
+  let closed = false;
+  const release = async (success) => {
+    if (closed) return;
+    closed = true;
+    try {
+      if (success) {
+        const reply = await readImapReply(conn,tag);
+        if (reply.status !== "OK") throw new Error("Загрузка вложения прервана: "+(reply.text || reply.status));
+        try { await imapCmd(conn,conn._tag(),"LOGOUT"); } catch {}
+      }
+    } finally { await closeConn(conn); }
+  };
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        while (remaining > 0) {
+          const chunk = await takeLiteralChunk(conn,remaining);
+          remaining -= chunk.length;
+          const clean = carry + chunk.replace(/[^A-Za-z0-9+/=]/g, "");
+          const length = remaining ? clean.length - clean.length%4 : clean.length;
+          carry = clean.slice(length);
+          if (length) {
+            controller.enqueue(decodeAttachmentBytes(clean.slice(0,length),"base64"));
+            return;
+          }
+        }
+        if (carry) throw new Error("Неполное вложение");
+        await release(true);
+        controller.close();
+      } catch (error) {
+        await release(false);
+        controller.error(error);
+      }
+    },
+    async cancel() { await release(false); },
+  });
+}
+
 export async function imapFetchAttachment(acc, uid, index, { folder = "INBOX" } = {}) {
   uid = Number(uid);
   index = Number(index);
@@ -368,6 +428,10 @@ export async function imapFetchAttachment(acc, uid, index, { folder = "INBOX" } 
     }
     const part = parts.filter(item => item.attachment)[index];
     if (!part) throw new Error("Вложение не найдено");
+    if (part.encoding === "base64" && part.size > 512*1024) {
+      const stream = await streamBase64Section(conn,uid,part.section);
+      return {filename:part.filename,mime:part.mime,stream};
+    }
     const body = await fetchMessageSection(conn, uid, part.section);
     return {filename:part.filename,mime:part.mime,bytes:decodeAttachmentBytes(body,part.encoding)};
   });
@@ -406,6 +470,7 @@ function decodeAttachmentBytes(body, encoding) {
   const enc = (encoding || "").toLowerCase();
   if (enc === "base64") {
     const clean = body.replace(/[^A-Za-z0-9+/=]/g, "");
+    if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(clean);
     const bin = atob(clean);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 0xff;
