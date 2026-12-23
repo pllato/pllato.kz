@@ -9557,11 +9557,11 @@ async function handleMailAttachment(request, env, id, uid, index) {
     const inline = /^image\//.test(ct) || ct === 'application/pdf' || url.searchParams.get('view') === '1';
     const headers = new Headers(corsHeaders(request));
     headers.set('Content-Type', ct);
-    headers.set('Content-Length', String(att.bytes.length));
+    if (att.bytes) headers.set('Content-Length', String(att.bytes.length));
     const safeName = encodeURIComponent(att.filename || 'attachment');
     headers.set('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${safeName}`);
     headers.set('Cache-Control', 'private, max-age=600');
-    return new Response(att.bytes, { status: 200, headers });
+    return new Response(att.stream || att.bytes, { status: 200, headers });
   } catch (e) {
     return json({ ok: false, error: String(e && e.message || e) }, 502, request);
   }

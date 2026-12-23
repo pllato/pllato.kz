@@ -25,9 +25,10 @@ function mockServer({disconnect = false} = {}) {
       if(command.includes('BODYSTRUCTURE'))send(`* 1 FETCH (UID 42 BODYSTRUCTURE ${structure})\r\n`);
       else if(command.includes('BODY.PEEK[')){
         const section=command.match(/BODY\.PEEK\[([^\]]*)\]/)[1];
-        const body={'HEADER':header,'1.1':'Hello','1.2':'<b>Hello</b>','2':'UERG'}[section];
+        const body={'HEADER':header,'1.1':'Hello','1.2':'<b>Hello</b>','2':'U E\r\nRG'}[section];
         assert.notEqual(body,undefined,`Unexpected section ${section}`);
-        send(`* 1 FETCH (UID 42 BODY[${section}] {${body.length}}\r\n${body})\r\n`);
+        send(`* 1 FETCH (UID 42 BODY[${section}] {${body.length}}\r\n`);
+        send(body.slice(0,2));send(body.slice(2,5));send(body.slice(5));send(')\r\n');
       }
       send(`${tag} OK completed\r\n`);
     }});
@@ -52,7 +53,9 @@ test('download fetches only the requested attachment and preserves binary conten
   const server=mockServer();
   const result=await server.mail.imapFetchAttachment({email:'test@example.org'},42,0);
   assert.equal(result.filename,'large.pdf');
-  assert.equal(Buffer.from(result.bytes).toString(),'PDF');
+  assert.ok(result.stream instanceof ReadableStream);
+  const binary=await new Response(result.stream).arrayBuffer();
+  assert.equal(Buffer.from(binary).toString(),'PDF');
   assert.ok(server.commands.some(c=>c.includes('BODY.PEEK[2]')));
   assert.ok(!server.commands.some(c=>c.includes('BODY.PEEK[]')||c.includes('BODY.PEEK[1.1]')));
 });
