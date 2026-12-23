@@ -9876,6 +9876,25 @@ function uniqbookTrafficSeries(data, buckets) {
   return series;
 }
 
+// The portal's deal permissions only model Start/Production. Check this
+// read-only chart against active ELC memberships without changing deal access.
+// Portal IDs and ELC IDs live in separate namespaces: match by verified email.
+async function canReadUniqbookTraffic(env, claims) {
+  if (!claims.app_session) {
+    return canUsePipeline(await resolveCanonicalUser(env, claims), 'pipeline_uniqbook');
+  }
+  if (!claims.app_is_admin && !claims.app_apps?.pllato_sales_crm) return false;
+  const email = String(claims.email || '').trim().toLowerCase();
+  if (!email) return false;
+  const { results } = await env.DB.prepare(
+    'SELECT uid FROM users WHERE LOWER(email) = ? AND active = 1'
+  ).bind(email).all();
+  const ids = new Set(results.map(row => row.uid).filter(Boolean));
+  if (!ids.size) return false;
+  const orgPerms = await resolveOrgPermissions(env, ids.values().next().value, ids);
+  return canUsePipeline({ orgPerms }, 'pipeline_uniqbook');
+}
+
 async function handleUniqbookTraffic(request, env) {
   const reply = (data, status = 200) => {
     const response = json(data, status, request);
@@ -9884,9 +9903,8 @@ async function handleUniqbookTraffic(request, env) {
   };
   const auth = await requireAuth(request, env);
   if (auth.error) return reply({ error: auth.error }, auth.status);
-  const me = await resolveCanonicalUser(env, auth.claims);
   const pipeline = 'pipeline_uniqbook';
-  if (!canUsePipeline(me, pipeline) || !await env.DB.prepare(
+  if (!await canReadUniqbookTraffic(env, auth.claims) || !await env.DB.prepare(
     'SELECT id FROM pipelines WHERE id = ? AND is_active = 1'
   ).bind(pipeline).first()) return reply({ error: 'Нет доступа к этой воронке' }, 403);
 
