@@ -9918,22 +9918,27 @@ async function handleUniqbookTraffic(request, env) {
   if (params.has('access')) return reply({ ok: true });
 
   const buckets = buildChartBuckets(period, 8);
-  const unavailable = () => reply({ error: 'Статистика Uniqbook временно недоступна' }, 502);
+  const unavailable = (stage) => {
+    // Only a fixed failure category. No upstream bodies, tokens or user data.
+    const response = reply({ error: 'Статистика Uniqbook временно недоступна' }, 502);
+    response.headers.set('X-Traffic-Problem', stage);
+    return response;
+  };
   try {
     const config = await env.DB.prepare('SELECT retry_hash FROM uniqbook_bridge_config WHERE id=?').bind(1).first();
-    if (typeof config?.retry_hash !== 'string' || !/^[a-f0-9]{64}$/.test(config.retry_hash)) return unavailable();
+    if (typeof config?.retry_hash !== 'string' || !/^[a-f0-9]{64}$/.test(config.retry_hash)) return unavailable('config');
     const token = await sha256Hex('traffic:' + config.retry_hash);
     const response = await fetch('https://uniqbook.kz/api/crm/traffic?since=' + buckets[0].startMs, {
-      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10000),
+      method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10000),
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
     });
-    if (!response.ok) return unavailable();
+    if (!response.ok) return unavailable('source-' + response.status);
     const data = await response.json();
     const series = uniqbookTrafficSeries(data, buckets);
-    if (!series) return unavailable();
+    if (!series) return unavailable('data');
     return reply({ ok: true, period, trackingSince: data.trackingSince, series });
   } catch {
-    return unavailable();
+    return unavailable('connection');
   }
 }
 

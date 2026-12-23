@@ -187,7 +187,7 @@ export default {
     if (!hashValid(bearer)) throw new Error('CRM retry not configured')
     try {
       const response = await fetch(RETRY_URL, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30000),
         headers: { Authorization: 'Bearer ' + bearer, Accept: 'application/json' }
       })
       if (response.ok && (await response.json()).ok === true) return
