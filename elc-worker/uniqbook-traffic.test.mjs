@@ -25,6 +25,9 @@ function fixture(t) {
   t.after(() => db.close());
   db.exec(`
     CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE users(uid TEXT PRIMARY KEY, email TEXT, active INTEGER);
+    INSERT INTO users VALUES ('member','member@example.org',1),('director','director@example.org',1),
+      ('agent','agent@example.org',1);
     INSERT INTO kv VALUES ('org:structure','{"director":{"uid":"director"},"branches":[]}'),
       ('org:fieldConfig','{"pipeline_uniqbook":{"accessMode":"restricted","accessMemberUids":["member"]}}');
     CREATE TABLE pipelines(id TEXT PRIMARY KEY, is_active INTEGER);
@@ -35,7 +38,7 @@ function fixture(t) {
   const env = { DB: {
     prepare(sql) {
       const stmt = db.prepare(sql);
-      return { first: () => stmt.get(), bind: (...args) => ({ first: () => stmt.get(...args) }) };
+      return { first: () => stmt.get(), bind: (...args) => ({ first: () => stmt.get(...args), all: () => ({results: stmt.all(...args)}) }) };
     }
   } };
   const calls = [];
@@ -79,6 +82,32 @@ test('GET requires authentication, Uniqbook permission and an active pipeline ev
   assert.equal((await get('access=1')).status, 403);
   assert.equal((await get('period=day', 'director')).status, 403);
   assert.equal(calls.length, 0);
+});
+
+test('App sessions use active ELC grants for the chart only, never just an App role or matching portal ID', async t => {
+  const { db, get, ctx, calls } = fixture(t);
+  // An unrelated App id can even collide with an ELC member's uid.
+  const claims = { app_session:true, sub:'member', email:'agent@example.org', app_is_admin:true };
+  ctx.requestClaims = () => claims;
+  const status = async () => (await get('access=1')).status;
+  assert.equal(await status(), 403);
+  claims.email = 'DIRECTOR@example.org';
+  assert.equal(await status(), 200);
+  claims.email = 'member@example.org';
+  claims.sub = 'portal-id';
+  claims.app_is_admin = false;
+  claims.app_apps = { sdr_training:true };
+  assert.equal(await status(), 403);
+  claims.app_apps = { pllato_sales_crm:true };
+  assert.equal(await status(), 200);
+  ctx.upstream = () => Response.json({ok:true, trackingSince:null, hours:[]});
+  assert.equal((await get('period=day&points=8')).status, 200);
+  db.exec("UPDATE users SET active=0 WHERE uid='member'");
+  assert.equal(await status(), 403);
+  assert.equal((await get('period=day&points=8')).status, 403);
+  claims.email = 'missing@example.org';
+  assert.equal(await status(), 403);
+  assert.equal(calls.length, 1);
 });
 
 test('malformed parameters and missing bridge credentials never reach the website', async t => {
