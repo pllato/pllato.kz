@@ -11,6 +11,7 @@ export function canChangeAnyDealStage(me, pipelineId) {
   // Именованный доступ ко всей воронке даёт просмотр, не смену стадий чужих сделок.
   if((permissions.viewAllPipelineIds||[]).map(String).includes(String(pipelineId||'')))return false;
   const allowedPipelineIds = permissions.pipelineIds;
-  if (allowedPipelineIds == null) return true;
+  if (allowedPipelineIds === null) return permissions.isDirector === true;
+  if (!Array.isArray(allowedPipelineIds)) return false;
   return allowedPipelineIds.map(String).includes(String(pipelineId || ''));
 }

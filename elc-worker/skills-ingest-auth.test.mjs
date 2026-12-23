@@ -6,7 +6,7 @@ const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
 function fixture(){
  let jwtCalls=0;
  const json=(data,status)=>Response.json(data,{status});
- const ctx=vm.createContext({URL,json,requestClaims:async(_req,token)=>{jwtCalls++;if(token==='viewer-jwt')return{email:'viewer@example.com'};throw Error('not a JWT');},restrictedViewer:async()=>({mode:'astana-readonly'}),viewerRequestAllowed:r=>r.method==='GET'&&['/api/me','/api/astana-view'].includes(new URL(r.url).pathname),handleAstanaViewer:async()=>json({viewer:true},200)});
+ const ctx=vm.createContext({URL,json,pllatoOnlyWhatsApp:()=>false,requestClaims:async(_req,token)=>{jwtCalls++;if(token==='viewer-jwt')return{email:'viewer@example.com'};throw Error('not a JWT');},restrictedViewer:async()=>({mode:'astana-readonly'}),viewerRequestAllowed:r=>r.method==='GET'&&['/api/me','/api/astana-view'].includes(new URL(r.url).pathname),handleAstanaViewer:async()=>json({viewer:true},200)});
  const start=source.indexOf('    // Ограниченный наблюдатель'),end=source.indexOf('    // Чистые публичные',start);
  const fnStart=source.indexOf('async function handleSkillsReport('),fnEnd=source.indexOf('\n}\n',fnStart)+3;
  vm.runInContext(source.slice(fnStart,fnEnd),ctx);

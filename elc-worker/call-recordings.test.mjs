@@ -58,7 +58,7 @@ test('invalid upload secret stores nothing',async()=>{
  assert.equal((await upload(r,f.env)).status,401);assert.equal(f.objects.size,0);
 });
 const logSource=worker.slice(worker.indexOf('async function handleCallLog('),worker.indexOf('// ── /api/contact-card-by-phone'));
-const callLog=new Function('requireAuthFlexible','json','normalPhone',logSource+';return handleCallLog;')(async()=>({uid:'u'}),(x,status)=>Response.json(x,{status}),normalPhone);
+const callLog=new Function('resolveCanonicalUser','canReadDeal','dealAccessSql','requireAuthFlexible','json','normalPhone',logSource+';return handleCallLog;')(async()=>({role:'admin'}),async()=>true,()=>({where:'',params:[]}),async()=>({uid:'u'}),(x,status)=>Response.json(x,{status}),normalPhone);
 test('deal sees existing orphan audio by exact full phone, excludes another deal and supports recordings pagination',async()=>{
  const f=fixture();f.db.exec(`INSERT INTO contacts VALUES('c','[{"value":"+996553940000"}]');INSERT INTO deals VALUES('d','c',0);
  INSERT INTO call_log(id,direction,phone,started_at,recording_url) VALUES(1,'in','+996 553-940-000','2026-10-14T06:00:00Z','https://worker.test/audio/1');

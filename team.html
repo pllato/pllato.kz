@@ -3576,7 +3576,7 @@ window.addEventListener('elc:visible', () => teamReadCache.invalidate());
 })();
 // === ELC IndexedDB RTDB cache ===
 // Monkey-patch window.fetch для WORKER_RTDB_URL: коллекции (users.json, contacts.json,
-// deals.json, tasks.json, groupChats.json, customFieldsSchema/*.json, pipelines/*.json)
+// tasks.json, groupChats.json, customFieldsSchema/*.json)
 // кешируются в IndexedDB на 24 часа. PATCH/PUT/DELETE инвалидируют соответствующую
 // коллекцию. Цель — после первого захода (8 секунд на contacts) не дёргать worker
 // при каждом переключении раздела.
@@ -3591,14 +3591,13 @@ window.addEventListener('elc:visible', () => teamReadCache.invalidate());
   const CACHEABLE_PATHS = new Set([
     'users.json',
     'contacts.json',
-    'deals.json',
     'tasks.json',
     'companies.json',
     'groupChats.json',
     'openlinesSessions.json',
   ]);
-  // Префиксы (для path вида customFieldsSchema/deal.json, pipelines/pipeline_3.json)
-  const CACHEABLE_PREFIXES = ['customFieldsSchema/', 'pipelines/'];
+  // Права на воронки и сделки проверяет сервер при каждом чтении.
+  const CACHEABLE_PREFIXES = ['customFieldsSchema/'];
 
   let dbPromise = null;
   function idbOpen() {
@@ -3708,16 +3707,18 @@ window.addEventListener('elc:visible', () => teamReadCache.invalidate());
   //     все старые залипшие пустые записи у всех клиентов разом.
   const CACHE_VERSION = 'v6';
 
-  // ВАЖНО: query-параметры (shallow/orderBy/limitToLast) дают разные ответы
-  // и должны храниться в кеше под разными ключами. auth/_v выкидываем —
-  // они только меняют токен или cache-bust, не содержание.
+  // Справочники и списки зависят от пользователя и его доступа. Не делим
+  // сохранённые ответы между учётными записями и разными наборами воронок.
   function buildCacheKey(path, search) {
-    if (!search || search === '?') return `/${CACHE_VERSION}/api/rtdb/` + path;
-    const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    const me = window.currentUser;
+    const perms = me?.orgPerms;
+    const scope = JSON.stringify([me?.canonicalUid, me?.role, perms?.pipelineIds,
+      perms?.viewAllPipelineIds, perms?.dealScope, perms?.isDirector]);
+    const params = new URLSearchParams(search || '');
     params.delete('auth');
     params.delete('_v');
     const q = params.toString();
-    return `/${CACHE_VERSION}/api/rtdb/` + path + (q ? '?' + q : '');
+    return `/${CACHE_VERSION}/${encodeURIComponent(scope)}/api/rtdb/` + path + (q ? '?' + q : '');
   }
 
   const _origFetch = window.fetch.bind(window);
@@ -3739,7 +3740,7 @@ window.addEventListener('elc:visible', () => teamReadCache.invalidate());
       return resp;
     }
 
-    if (method !== 'GET' || !parsed || !isCacheable(parsed.path)) {
+    if (method !== 'GET' || !window.currentUser?.canonicalUid || !parsed || !isCacheable(parsed.path) || init?.cache === 'no-store') {
       return _origFetch(input, init);
     }
 
@@ -3748,11 +3749,7 @@ window.addEventListener('elc:visible', () => teamReadCache.invalidate());
     // Попытка отдать из кеша
     try {
       const cached = await idbGet(cacheKey);
-      // Стадии и состав воронок меняются независимо от тяжёлых данных CRM.
-      // Обновляем маленький справочник раз в 5 минут при обращении к нему;
-      // фонового опроса нет. Явное no-store обязано обходить локальный кеш.
-      const ttlMs = parsed.path === 'pipelines.json' ? 5 * 60 * 1000 : CACHE_TTL_MS;
-      if (init?.cache !== 'no-store' && cached && (Date.now() - cached.fetchedAt) < ttlMs) {
+      if (cached && (Date.now() - cached.fetchedAt) < CACHE_TTL_MS) {
         // Cheap validity check: JSON-объект/массив должен начинаться и
         // заканчиваться парными скобками. Truncated body завершается случайным
         // байтом (буква/цифра) — отлавливаем за O(1).
@@ -3907,8 +3904,18 @@ function showSuccess(msg) {
 // ── Auth state listener ──────────────────────────────────
 import { watchIncoming } from '/app/incoming.js?v=2';
 let stopIncoming;
+let sessionUid = null;
 onAuthStateChanged(auth, async user => {
   stopIncoming?.();
+  // Все вкладки, открытые карточки и незавершённые загрузки относятся к
+  // предыдущей сессии. Не показываем их следующему пользователю.
+  if (sessionUid && sessionUid !== user?.uid) {
+    window.currentUser = null;
+    document.body.replaceChildren();
+    location.reload();
+    return;
+  }
+  sessionUid = user?.uid || null;
   if (user) {
     document.getElementById('login').style.display = 'none';
     document.getElementById('app').classList.add('active');
@@ -4179,10 +4186,12 @@ async function initApp(user) {
   try {
     const idToken = await user.getIdToken();
     const me = await fetch('https://pllato-elc-worker.uurraa.workers.dev/api/me', {
-      headers: { 'Authorization': `Bearer ${idToken}` },signal:AbortSignal.timeout(15000),
+      headers: { 'Authorization': `Bearer ${idToken}` }, cache: 'no-store', signal:AbortSignal.timeout(15000),
     }).then(r => {if(!r.ok)throw new Error('Не удалось проверить доступ');return r.json();});
+    if (sessionUid !== user.uid) return;
     if (me && me.ok) {
       window.currentUser = me;
+      lastPipelineCheck = Date.now();
       if(me.readOnly && me.viewerUrl==='/astana-view.html'){location.replace(me.viewerUrl);return;}
       console.log('[initApp] role:', me.role, 'canonicalUid:', me.canonicalUid, 'linked:', me.isLinked);
       if (!me.isLinked) {
@@ -4414,7 +4423,39 @@ function toggleTheme() {
   updateThemeButton();
 }
 
+// На возвращении в CRM не оставляем в интерфейсе отозванные права.
+// Новая сессия также очищает карточки и счётчики, загруженные со старым доступом.
+let lastPipelineCheck = 0;
+async function refreshPipelineAccess() {
+  const me = window.currentUser;
+  if (!me?.isLinked || Date.now() - lastPipelineCheck < 30000) return;
+  lastPipelineCheck = Date.now();
+  try {
+    const token = await fbAuth.currentUser.getIdToken();
+    const response = await fetch(WORKER_BASE_URL + '/api/me', {
+      cache: 'no-store', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10000),
+    });
+    if (me !== window.currentUser) return;
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) location.reload();
+      return;
+    }
+    const next = await response.json();
+    const scope = user => JSON.stringify([user.canonicalUid, user.isLinked, user.suspended, user.role,
+      user.orgPerms?.isDirector, user.orgPerms?.dealScope, user.orgPerms?.pipelineIds?.slice().sort(),
+      user.orgPerms?.viewAllPipelineIds?.slice().sort()]);
+    if (me === window.currentUser && scope(me) !== scope(next)) location.reload();
+  } catch (error) {
+    console.warn('Не удалось обновить права CRM', error);
+  }
+}
+window.addEventListener('elc:visible', refreshPipelineAccess);
+setInterval(() => {
+  if (!document.hidden && window.currentUser?.isLinked) refreshPipelineAccess();
+}, 60000);
+
 function navigate(page) {
+  if (page === 'deals' || page === 'settings') refreshPipelineAccess();
   // на мобильном при переходе закрываем выезжающее меню
   const appEl = document.getElementById('app');
   if (appEl) appEl.classList.remove('drawer-open');
@@ -4436,8 +4477,8 @@ function navigate(page) {
   else if (page === 'tasks') renderTasks(main);
   else if (page === 'deeds') renderDeeds(main);
   else if(page==='calendar'){if(calendarState.kind==='callback'){calendarState.kind='general';calendarState.events=null;}renderCalendar(main);}
-  else if(page==='callback-calendar'){if(!isPipelineAllowed(CALLBACK_PIPELINE)){main.textContent='Нет доступа к Pllato Старт';return;}calendarState.kind='callback';calendarState.events=null;renderCalendar(main);}
-  else if(page==='astana-calendar')astanaAdmissions.renderCalendar(main);
+  else if(page==='callback-calendar'){if(!isPipelineAllowed(CALLBACK_PIPELINE)){main.textContent='Нет доступа к календарю';return;}calendarState.kind='callback';calendarState.events=null;renderCalendar(main);}
+  else if(page==='astana-calendar'){if(!isPipelineAllowed(ASTANA)){main.textContent='Нет доступа к календарю';return;}astanaAdmissions.renderCalendar(main);}
   else if (page === 'telephony') renderTelephony(main);
   else if (page === 'chats') renderChats(main);
   else if (page === 'team-chat') renderTeamChat(main);
@@ -6646,7 +6687,7 @@ async function renderDashboardCharts(container) {
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
     const r = await fetch(`${WORKER_BASE_URL}/api/charts/config`, { headers: { Authorization: 'Bearer ' + idToken } });
-    const d = await r.json(); if (d.ok) charts = d.charts || [];
+    const d = await r.json(); if (d.ok) charts = (d.charts || []).filter(c => isPipelineAllowed(c.pipeline));
   } catch {}
   const addBtn = isAdmin ? `<button class="tbtn tbtn-sm tbtn-a" id="dch-add">＋ График</button>` : '';
   if (!charts.length) {
@@ -6738,7 +6779,7 @@ async function deleteChart(id) {
 function openChartConfig(chart) {
   document.getElementById('_chart-cfg')?.remove();
   const c = chart || { id: '', name: '', pipeline: '', stage: '__new__', period: 'day', max: 0 };
-  const pipes = Object.entries(dealsState.pipelines || {}).map(([id, v]) => ({ id, name: v.name || id }));
+  const pipes = getSortedPipelines({ includeArchived: true }).map(p => ({ id: p.id, name: p.name || p.id }));
   const ov = document.createElement('div');
   ov.id = '_chart-cfg'; ov.className = 'qad-overlay';
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
@@ -6929,7 +6970,7 @@ async function renderFunnelDashboard(container) {
     await loadDealsMeta();
     const data = await loadFunnelAnalytics();
     const pipes = data.pipelines || {};
-    const ids = Object.keys(pipes);
+    const ids = Object.keys(pipes).filter(isPipelineAllowed);
     if (!ids.length) { container.innerHTML = ''; return; }
     // агрегаты для KPI-стрипа
     let tIn = 0, tWon = 0, tLost = 0, tNew7 = 0, tRev = 0;
@@ -6973,10 +7014,8 @@ async function renderFunnelDashboard(container) {
     container.querySelectorAll('.fnl-row[data-fnl-pid]').forEach(row => {
       row.addEventListener('click', () => {
         const pid = row.dataset.fnlPid;
-        if (pid && dealsState.pipelines[pid]) {
-          dealsState.activePipelineId = pid;
-          try { localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, pid); } catch {}
-        }
+        if (!isPipelineAllowed(pid) || !dealsState.pipelines[pid]) return;
+        setActivePipeline(pid);
         navigate('deals');
       });
     });
@@ -7011,16 +7050,13 @@ async function loadDashboardDataStatus() {
 }
 
 async function loadDashboardStats() {
-  // Если admin — показываем общий COUNT (shallow). Если manager/agent —
-  // через /api/list/*?scope=mine|team&pageSize=1 — берём total из meta.
-  const role = window.currentUser?.role || 'agent';
+  // Общий счётчик доступен только директору. Остальные получают итоги своей выборки.
   const setText = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
   try {
-    if (role === 'admin') {
-      // Admin — старая shallow-логика (общие цифры базы)
+    if (canManageAllPipelines()) {
       const [contactsKeys, dealsKeys, tasksKeys, usersKeys] = await Promise.all([
         fetchShallowKeys('contacts'),
         fetchShallowKeys('deals'),
@@ -7032,7 +7068,7 @@ async function loadDashboardStats() {
       setText('s-tasks', tasksKeys.toLocaleString('ru'));
       setText('s-users', usersKeys.toLocaleString('ru'));
     } else {
-      // Manager/agent — counts из scope-aware /api/list/*
+      // Включая администраторов с доступом только к выбранным воронкам.
       const idToken = await fbAuth.currentUser.getIdToken();
       const scope = effectiveScope();
       const fetchTotal = async (entity) => {
@@ -9098,7 +9134,7 @@ async function preloadDealPhones(deals, idToken) {
 // Геттер для активной воронки — backward-compat с местами где было dealsState.pipeline
 Object.defineProperty(dealsState, 'pipeline', {
   get() {
-    return dealsState.activePipelineId
+    return isPipelineAllowed(dealsState.activePipelineId)
       ? dealsState.pipelines[dealsState.activePipelineId] || null
       : null;
   },
@@ -9138,7 +9174,7 @@ function setPipelineOrder(ids) {
 // юзер открыл «Просмотр архива» — устанавливается dealsState.viewArchivedId),
 // показываем её тоже.
 // Доступна ли воронка сотруднику. Явный whitelist применяется ко всем ролям.
-// pipelineIds === null означает доступ ко всем воронкам.
+// Все воронки доступны только для директора с подтверждёнными правами.
 // ?pipeline=<id|название> — открыть СРМ сразу на нужной воронке. Ссылками
 // пользуется App (встроенный канбан проекта), поэтому имя воронки принимается
 // наравне с id: в App известно название, а не внутренний идентификатор.
@@ -9146,17 +9182,28 @@ function resolveRequestedPipelineId() {
   let requested = '';
   try { requested = (new URLSearchParams(location.search).get('pipeline') || '').trim(); } catch { return null; }
   if (!requested) return null;
-  if (dealsState.pipelines?.[requested]) return requested;
+  if (isPipelineAllowed(requested) && Object.hasOwn(dealsState.pipelines || {}, requested)) return requested;
   const byName = Object.values(dealsState.pipelines || {})
-    .find(p => String(p?.name || '').trim().toLowerCase() === requested.toLowerCase());
+    .find(p => isPipelineAllowed(p?.id) && String(p?.name || '').trim().toLowerCase() === requested.toLowerCase());
   return byName ? byName.id : null;
 }
 
 function isPipelineAllowed(pid) {
-  const allowed = window.currentUser?.orgPerms?.pipelineIds;
-  // Явный whitelist важнее роли, в том числе для администраторов филиалов.
+  const me = window.currentUser;
+  if (!pid || !me || me.isLinked === false || me.suspended) return false;
+  const allowed = me.orgPerms?.pipelineIds;
   if (Array.isArray(allowed)) return allowed.includes(pid);
-  return allowed === null || window.currentUser?.role === 'admin';
+  return allowed === null && me.orgPerms?.isDirector === true;
+}
+
+function canManageAllPipelines() {
+  const me = window.currentUser;
+  return me?.role === 'admin' && me.orgPerms?.isDirector === true && me.orgPerms.pipelineIds === null;
+}
+
+function allowedPipelineMap(pipelines) {
+  return Object.fromEntries(Object.entries(pipelines || {}).filter(([id, p]) =>
+    p && p.id === id && isPipelineAllowed(id)));
 }
 
 function getSortedPipelines(opts = {}) {
@@ -9186,6 +9233,7 @@ function getArchivedPipelines() {
 
 // PATCH воронки — для архивации/восстановления.
 async function patchPipelineActiveState(pipelineId, isActive) {
+  if (!isPipelineAllowed(pipelineId)) throw new Error('Нет доступа к воронке');
   const idToken = await fbAuth.currentUser.getIdToken();
   const r = await fetch(`${WORKER_RTDB_URL}/pipelines/${encodeURIComponent(pipelineId)}.json?auth=${idToken}`, {
     method: 'PATCH',
@@ -9200,6 +9248,16 @@ async function patchPipelineActiveState(pipelineId, isActive) {
   if (dealsState.pipelines[pipelineId]) {
     dealsState.pipelines[pipelineId].isActive = isActive ? 1 : 0;
   }
+  if (!isActive && dealsState.activePipelineId === pipelineId) {
+    dealsState.viewArchivedId = null;
+    const next = getSortedPipelines()[0];
+    if (next) setActivePipeline(next.id, false);
+    else {
+      dealsState.activePipelineId = null;
+      localStorage.removeItem(ACTIVE_PIPELINE_LS_KEY);
+    }
+  }
+  if (isActive && !dealsState.pipeline) setActivePipeline(pipelineId, false);
   return true;
 }
 
@@ -9225,6 +9283,20 @@ async function renderDeals(el) {
 
   // Meta (pipeline/customSchema/users) — лёгкие, нужны и для list и для kanban.
   await loadDealsMeta();
+  if (!dealsState.pipeline) {
+    dealsState.deals = [];
+    dealsState.loaded = false;
+    dealsPagedState.items = [];
+    dealsPagedState.total = 0;
+    const message = dealsState.metaLoaded ? 'Нет доступных воронок' : 'Не удалось загрузить воронки';
+    el.innerHTML = `<div class="page-head"><h1>СРМ</h1></div>
+      <div class="empty-state"><div class="empty-text">${message}</div>
+      ${dealsState.metaLoaded && canManageAllPipelines() ? renderPipelineTabs() : ''}
+      <button class="btn btn-sm" id="retry-deals">Обновить</button></div>`;
+    attachPipelineTabHandlers(el);
+    el.querySelector('#retry-deals').onclick = () => location.reload();
+    return;
+  }
   await loadAstanaFilterManagers();
   ensureRefListsLoaded();
 
@@ -9278,17 +9350,20 @@ try { localStorage.removeItem('elc:listScope'); } catch (e) {}
 // ── Per-pipeline field config (hidden/pinned custom fields) ──
 // Загружается один раз и кешируется в window.__fieldConfig.
 // Используется renderCustomFieldsBlock для фильтрации полей в карточке.
-async function loadFieldConfig() {
-  if (window.__fieldConfig !== undefined && window.__fieldConfigLoadedAt
+async function loadFieldConfig(force = false) {
+  if (!force && window.__fieldConfig !== undefined && window.__fieldConfigLoadedAt
       && (Date.now() - window.__fieldConfigLoadedAt < 5 * 60_000)) return;
+  window.__fieldConfigCanSave = false;
   try {
     const idToken = await fbAuth.currentUser.getIdToken();
     const r = await fetch(`${WORKER_BASE_URL}/api/admin/field-config`, {
+      cache: 'no-store',
       headers: { 'Authorization': `Bearer ${idToken}` },
     });
     if (!r.ok) { window.__fieldConfig = {}; return; }
     const data = await r.json();
     window.__fieldConfig = data.config || {};
+    window.__fieldConfigCanSave = data.partialUpdates === true;
     window.__fieldConfigLoadedAt = Date.now();
   } catch (e) {
     window.__fieldConfig = window.__fieldConfig || {};
@@ -9296,7 +9371,10 @@ async function loadFieldConfig() {
   }
 }
 
-async function saveFieldConfig(config) {
+async function saveFieldConfig(pipelineId, updates) {
+  if (!isPipelineAllowed(pipelineId)) throw new Error('Нет доступа к воронке');
+  if (!window.__fieldConfigCanSave) throw new Error('Обновите страницу и повторите попытку.');
+  const config = { [pipelineId]: { accessMode: 'inherit', ...window.__fieldConfig?.[pipelineId], ...updates } };
   const idToken = await fbAuth.currentUser.getIdToken();
   const r = await fetch(`${WORKER_BASE_URL}/api/admin/field-config`, {
     method: 'PUT',
@@ -9310,15 +9388,19 @@ async function saveFieldConfig(config) {
   const data = await r.json();
   window.__fieldConfig = data.config || {};
   window.__fieldConfigLoadedAt = Date.now();
+  // Если администратор убрал себя из доступа, сервер уже исключил воронку.
+  if (!window.__fieldConfig[pipelineId]) location.reload();
 }
 
 // Модал управления полями текущей воронки
-function openFieldConfigModal(pipelineId, onSaved) {
-  if (!pipelineId) { alert('Сначала открой воронку'); return; }
+async function openFieldConfigModal(pipelineId, onSaved) {
+  if (!isPipelineAllowed(pipelineId) || window.currentUser?.role !== 'admin') return;
+  await loadFieldConfig(true);
+  if (!window.__fieldConfigCanSave) return showToast('Настройки недоступны. Обновите страницу и попробуйте снова.');
   document.getElementById('_field-cfg-modal')?.remove();
   const cfg = (window.__fieldConfig?.[pipelineId]) || { hidden: [], pinned: [] };
   // Работаем с КОПИЕЙ — изменения применяются только на «Сохранить»
-  const draft = { hidden: [...cfg.hidden], pinned: [...cfg.pinned] };
+  const draft = { hidden: [...(cfg.hidden || [])], pinned: [...(cfg.pinned || [])] };
   const schema = dealsState.customSchema || {};
   const allKeys = Object.keys(schema).sort((a, b) => (schema[a]?.sort || 9999) - (schema[b]?.sort || 9999));
   const pipeName = dealsState.pipelines?.[pipelineId]?.name || pipelineId;
@@ -9391,9 +9473,7 @@ function openFieldConfigModal(pipelineId, onSaved) {
     const btn = document.getElementById('fcm-save');
     btn.disabled = true; btn.textContent = '⏳ Сохраняем…';
     try {
-      const config = { ...(window.__fieldConfig || {}) };
-      config[pipelineId] = { hidden: draft.hidden, pinned: draft.pinned };
-      await saveFieldConfig(config);
+      await saveFieldConfig(pipelineId, { hidden: draft.hidden, pinned: draft.pinned });
       ov.remove();
       showToast('Настройки полей сохранены');
       if (typeof onSaved === 'function') onSaved();
@@ -9426,7 +9506,7 @@ async function loadDealsMeta() {
       fetchMeta('customFieldsSchema/deal.json'),
       fetchMeta('users.json'),
     ]);
-    dealsState.pipelines = pipelinesObj || {};
+    dealsState.pipelines = allowedPipelineMap(pipelinesObj);
     dealsState.customSchema = schema || {};
     dealsState.users = users || {};
 
@@ -9435,16 +9515,16 @@ async function loadDealsMeta() {
     // доступа — игнорируем её.
     const requested = resolveRequestedPipelineId();
     const saved = requested || localStorage.getItem(ACTIVE_PIPELINE_LS_KEY);
-    const allowed = Object.values(dealsState.pipelines).filter(p => isPipelineAllowed(p.id));
-    if (saved && dealsState.pipelines[saved] && isPipelineAllowed(saved)) {
-      dealsState.activePipelineId = saved;
-      if (requested === saved) localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, saved);
+    if (requested && (dealsState.pipelines[requested].isActive === false || dealsState.pipelines[requested].isActive === 0)) {
+      dealsState.viewArchivedId = requested;
+    }
+    const available = getSortedPipelines();
+    const next = available.find(p => p.id === saved) || available[0];
+    if (next) {
+      if (dealsState.activePipelineId !== next.id) setActivePipeline(next.id, false);
     } else {
-      const firstActive = allowed.find(p => p.isActive) || allowed[0];
-      dealsState.activePipelineId = firstActive ? firstActive.id : null;
-      if (dealsState.activePipelineId) {
-        localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, dealsState.activePipelineId);
-      }
+      dealsState.activePipelineId = null;
+      localStorage.removeItem(ACTIVE_PIPELINE_LS_KEY);
     }
 
     // metaLoaded=true только если воронки реально пришли. Если запрос упал
@@ -9462,8 +9542,8 @@ async function loadDealsMeta() {
   }
 }
 
-function setActivePipeline(pipelineId) {
-  if (!dealsState.pipelines[pipelineId]) return;
+function setActivePipeline(pipelineId, rerender = true) {
+  if (!isPipelineAllowed(pipelineId) || !dealsState.pipelines[pipelineId]) return;
   clearDealsBulkSelection();
   dealsState.activePipelineId = pipelineId;
   localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, pipelineId);
@@ -9479,7 +9559,7 @@ function setActivePipeline(pipelineId) {
   dealsState.loaded = false;
   dealsState.deals = dealsState.dealsByPipeline[pipelineId] || [];
   if (dealsState.deals.length) dealsState.loaded = true;
-  // Перерисовываем
+  if (!rerender) return;
   const main = document.getElementById('main');
   if (main && document.querySelector('[data-page="deals"].active')) {
     renderDeals(main);
@@ -9489,6 +9569,9 @@ function setActivePipeline(pipelineId) {
 // ── Pipeline edit modal: создать / переименовать / удалить + stages ──────
 // pipelineId=null → создание новой воронки. Иначе — редактирование существующей.
 function openPipelineEditModal(pipelineId) {
+  if (window.currentUser?.role !== 'admin') return;
+  if (pipelineId && (!isPipelineAllowed(pipelineId) || !dealsState.pipelines[pipelineId])) return;
+  if (!pipelineId && !canManageAllPipelines()) return;
   document.getElementById('_pip-modal')?.remove();
   const isNew = !pipelineId;
   const existing = pipelineId ? dealsState.pipelines[pipelineId] : null;
@@ -9539,7 +9622,7 @@ function openPipelineEditModal(pipelineId) {
               <div class="pip-stages-list" id="pip-stages">
                 ${stagesSorted.map((s, i) => {
                   // Опции для auto-mirror: все воронки кроме текущей
-                  const otherPipes = Object.values(dealsState.pipelines || {}).filter(p => p.id !== draft.id);
+                  const otherPipes = getSortedPipelines().filter(p => p.id !== draft.id);
                   const amTarget = s.autoMirrorTo || {};
                   const pipeOpts = ['<option value="">— не зеркалить —</option>']
                     .concat(otherPipes.map(p => `<option value="${escapeHtml(p.id)}" ${amTarget.pipelineId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`))
@@ -9735,7 +9818,7 @@ function openPipelineEditModal(pipelineId) {
         });
         if (fresh.ok) {
           const all = await fresh.json();
-          dealsState.pipelines = all || {};
+          dealsState.pipelines = allowedPipelineMap(all);
           dealsState.metaLoaded = true; // оставляем true (не сбрасываем — все meta уже свежие)
           console.log('[pipeline save] reloaded pipelines:', Object.keys(dealsState.pipelines).length, 'ids:', Object.keys(dealsState.pipelines));
           const reloaded = dealsState.pipelines[draft.id];
@@ -9749,10 +9832,7 @@ function openPipelineEditModal(pipelineId) {
         dealsState.pipelines[draft.id] = { ...body, id: draft.id };
       }
 
-      if (isNew) {
-        dealsState.activePipelineId = draft.id;
-        localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, draft.id);
-      }
+      if (isNew) setActivePipeline(draft.id, false);
 
       document.getElementById('_pip-modal').remove();
       const main = document.getElementById('main');
@@ -9779,10 +9859,9 @@ function openPipelineEditModal(pipelineId) {
       }
       delete dealsState.pipelines[draft.id];
       // Переключиться на любую другую воронку
-      const next = Object.values(dealsState.pipelines)[0];
+      const next = getSortedPipelines()[0];
       if (next) {
-        dealsState.activePipelineId = next.id;
-        localStorage.setItem(ACTIVE_PIPELINE_LS_KEY, next.id);
+        setActivePipeline(next.id, false);
       } else {
         dealsState.activePipelineId = null;
         localStorage.removeItem(ACTIVE_PIPELINE_LS_KEY);
@@ -9801,7 +9880,7 @@ function openPipelineEditModal(pipelineId) {
 }
 
 async function loadDealsPage(page) {
-  if (dealsPagedState.loading) return;
+  if (dealsPagedState.loading || !dealsState.activePipelineId) return;
   dealsPagedState.loading = true;
   dealsPagedState.page = page;
   try {
@@ -9875,6 +9954,7 @@ function computeKanbanScope() {
 // итоги воронки, даже когда в канбан загружено только KANBAN_MAX_DEALS свежих
 // карточек. Не блокирует загрузку карточек — по приходу перерисовывает бейджи.
 async function loadDealsStageCounts(pipelineId, idToken) {
+  if (!isPipelineAllowed(pipelineId)) return;
   try {
     const { scope, assignee } = computeKanbanScope();
     const params = new URLSearchParams({
@@ -9917,6 +9997,7 @@ async function loadDealsStageCounts(pipelineId, idToken) {
 //   повторный заход на ту же воронку — instant из памяти.
 // - Anti-race: если уже идёт загрузка — возвращает существующий promise.
 async function loadDealsForPipeline(pipelineId, opts = {}) {
+  if (!isPipelineAllowed(pipelineId)) return;
   const astanaSlice=pipelineId===ASTANA?JSON.stringify(computeKanbanScope()):'';
   const force = opts.force === true;
 
@@ -10121,7 +10202,7 @@ function attachDealsLiveListener() {
   // Listener срабатывает СРАЗУ для всех существующих детей; мы фильтруем по дате
   window.dbOnChildAdded(dealsRef, (snap) => {
     const deal = snap.val();
-    if (!deal) return;
+    if (!deal || !isPipelineAllowed(deal.pipelineId) || deal.pipelineId !== dealsState.activePipelineId) return;
     const ts = deal.bitrixDateModify || deal.bitrixDateCreate || '';
     // Игнорируем уже известные (initial flush) — мы их видели в snapshot
     if (lastTs && ts <= lastTs) return;
@@ -10140,7 +10221,7 @@ function attachDealsLiveListener() {
 
   window.dbOnChildChanged(dealsRef, (snap) => {
     const deal = snap.val();
-    if (!deal) return;
+    if (!deal || !isPipelineAllowed(deal.pipelineId) || deal.pipelineId !== dealsState.activePipelineId) return;
     const idx = dealsState.deals.findIndex(d => d.bitrixId === deal.bitrixId);
     if (idx >= 0) {
       // Обновляем сохраняя позицию
@@ -10155,7 +10236,7 @@ function attachDealsLiveListener() {
 
   window.dbOnChildRemoved(dealsRef, (snap) => {
     const deal = snap.val();
-    if (!deal) return;
+    if (!deal || !isPipelineAllowed(deal.pipelineId) || deal.pipelineId !== dealsState.activePipelineId) return;
     const idx = dealsState.deals.findIndex(d => d.bitrixId === deal.bitrixId);
     if (idx >= 0) {
       dealsState.deals.splice(idx, 1);
@@ -10189,6 +10270,7 @@ async function openAstanaPipelineSettings(button){
 function renderPipelineTabs() {
   const pipelines = getSortedPipelines();
   if (!pipelines.length) {
+    if (!canManageAllPipelines()) return '';
     return `<div class="pipeline-tabs">
       <button class="pipe-tab pipe-tab-new" data-action="new-pipeline" title="Создать первую воронку">+ Создать воронку</button>
     </div>`;
@@ -10203,8 +10285,8 @@ function renderPipelineTabs() {
     const cfgBtn = isAdmin && isActive ? `<span class="pipe-tab-cfg" data-cfg-pipeline="${escapeHtml(p.id)}" title="Настройки полей, календаря и доступа к воронке" style="display:inline-block;margin-left:6px;opacity:0.55;cursor:pointer;font-size:11px">⚙</span>` : '';
     html += `<button class="pipe-tab ${isActive ? 'active' : ''}" data-pipeline-id="${escapeHtml(p.id)}" draggable="true" title="${escapeHtml(p.name)} · перетащи влево/вправо чтобы поменять порядок">${escapeHtml(p.name)}${archivedBadge}${cfgBtn}${archiveBtn}</button>`;
   }
-  html += `<button class="pipe-tab pipe-tab-new" data-action="new-pipeline" title="Создать новую воронку">+</button>`;
-  html += `<button class="pipe-tab pipe-tab-manage" data-action="manage-pipelines" title="Управление воронками и стадиями">⚙</button>`;
+  if (canManageAllPipelines()) html += `<button class="pipe-tab pipe-tab-new" data-action="new-pipeline" title="Создать новую воронку">+</button>`;
+  if (isAdmin) html += `<button class="pipe-tab pipe-tab-manage" data-action="manage-pipelines" title="Управление воронками и стадиями">⚙</button>`;
   html += `</div>`;
   return html;
 }
@@ -10224,7 +10306,9 @@ function pipelineCardFieldFlags(pipelineId) {
 // Модал «⚙ Поля на карточках» для конкретной воронки (шестерёнка на активной
 // вкладке). Управляет видимостью «📹 Первая видеовстреча» и «📚 Дата пробного урока».
 async function openPipelineCardFieldsModal(pipelineId) {
-  if (!pipelineId) { alert('Сначала открой воронку'); return; }
+  if (!isPipelineAllowed(pipelineId) || window.currentUser?.role !== 'admin') return;
+  await loadFieldConfig(true);
+  if (!window.__fieldConfigCanSave) return showToast('Настройки недоступны. Обновите страницу и попробуйте снова.');
   document.getElementById('_pcf-modal')?.remove();
   const pipeName = dealsState.pipelines?.[pipelineId]?.name || pipelineId;
   const flags = pipelineCardFieldFlags(pipelineId);
@@ -10283,10 +10367,10 @@ async function openPipelineCardFieldsModal(pipelineId) {
         </label>
         <div style="border-top:1px solid var(--b2);margin:12px 0 16px"></div>
         <h3 style="margin:0 0 6px;font-size:14px;color:var(--t1)">🔐 Доступ к воронке</h3>
-        <div style="font-size:12px;color:var(--t3);margin-bottom:10px">Этот же список получает доступ к отдельному календарю пробных уроков. Выбранный филиал включает всех сотрудников внутри него и вложенных отделов.</div>
+        <div style="font-size:12px;color:var(--t3);margin-bottom:10px">По умолчанию воронку видят сотрудники отделов, которым её назначили в структуре. Ограничение ниже заменяет эти назначения. Если список пуст, доступ останется только у директора.</div>
         <label style="display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px;color:var(--t1);cursor:pointer">
           <input type="checkbox" id="pcf-restrict" ${cfg.accessMode === 'restricted' ? 'checked' : ''}>
-          <b>Ограничить доступ выбранными людьми и подразделениями</b>
+          <b>Разрешить доступ только выбранным сотрудникам и подразделениям, включая вложенные отделы</b>
         </label>
         <label style="display:flex;align-items:center;gap:10px;padding:8px 0 12px;font-size:13px;color:var(--t1);cursor:pointer">
           <input type="checkbox" id="pcf-trial-calendar" ${cfg.trialCalendarEnabled === true ? 'checked' : ''}>
@@ -10323,25 +10407,24 @@ async function openPipelineCardFieldsModal(pipelineId) {
     const btn = document.getElementById('pcf-save');
     btn.disabled = true; btn.textContent = '⏳ Сохраняем…';
     try {
-      const config = { ...(window.__fieldConfig || {}) };
-      const prev = config[pipelineId] || {};
-      config[pipelineId] = {
-        ...prev,
-        hidden: Array.isArray(prev.hidden) ? prev.hidden : [],
-        pinned: Array.isArray(prev.pinned) ? prev.pinned : [],
+      // Отсутствующее в справочнике назначение нельзя снимать при изменении поля.
+      const selected = (existing, selector, key) => {
+        const ids = new Set(existing);
+        for (const input of ov.querySelectorAll(selector)) {
+          if (input.checked) ids.add(input.dataset[key]);
+          else ids.delete(input.dataset[key]);
+        }
+        return [...ids];
+      };
+      const updates = {
         showFirstZoom: document.getElementById('pcf-zoom').checked,
         showTrialLesson: document.getElementById('pcf-trial').checked,
         accessMode: document.getElementById('pcf-restrict').checked ? 'restricted' : 'inherit',
-        accessMemberUids: [...ov.querySelectorAll('[data-pcf-member]:checked')].map((input) => input.dataset.pcfMember),
-        accessNodeIds: [...ov.querySelectorAll('[data-pcf-node]:checked')].map((input) => input.dataset.pcfNode),
+        accessMemberUids: selected(selectedMembers, '[data-pcf-member]', 'pcfMember'),
+        accessNodeIds: selected(selectedNodes, '[data-pcf-node]', 'pcfNode'),
         trialCalendarEnabled: document.getElementById('pcf-trial-calendar').checked,
       };
-      if (config[pipelineId].accessMode === 'restricted'
-          && config[pipelineId].accessMemberUids.length === 0
-          && config[pipelineId].accessNodeIds.length === 0) {
-        throw new Error('Выбери хотя бы одного сотрудника или подразделение');
-      }
-      await saveFieldConfig(config);
+      await saveFieldConfig(pipelineId, updates);
       ov.remove();
       showToast('Настройки полей сохранены');
       const main = document.getElementById('main');
@@ -10357,14 +10440,6 @@ async function archivePipelineFromTab(pipelineId, pipelineName) {
   if (!confirm(`Архивировать воронку «${pipelineName}»?\n\nОна скроется из списка воронок, но сделки и стадии останутся в базе. Восстановить можно через Настройки → Воронки.`)) return;
   try {
     await patchPipelineActiveState(pipelineId, false);
-    // Если архивируем активную — переключаемся на следующую активную
-    if (dealsState.activePipelineId === pipelineId) {
-      const next = getSortedPipelines()[0];
-      if (next) {
-        dealsState.activePipelineId = next.id;
-        localStorage.setItem('elc:activePipelineId', next.id);
-      }
-    }
     const main = document.getElementById('main');
     if (main && document.querySelector('[data-page="deals"].active')) renderDeals(main);
     showToast('Воронка отправлена в архив');
@@ -11202,8 +11277,7 @@ function renderDealsKanban(c, arr) {
   // не пришли/упали (null) — НЕ врём «воронка пустая» (могла быть ошибка сети).
   const pipelineIsEmpty = arr.length === 0 && trueTotal === 0;
   if (pipelineIsEmpty) {
-    const others = Object.values(dealsState.pipelines || {})
-      .filter(p => p && p.id !== dealsState.activePipelineId && p.isActive !== false && p.isActive !== 0);
+    const others = getSortedPipelines().filter(p => p.id !== dealsState.activePipelineId);
     if (others.length) {
       const curName = (dealsState.pipeline && dealsState.pipeline.name) ? dealsState.pipeline.name : 'этой воронке';
       html += `<div class="kanban-empty-hint">📭 В воронке «${escapeHtml(curName)}» пока нет сделок. Если ждёте сделки — выберите другую воронку во вкладках выше ↑ (доступно ещё ${others.length}).</div>`;
@@ -13130,8 +13204,7 @@ function openAddMirrorModal(deal, onDone) {
 
   // Все воронки кроме той в которой сделка уже есть (основная + существующие зеркала)
   const existingPids = new Set([deal.pipelineId, ...Object.keys(deal.mirroredIn || {})]);
-  const availablePipes = Object.values(dealsState.pipelines || {})
-    .filter(p => !existingPids.has(p.id));
+  const availablePipes = getSortedPipelines().filter(p => !existingPids.has(p.id));
 
   if (!availablePipes.length) {
     alert('Сделка уже во всех существующих воронках.');
@@ -14927,19 +15000,38 @@ async function openDealCard(dealKey) {
   if (!deal) deal = (dealsPagedState.items || []).find(d =>
     String(d.bitrixId || '') === requestedPublicId || getDealRecordId(d) === requestedRecordId
   );
-  // 3) fallback — точечный fetch по единому внутреннему id сделки.
-  if (!deal && requestedRecordId) {
-    try {
-      const idToken0 = await fbAuth.currentUser.getIdToken();
-      const r = await fetch(`${WORKER_RTDB_URL}/deals/${encodeURIComponent(requestedRecordId)}.json?auth=${idToken0}`);
-      if (r.ok) {
-        deal = await r.json();
-        // Некоторые legacy RTDB-ответы не содержат id внутри объекта.
-        if (deal && !deal.id) deal.id = requestedRecordId;
-      }
-    } catch (e) {}
+  // Кэш помогает сопоставить старые Bitrix ID, но не даёт права открыть карточку.
+  const recordId = getDealRecordId(deal) || requestedRecordId;
+  const actor = window.currentUser;
+  if (!recordId || !actor) return;
+  const mirror = deal?._viewPipelineId;
+  try {
+    const token = await fbAuth.currentUser.getIdToken();
+    const response = await fetch(`${WORKER_RTDB_URL}/deals/${encodeURIComponent(recordId)}.json`, {
+      cache:'no-store', headers:{Authorization: 'Bearer ' + token},
+    });
+    if (!response.ok && ![403,404].includes(response.status)) throw Error('HTTP ' + response.status);
+    deal = response.ok ? await response.json() : null;
+  } catch {
+    showToast('Не удалось загрузить сделку. Попробуйте ещё раз.');
+    return;
   }
-  if (!deal) return;
+  if (actor !== window.currentUser) return;
+  if (!deal || !isPipelineAllowed(deal.pipelineId) ||
+      (mirror && (!isPipelineAllowed(mirror) || !deal.mirroredIn?.[mirror]))) {
+    showToast('Сделка недоступна');
+    lastPipelineCheck = 0;
+    refreshPipelineAccess();
+    return;
+  }
+  if (!deal.id) deal.id = recordId;
+  if (mirror) {
+    deal._mirror = true;
+    deal._primaryStageId = deal.stageId;
+    deal._primaryPipelineId = deal.pipelineId;
+    deal.stageId = deal.mirroredIn[mirror];
+    deal._viewPipelineId = mirror;
+  }
   const dealRecordId = getDealRecordId(deal);
   const dealPublicId = getDealPublicId(deal);
   if (!dealRecordId || !dealPublicId) return;
@@ -15235,7 +15327,7 @@ async function openDealCard(dealKey) {
       ${(() => {
         // Список воронок где сделка присутствует — основная + зеркала
         const mir = deal.mirroredIn || {};
-        const allPids = [deal.pipelineId, ...Object.keys(mir)].filter(Boolean);
+        const allPids = [deal.pipelineId, ...Object.keys(mir)].filter(isPipelineAllowed);
         if (allPids.length <= 1) return '';
         const chips = allPids.map(pid => {
           const p = dealsState.pipelines?.[pid];
@@ -22541,7 +22633,7 @@ async function loadAndRenderWaChats({ silent = false } = {}) {
     const data = await r.json();
     if (!listEl.isConnected || chatsState.metaInboxDispose) return;
     const label = listEl.querySelector('[data-wa-inbox-label]');
-    if (label) label.hidden = !data.allowedInstance;
+    if (label) label.hidden = !data.allowedInstance || !isPipelineAllowed(CALLBACK_PIPELINE);
     if (data.allowedInstance && chatsState.waSelectedChatId
       && !chatsState.waSelectedChatId.startsWith('wa:' + data.allowedInstance + ':')) {
       chatsState.waSelectedChatId = null;
@@ -22838,13 +22930,13 @@ const orgChartState = {
 };
 
 async function renderOrgChart(el) {
-  const isAdmin = window.currentUser?.role === 'admin';
+  const isAdmin = canManageAllPipelines();
   el.innerHTML = `
     <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
       <div>
         <h1 style="margin:0">🏢 Структура компании</h1>
         <div class="page-sub" style="margin-top:4px">
-          ${isAdmin ? 'Древовидная иерархия с руководителями и сотрудниками. Изменения применяются после нажатия «Сохранить».' : 'Иерархия компании. Только администратор может редактировать.'}
+          ${isAdmin ? 'Древовидная иерархия с руководителями и сотрудниками. Изменения применяются после нажатия «Сохранить».' : 'Структуру и права отделов может менять только директор.'}
         </div>
       </div>
       ${isAdmin ? `
@@ -23670,12 +23762,8 @@ function pluralize(n, one, few, many) {
 }
 
 // ── Модал «🔒 Права доступа» для узла структуры ───────────────────────
-// Юзер: «в каждом Отделении, подотделении нужна возможность выбирать к
-// каким воронкам и стадиям имеют доступ и к каким сделкам - только свои,
-// своего отдела полностью». Сейчас Phase 1 — только UI настройки прав на
-// узле (хранится в node.permissions). Phase 2 — применение фильтров в
-// worker — отдельным PR.
 async function openOrgNodePermissionsModal(path) {
+  if (!canManageAllPipelines()) return;
   const node = orgGetByPath(path);
   if (!node) return;
   // Подгружаем pipelines если ещё нет (структуру могли открыть до СРМ)
@@ -23684,16 +23772,15 @@ async function openOrgNodePermissionsModal(path) {
   }
   // Дефолты для нового узла
   const perms = node.permissions || {
-    pipelineAccess: 'all',      // all | specific
-    pipelineIds: [],            // когда specific
+    pipelineAccess: 'specific',
+    pipelineIds: [],
     stageRestrictions: {},      // {pipelineId: [stageId, ...]}
     dealScope: 'department',    // own | department | all
   };
   // Работаем с КОПИЕЙ
   const draft = JSON.parse(JSON.stringify(perms));
-
-  const pipelines = Object.values(dealsState.pipelines || {})
-    .filter(p => p.isActive !== false && p.isActive !== 0);
+  draft.pipelineAccess = 'specific';
+  const pipelines = getSortedPipelines().filter(p => p.isActive !== false && p.isActive !== 0);
 
   document.getElementById('_org-perms-modal')?.remove();
   const ov = document.createElement('div');
@@ -23702,10 +23789,9 @@ async function openOrgNodePermissionsModal(path) {
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
 
   const renderPipelineRows = () => pipelines.map(p => {
-    const checked = draft.pipelineAccess === 'all' || (draft.pipelineIds || []).includes(p.id);
-    const disabled = draft.pipelineAccess === 'all';
-    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--b1);cursor:${disabled ? 'default' : 'pointer'};opacity:${disabled ? '0.6' : '1'}">
-      <input type="checkbox" data-perm-pipe-id="${escapeHtml(p.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+    const checked = (draft.pipelineIds || []).includes(p.id);
+    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--b1);cursor:pointer">
+      <input type="checkbox" data-perm-pipe-id="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}>
       <span style="flex:1;font-size:13px;color:var(--t1)">${escapeHtml(p.name || p.id)}</span>
     </label>`;
   }).join('');
@@ -23739,26 +23825,19 @@ async function openOrgNodePermissionsModal(path) {
             </label>
             <label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--b1);border-radius:6px;cursor:pointer;background:${draft.dealScope === 'all' ? 'var(--acbg)' : 'transparent'}">
               <input type="radio" name="np-scope" value="all" ${draft.dealScope === 'all' ? 'checked' : ''} style="margin-top:2px">
-              <div><b>Все сделки</b><br><span style="font-size:11px;color:var(--t3)">видит всё в воронках к которым есть доступ (как admin)</span></div>
+              <div><b>Все сделки</b><br><span style="font-size:11px;color:var(--t3)">видит все сделки в доступных воронках</span></div>
             </label>
           </div>
         </div>
 
         <div style="margin-bottom:18px">
           <div class="qad-label" style="margin-bottom:8px">🔄 Доступ к воронкам</div>
-          <div style="display:flex;gap:8px;margin-bottom:10px">
-            <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--b1);border-radius:6px;cursor:pointer;background:${draft.pipelineAccess === 'all' ? 'var(--acbg)' : 'transparent'};font-size:13px">
-              <input type="radio" name="np-pipe-access" value="all" ${draft.pipelineAccess === 'all' ? 'checked' : ''}> Все воронки
-            </label>
-            <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--b1);border-radius:6px;cursor:pointer;background:${draft.pipelineAccess === 'specific' ? 'var(--acbg)' : 'transparent'};font-size:13px">
-              <input type="radio" name="np-pipe-access" value="specific" ${draft.pipelineAccess === 'specific' ? 'checked' : ''}> Только выбранные
-            </label>
-          </div>
+          <div style="font-size:12px;color:var(--t2);margin-bottom:10px">Отдел получит доступ только к отмеченным воронкам. Пустой список ничего не открывает. Новые воронки нужно назначать отдельно.</div>
           <div id="np-pipes-list" style="border:1px solid var(--b1);border-radius:6px;padding:6px 12px;background:var(--bg2)">${renderPipelineRows()}</div>
         </div>
 
         <div style="background:#dcfce7;border:1px solid #16a34a;border-radius:8px;padding:10px 14px;font-size:11px;color:#15803d;line-height:1.5">
-          ✅ <b>Права применяются на сервере.</b> Эти настройки фильтруют <b>СРМ, Задачи и Контакты</b>. Директор (верх структуры) видит всё. Охват «свои» — только записи где юзер ответственный; «отдела» — все записи людей этого узла + вложенных; «все» — без ограничений.
+          Охват сделок действует только внутри доступных воронок. Если в настройках воронки указан отдельный список сотрудников и отделов, доступ определяет этот список. Директор видит все воронки.
         </div>
 
       </div>
@@ -23776,26 +23855,15 @@ async function openOrgNodePermissionsModal(path) {
   ov.querySelectorAll('input[name="np-scope"]').forEach(r => {
     r.addEventListener('change', () => { draft.dealScope = r.value; });
   });
-  ov.querySelectorAll('input[name="np-pipe-access"]').forEach(r => {
-    r.addEventListener('change', () => {
-      draft.pipelineAccess = r.value;
-      // Перерендер списка воронок (для disabled state)
-      document.getElementById('np-pipes-list').innerHTML = renderPipelineRows();
-      attachPipeCheckboxHandlers();
+  ov.querySelectorAll('[data-perm-pipe-id]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const pid = cb.dataset.permPipeId;
+      if (!Array.isArray(draft.pipelineIds)) draft.pipelineIds = [];
+      const i = draft.pipelineIds.indexOf(pid);
+      if (cb.checked && i < 0) draft.pipelineIds.push(pid);
+      if (!cb.checked && i >= 0) draft.pipelineIds.splice(i, 1);
     });
   });
-  const attachPipeCheckboxHandlers = () => {
-    ov.querySelectorAll('[data-perm-pipe-id]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const pid = cb.dataset.permPipeId;
-        if (!Array.isArray(draft.pipelineIds)) draft.pipelineIds = [];
-        const i = draft.pipelineIds.indexOf(pid);
-        if (cb.checked && i < 0) draft.pipelineIds.push(pid);
-        if (!cb.checked && i >= 0) draft.pipelineIds.splice(i, 1);
-      });
-    });
-  };
-  attachPipeCheckboxHandlers();
 
   document.getElementById('np-save').onclick = async () => {
     // Записываем в структуру
@@ -24289,6 +24357,7 @@ function kindLabelByPath(path) {
 }
 
 async function saveOrgStructure() {
+  if (!canManageAllPipelines()) return;
   const btn = document.getElementById('org-save-btn');
   const status = document.getElementById('org-save-status');
   if (btn) btn.disabled = true;
@@ -24339,7 +24408,7 @@ async function renderSettings(el) {
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
       <button class="vt-btn ${settingsState.tab === 'users' ? 'active' : ''}" data-stab="users">🧑‍💼 Сотрудники</button>
       <button class="vt-btn ${settingsState.tab === 'pipelines' ? 'active' : ''}" data-stab="pipelines">🗄 Воронки</button>
-      <button class="vt-btn ${settingsState.tab === 'permissions' ? 'active' : ''}" data-stab="permissions">🔒 Права доступа</button>
+      ${canManageAllPipelines() ? `<button class="vt-btn ${settingsState.tab === 'permissions' ? 'active' : ''}" data-stab="permissions">Шаблоны прав</button>` : ''}
       <button class="vt-btn ${settingsState.tab === 'channels' ? 'active' : ''}" data-stab="channels">🔌 Каналы подключения</button>
       <button class="vt-btn ${settingsState.tab === 'telephony' ? 'active' : ''}" data-stab="telephony">📞 Телефония</button>
       <button class="vt-btn ${settingsState.tab === 'audit' ? 'active' : ''}" data-stab="audit">📋 Журнал</button>
@@ -24358,7 +24427,7 @@ async function renderSettings(el) {
     await renderUsers(content, { embedded: true });
   } else if (settingsState.tab === 'pipelines') {
     await renderSettingsPipelines(content);
-  } else if (settingsState.tab === 'permissions') {
+  } else if (settingsState.tab === 'permissions' && canManageAllPipelines()) {
     await renderSettingsPermissions(content);
   } else if (settingsState.tab === 'channels') {
     await renderSettingsChannels(content);
@@ -25365,23 +25434,21 @@ async function restorePipeline(pipelineId, pipelineName) {
 // флаг viewArchivedId, переходим в СРМ. Воронка покажется в табах с
 // бейджем «архив». После переключения на другую — флаг сбросится.
 function viewArchivedPipeline(pipelineId) {
+  if (!isPipelineAllowed(pipelineId) || !dealsState.pipelines[pipelineId]) return;
   dealsState.viewArchivedId = pipelineId;
-  dealsState.activePipelineId = pipelineId;
-  localStorage.setItem('elc:activePipelineId', pipelineId);
-  // Сброс флага viewArchivedId при следующем setActivePipeline на не-архивную
-  const origSet = window.setActivePipeline;
-  // navigate в СРМ
+  setActivePipeline(pipelineId, false);
   navigate('deals');
   showToast('Открыто из архива — режим просмотра');
 }
 
 async function renderSettingsPermissions(el) {
+  if (!canManageAllPipelines()) return;
   el.innerHTML = `
     <div class="card" style="padding:18px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px">
         <div>
           <h3 style="margin:0;font-size:16px">🔒 Виды прав</h3>
-          <div style="color:var(--t3);font-size:12px;margin-top:4px">Определи роли и их доступ к воронкам/стадиям. Применение фильтров к запросам — следующий этап.</div>
+          <div style="color:var(--t3);font-size:12px;margin-top:4px">Здесь хранятся шаблоны ролей. Действующий доступ задают в структуре компании и в настройках конкретной воронки.</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           <span id="perm-status" style="font-size:12px;color:var(--t3)"></span>
@@ -25393,10 +25460,7 @@ async function renderSettingsPermissions(el) {
         <button class="btn btn-sm" id="perm-add-btn" style="border:1px dashed var(--b1);background:transparent">➕ Добавить вид прав</button>
       </div>
       <div style="margin-top:18px;padding:12px 14px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--t2);line-height:1.6">
-        💡 <b>Что означают поля:</b><br>
-        · <b>Охват:</b> «свои» — видит только записи где он ответственный/исполнитель; «отдела» — видит свой отдел из «Структуры»; «все» — видит всё.<br>
-        · <b>Воронки:</b> «все» — все воронки СРМ; «выбранные» — только указанные.<br>
-        · <b>Стадии:</b> ограничение по стадиям внутри воронки (следующая фаза).
+        Охват сделок определяет, чьи записи видны внутри выбранных воронок. Для новых воронок доступ нужно выдавать отдельно.
       </div>
     </div>
   `;
@@ -25413,15 +25477,16 @@ async function renderSettingsPermissions(el) {
       fetch(`${WORKER_BASE_URL}/api/admin/permissions`, {
         headers: { 'Authorization': `Bearer ${idToken}` },
       }).then(r => r.ok ? r.json() : null),
-      // Pipelines уже могут быть в dealsState (если открывал СРМ). Иначе грузим.
+      // Загружаем только справочник доступных воронок.
       Object.keys(dealsState.pipelines || {}).length > 0
         ? Promise.resolve({ items: Object.values(dealsState.pipelines) })
-        : fetch(`${WORKER_RTDB_URL}/pipelines.json?auth=${idToken}`).then(r => r.ok ? r.json() : {}).then(obj => ({ items: Object.values(obj || {}) })),
+        : fetch(`${WORKER_RTDB_URL}/pipelines.json?auth=${idToken}`, {cache: 'no-store'}).then(r => r.ok ? r.json() : {}).then(obj => ({ items: Object.values(obj || {}) })),
     ]);
     if (!permsR || !permsR.permissions) throw new Error('пустой ответ /api/admin/permissions');
     settingsState.permissions = permsR.permissions;
+    for (const role of settingsState.permissions.roles || []) role.pipelineAccess = 'specific';
     settingsState.permissionsDirty = false;
-    settingsState._pipelinesForPerms = pipelinesR.items || [];
+    settingsState._pipelinesForPerms = (pipelinesR.items || []).filter(p => isPipelineAllowed(p.id));
     renderPermissionRolesList();
   } catch (e) {
     document.getElementById('perm-list').innerHTML =
@@ -25434,7 +25499,7 @@ function renderPermissionRolesList() {
   const wrap = document.getElementById('perm-list');
   if (!wrap || !settingsState.permissions) return;
   const roles = settingsState.permissions.roles || [];
-  const pipelines = settingsState._pipelinesForPerms || [];
+  const pipelines = (settingsState._pipelinesForPerms || []).filter(p => isPipelineAllowed(p.id));
   if (!roles.length) {
     wrap.innerHTML = '<div class="empty">Видов прав пока нет. Нажми «➕ Добавить вид прав».</div>';
     return;
@@ -25469,19 +25534,11 @@ function renderPermissionRolesList() {
             <option value="all" ${r.scope === 'all' ? 'selected' : ''}>Все</option>
           </select>
         </div>
-        <div style="min-width:200px">
-          <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Доступ к воронкам</div>
-          <select class="qad-input" data-perm-action="pipe-access" data-perm-idx="${i}">
-            <option value="all" ${r.pipelineAccess === 'all' ? 'selected' : ''}>Все воронки</option>
-            <option value="specific" ${r.pipelineAccess === 'specific' ? 'selected' : ''}>Только выбранные</option>
-          </select>
-        </div>
       </div>
-      ${r.pipelineAccess === 'specific' ? `
       <div style="margin-top:10px">
         <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Выбранные воронки</div>
         ${pipelines.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${pipeOpts}</div>` : '<div style="color:var(--t3);font-size:12px">Воронок не найдено (открой раздел СРМ чтобы они загрузились).</div>'}
-      </div>` : ''}
+      </div>
     </div>`;
   }
   html += '</div>';
@@ -25498,12 +25555,6 @@ function handlePermInput(ev) {
   if (action === 'name') { role.name = t.value; permMarkDirty(); return; }
   if (action === 'desc') { role.description = t.value; permMarkDirty(); return; }
   if (action === 'scope') { role.scope = t.value; permMarkDirty(); return; }
-  if (action === 'pipe-access') {
-    role.pipelineAccess = t.value;
-    permMarkDirty();
-    renderPermissionRolesList();   // показать/спрятать чекбоксы воронок
-    return;
-  }
   if (action === 'toggle-pipeline') {
     const pid = t.dataset.permPid;
     if (!Array.isArray(role.pipelineIds)) role.pipelineIds = [];
@@ -25535,7 +25586,7 @@ function addPermissionRole() {
     name: 'Новая роль',
     description: '',
     scope: 'all',
-    pipelineAccess: 'all',
+    pipelineAccess: 'specific',
     pipelineIds: [],
     stageRestrictions: {},
   });
@@ -25552,6 +25603,7 @@ function permMarkDirty() {
 }
 
 async function saveOrgPermissions() {
+  if (!canManageAllPipelines()) return;
   const btn = document.getElementById('perm-save-btn');
   const status = document.getElementById('perm-status');
   if (btn) btn.disabled = true;
@@ -26553,7 +26605,7 @@ async function openWaChannelsModal() {
   const responsibleSel = document.getElementById('wc-responsible');
   try {
     if (!dealsState.metaLoaded) await loadDealsMeta();
-    const ps = Object.values(dealsState.pipelines || {});
+    const ps = getSortedPipelines();
     for (const p of ps) {
       const opt = document.createElement('option');
       opt.value = p.id; opt.textContent = p.name || p.id;
@@ -26611,7 +26663,7 @@ async function refreshWaChannelsList() {
       const pipeName = dealsState.pipelines?.[c.default_pipeline_id]?.name || '—';
       const webhookUrl = `${WORKER_BASE_URL}/api/wa/webhook?token=${encodeURIComponent(c.webhook_token || '')}`;
       // Опции воронки/стадии для inline-смены (PATCH без пересоздания канала).
-      const _pipes = Object.values(dealsState.pipelines || {});
+      const _pipes = getSortedPipelines();
       const _pipeOpts = ['<option value="">— не создавать сделки —</option>'].concat(
         _pipes.map(p => `<option value="${escapeHtml(p.id)}"${p.id === c.default_pipeline_id ? ' selected' : ''}>${escapeHtml(p.name || p.id)}</option>`)
       ).join('');
