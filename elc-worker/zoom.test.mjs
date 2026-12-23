@@ -12,7 +12,7 @@ function fixture() {
   const objects=new Map();
   const FILES={async put(k,stream){const data=new Uint8Array(await new Response(stream).arrayBuffer());const o={size:data.length,etag:'test',data};objects.set(k,o);return o;},async head(k){return objects.get(k)||null;},async delete(k){objects.delete(k);}};
   const env={DB,FILES,ZOOM_CLIENT_ID:'test-client',ZOOM_CLIENT_SECRET:'test-secret'};
-  const deps={json:(v,s=200)=>Response.json(v,{status:s}),corsHeaders:()=>({}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({role:'admin',canonicalUid:'me'}),dealAccessSql:()=>({where:'',params:[]}),canEditRecord:async()=>true};
+  const deps={json:(v,s=200)=>Response.json(v,{status:s}),corsHeaders:()=>({}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({role:'admin',canonicalUid:'me',orgPerms:{isDirector:true,pipelineIds:null}}),dealAccessSql:()=>({where:'',params:[]}),canEditRecord:async()=>true};
   const request=(path,method='GET',body)=>handleZoomRequest(new Request('https://crm.test/api/zoom'+path,{method,body:body?JSON.stringify(body):undefined}),env,deps);
   async function connect() {
     await request('/status');

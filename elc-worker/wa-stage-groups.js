@@ -272,6 +272,10 @@ export async function handleStageGroups(request,env,deps){
   }
   if(me.role!=='admin'||pllatoOnlyWhatsApp(me))return json({error:'Настройки доступны администратору'},403,request);
   const pipelineId=url.searchParams.get('pipeline');
+  const ids=me.orgPerms?.pipelineIds;
+  if(!(ids===null && me.orgPerms.isDirector) && !(Array.isArray(ids) && ids.includes(pipelineId))) {
+   return json({error:'Нет доступа к этой воронке'},403,request);
+  }
   const pipeline=await env.DB.prepare('SELECT id,name,stages FROM pipelines WHERE id=?').bind(pipelineId||'').first();
   if(!pipeline)return json({error:'Воронка не найдена'},404,request);
   if(request.method==='GET'){

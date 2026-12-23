@@ -16,7 +16,7 @@ async function fixture(){
  INSERT INTO users VALUES('manager','Менеджер','','77010000002',1),('dev','Разработчик','','77010000003',1);
  INSERT INTO wa_channels VALUES('ch','123','https://api.green-api.com','test-token','Рабочий',1);`);
  const DB={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},async first(){return db.prepare(sql).get(...this.args)||null;},async all(){return {results:db.prepare(sql).all(...this.args)};},async run(){return db.prepare(sql).run(...this.args);}};},async batch(xs){return Promise.all(xs.map(s=>s.run()));}};
- const env={DB},deps={json:(d,s=200)=>Response.json(d,{status:s}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({role:'admin'}),dealAccessSql:()=>({where:'',params:[]})};
+ const env={DB},deps={json:(d,s=200)=>Response.json(d,{status:s}),requireAuthFlexible:async()=>({claims:{}}),resolveCanonicalUser:async()=>({role:'admin',orgPerms:{pipelineIds:['p']}}),dealAccessSql:()=>({where:'',params:[]})};
  await groupSchema(env);
  const request=(method='GET',body,path='rules?pipeline=p')=>handleStageGroups(new Request('https://crm.test/api/wa/stage-groups/'+path,{method,body:body?JSON.stringify(body):undefined}),env,deps);
  const rules=[{stage_id:'a',channel_id:'ch',employee_uids:[]},{stage_id:'b',channel_id:'ch',employee_uids:['dev']}];
@@ -58,7 +58,10 @@ test('неопределённый результат создания не по
 test('настройки администратора, доступ к сделке и проверка телефонов',async()=>{
  const f=await fixture();f.deps.resolveCanonicalUser=async()=>({role:'agent'});assert.equal((await f.request()).status,403);
  f.deps.dealAccessSql=()=>({where:' AND 0=1',params:[]});assert.equal((await f.request('GET',undefined,'deals/deal_1')).status,403);
- f.deps.resolveCanonicalUser=async()=>({role:'admin'});f.db.exec("UPDATE users SET phone=NULL WHERE uid='dev'");assert.equal((await f.request('PUT',{rules:f.rules})).status,400);
+ f.deps.resolveCanonicalUser=async()=>({role:'admin',orgPerms:{pipelineIds:['x']}});
+ assert.equal((await f.request()).status,403);
+ assert.equal((await f.request('PUT',{rules:f.rules})).status,403);
+ f.deps.resolveCanonicalUser=async()=>({role:'admin',orgPerms:{pipelineIds:['p']}});f.db.exec("UPDATE users SET phone=NULL WHERE uid='dev'");assert.equal((await f.request('PUT',{rules:f.rules})).status,400);
 });
 test('не больше одной новой группы за 5 минут с рабочего номера',async()=>{
  const f=await fixture();await f.request('PUT',{rules:f.rules});f.stage();f.db.exec("INSERT INTO deals VALUES('deal_2','Второй','c','manager')");

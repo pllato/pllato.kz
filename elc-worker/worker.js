@@ -157,7 +157,7 @@ async function verifyPllatoAppToken(token, env, requiredApp) {
     email: String(user.email),
     name: String(user.name || user.email),
     app_session: true,
-    crm_access: user.crmAccess || { pipelines: ["start", "production"], dealScope: "own" },
+    crm_access: user.crmAccess || {},
     app_is_admin: Boolean(user.isAdmin || user.isSuperAdmin),
     // Права портала нужны там, где решение принимается не по роли в CRM,
     // а по галочкам в админке (например, виджет встреч на iPhone).
@@ -248,7 +248,9 @@ async function resolveCanonicalUser(env, claims) {
   let orgPerms = await resolveOrgPermissions(env, canonicalUid, matchUids);
   if (claims.app_session) {
     const access = claims.crm_access || {};
-    const requested = Array.isArray(access.pipelines) ? access.pipelines : ["start", "production"];
+    // Право войти в портал или тренажёр само по себе не открывает CRM.
+    const requested = (claims.app_apps?.pllato_sales_crm || claims.app_is_admin) && Array.isArray(access.pipelines)
+      ? access.pipelines : [];
     const pipelineNames = [];
     if (requested.includes("start")) pipelineNames.push("Pllato Старт");
     if (requested.includes("production")) pipelineNames.push("Pllato Производство");
@@ -258,18 +260,25 @@ async function resolveCanonicalUser(env, claims) {
       const { results } = await env.DB.prepare(
         `SELECT id FROM pipelines WHERE name IN (${placeholders})`
       ).bind(...pipelineNames).all();
-      pipelineIds = (results || []).map((row) => row.id).filter(Boolean);
+      const portalIds = (results || []).map((row) => row.id).filter(Boolean);
+      // Второй способ входа не должен обходить назначения ELC.
+      const elcIds = visiblePipelineIds({orgPerms});
+      pipelineIds = portalIds.filter(id => elcIds === null || elcIds.includes(id));
     }
     orgPerms = {
       isDirector: false,
       pipelineIds,
-      dealScope: access.dealScope === "all" ? "all" : "own",
+      viewAllPipelineIds: (orgPerms.viewAllPipelineIds || []).filter(id => pipelineIds.includes(id)),
+      dealScope: access.dealScope === "all" && orgPerms.dealScope === "all" ? "all" : "own",
       teamUids: new Set(),
       hasAnyNode: true,
     };
     role = claims.app_is_admin ? "admin" : "agent";
   }
   // Если user является Директором (top of org), эскалируем до admin
+  if (userRows?.length && userRows.every(row => row.active === 0 || row.active === false)) {
+    orgPerms = {isDirector:false, pipelineIds:[], viewAllPipelineIds:[], dealScope:'own', teamUids:new Set(), hasAnyNode:false};
+  }
   if (orgPerms.isDirector) role = 'admin';
 
   return {
@@ -285,11 +294,10 @@ async function resolveCanonicalUser(env, claims) {
 }
 
 // Phase 2: вычисляет права юзера через дерево org:structure.
-// Юзер может быть в нескольких узлах (member/head). Эффективные права —
-// UNION прав всех узлов где он состоит + всех их потомков (inheritance).
-// Возвращает {isDirector, pipelineIds (null=все), dealScope, teamUids (Set)}.
+// Воронки назначаются поимённо или через собственный узел сотрудника.
+// Иерархия подчинённых нужна для состава команды, но не добавляет воронки.
 async function resolveOrgPermissions(env, uid, matchUids) {
-  const defaults = { isDirector: false, pipelineIds: null, dealScope: 'own', teamUids: new Set(), hasAnyNode: false };
+  const defaults = { isDirector: false, pipelineIds: [], dealScope: 'own', teamUids: new Set(), hasAnyNode: false };
   // ids — множество идентификаторов юзера (canonical + алиасы-дубли + firebase uid).
   // Если не передали — матчим только по uid (старое поведение).
   const ids = (matchUids && matchUids.size) ? matchUids : new Set([uid].filter(Boolean));
@@ -306,25 +314,22 @@ async function resolveOrgPermissions(env, uid, matchUids) {
     return { isDirector: true, pipelineIds: null, dealScope: 'all', teamUids: new Set(), hasAnyNode: true };
   }
 
-  // Обход дерева — собираем узлы где user в memberUids/headUid + их descendants
-  const userNodes = [];  // ноды куда явно входит юзер
-  const allNodes = [];   // плоский список всех узлов с reference на родителя для inheritance
-  function walk(node, parents) {
-    allNodes.push({ node, parents });
-    const isUserHere = (node.headUid && ids.has(node.headUid)) || (node.memberUids || []).some(u => ids.has(u));
-    if (isUserHere) userNodes.push({ node, parents });
-    const children = node.subDepartments || node.departments || [];
-    for (const child of children) walk(child, [...parents, node]);
+  const userNodes = [];
+  function walk(node) {
+    if ((node.headUid && ids.has(node.headUid)) || node.memberUids?.some(u => u && ids.has(u))) userNodes.push(node);
+    for (const child of node.subDepartments || node.departments || []) walk(child);
   }
-  for (const branch of (structure.branches || [])) walk(branch, []);
-  if (!userNodes.length) {
-    const viewAllPipelineIds=[];
-    const pipelineIds=await applyPipelineAccessConfig(env,structure,ids,defaults.pipelineIds,viewAllPipelineIds);
-    return {...defaults,pipelineIds,viewAllPipelineIds,hasAnyNode:viewAllPipelineIds.length>0};
-  }
+  for (const branch of structure.branches || []) walk(branch);
 
-  // Эффективные права = UNION node.permissions всех userNodes + всех их descendants
-  // (потому что user, состоящий в верхнем узле, должен видеть всё что нижние видят)
+  // Не наследуем доступ снизу вверх. Сохраняем только отмеченные ID,
+  // в том числе при старом режиме «все», который больше не является разрешением.
+  const pipelineIdsSet = new Set();
+  for (const node of userNodes) {
+    const list = node.permissions?.pipelineIds;
+    if (Array.isArray(list)) for (const id of list) {
+      if (typeof id === 'string' && id.trim()) pipelineIdsSet.add(id.trim());
+    }
+  }
   const relevantNodes = new Set();
   function addWithDescendants(n) {
     if (relevantNodes.has(n)) return;
@@ -332,17 +337,12 @@ async function resolveOrgPermissions(env, uid, matchUids) {
     const ch = n.subDepartments || n.departments || [];
     for (const c of ch) addWithDescendants(c);
   }
-  for (const { node } of userNodes) addWithDescendants(node);
+  for (const node of userNodes) addWithDescendants(node);
 
-  // Агрегируем permissions
-  let pipelineAccess = 'specific';
-  const pipelineIdsSet = new Set();
   let dealScope = 'own';
-  for (const node of relevantNodes) {
+  for (const node of userNodes) {
     const perms = node.permissions;
     if (!perms) continue;
-    if (perms.pipelineAccess === 'all') pipelineAccess = 'all';
-    else if (Array.isArray(perms.pipelineIds)) for (const pid of perms.pipelineIds) pipelineIdsSet.add(pid);
     // dealScope precedence: all > team(department) > own
     if (perms.dealScope === 'all') dealScope = 'all';
     else if (perms.dealScope === 'department' && dealScope !== 'all') dealScope = 'team';
@@ -355,7 +355,7 @@ async function resolveOrgPermissions(env, uid, matchUids) {
     for (const u of (node.memberUids || [])) if (u) teamUids.add(u);
   }
 
-  const basePipelineIds = pipelineAccess === 'all' ? null : Array.from(pipelineIdsSet);
+  const basePipelineIds = Array.from(pipelineIdsSet);
   const viewAllPipelineIds=[];
   const pipelineIds=await applyPipelineAccessConfig(env,structure,ids,basePipelineIds,viewAllPipelineIds);
   return {
@@ -364,7 +364,7 @@ async function resolveOrgPermissions(env, uid, matchUids) {
     viewAllPipelineIds,
     dealScope,
     teamUids,
-    hasAnyNode: true,
+    hasAnyNode: userNodes.length > 0 || pipelineIds.length > 0,
   };
 }
 
@@ -395,30 +395,34 @@ async function applyPipelineAccessConfig(env, structure, ids, basePipelineIds, v
   let config = {};
   try {
     const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'org:fieldConfig'").first();
-    if (row?.v) config = JSON.parse(row.v) || {};
+    if (!row?.v) return [];
+    config = JSON.parse(row.v);
+    if (!config || typeof config !== 'object' || Array.isArray(config)) return [];
   } catch (error) {
     console.warn('[pipeline-access] config read failed:', error?.message || error);
-    return basePipelineIds;
+    return [];
   }
-  const restricted = Object.entries(config).filter(([,cfg])=>cfg?.accessMode==='restricted'||cfg?.viewAllMemberUids?.length);
-  if (!restricted.length) return basePipelineIds;
-
-  let allowed = new Set(Array.isArray(basePipelineIds) ? basePipelineIds : []);
-  if (basePipelineIds == null) {
-    const { results } = await env.DB.prepare('SELECT id FROM pipelines').all();
-    allowed = new Set((results || []).map((row) => String(row.id)).filter(Boolean));
-  }
-  for (const [pipelineId, cfg] of restricted) {
-    const namedView=Array.isArray(cfg.viewAllMemberUids)&&cfg.viewAllMemberUids.some(uid=>ids.has(String(uid)));
-    if(cfg.accessMode!=='restricted'){if(namedView){allowed.add(String(pipelineId));viewAllPipelineIds.push(String(pipelineId));}continue;}
-    const explicit = Array.isArray(cfg.accessMemberUids)
-      && cfg.accessMemberUids.some((memberUid) => ids.has(String(memberUid)));
-    const viaNode = Array.isArray(cfg.accessNodeIds)
-      && cfg.accessNodeIds.some((nodeId) => orgNodeContainsAnyUid(findOrgNodeById(structure, nodeId), ids));
-    if (explicit || viaNode) {
-      allowed.add(String(pipelineId));
-      if(Array.isArray(cfg.viewAllMemberUids)&&cfg.viewAllMemberUids.some(uid=>ids.has(String(uid))))viewAllPipelineIds.push(String(pipelineId));
-    } else allowed.delete(String(pipelineId));
+  const allowed = new Set(Array.isArray(basePipelineIds) ? basePipelineIds : []);
+  for (const [pipelineId, cfg] of Object.entries(config)) {
+    if (!cfg || (cfg.accessMode && !['restricted','inherit'].includes(cfg.accessMode))) {
+      allowed.delete(pipelineId);
+      continue;
+    }
+    const matches = list => Array.isArray(list) && list.some(uid => uid && ids.has(String(uid)));
+    const namedView = matches(cfg.viewAllMemberUids);
+    if (cfg.accessMode === 'restricted') {
+      const viaNode = Array.isArray(cfg.accessNodeIds) && cfg.accessNodeIds.some(nodeId =>
+        nodeId && orgNodeContainsAnyUid(findOrgNodeById(structure, nodeId), ids));
+      if (!matches(cfg.accessMemberUids) && !viaNode) {
+        allowed.delete(pipelineId);
+        continue;
+      }
+      allowed.add(pipelineId);
+    }
+    if (namedView) {
+      allowed.add(pipelineId);
+      viewAllPipelineIds.push(pipelineId);
+    }
   }
   return Array.from(allowed);
 }
@@ -860,6 +864,7 @@ async function handleRtdbGet(env, request, parts, opts, me) {
 
     case "timeline":
       if (rest.length === 0) return json({}, 200, request);
+      if (!/^(contact|company)_/.test(rest[0]) && !await canReadDeal(env, me, rest[0])) return json({}, 200, request);
       return respondTimeline(env, request, rest[0]);
 
     case "taskReadState":
@@ -886,7 +891,7 @@ async function handleRtdbGet(env, request, parts, opts, me) {
 
 // Ограничения воронок действуют и для администраторов отдельных филиалов.
 async function respondPipelinesForUser(env, request, opts, me, id) {
-  const allowed = me?.orgPerms?.pipelineIds;
+  const allowed = visiblePipelineIds(me);
   if (id) {
     if (Array.isArray(allowed) && !allowed.includes(id)) return json({error:'pipeline not found'},404,request);
     return respondSingle(env, request, 'pipelines', 'id', id);
@@ -897,26 +902,63 @@ async function respondPipelinesForUser(env, request, opts, me, id) {
   return json(Object.fromEntries((results||[]).map(row=>[row.id,opts.shallow?true:rowToCamel(row,'pipelines')])),200,request);
 }
 
-function dealAccessSql(me) {
+function dealAccessSql(me, alias = '') {
   const permissions = me?.orgPerms || {};
+  const allowed = visiblePipelineIds(me);
+  const prefix = alias ? alias + '.' : '';
   const clauses = [];
   const params = [];
-  if (Array.isArray(permissions.pipelineIds)) {
-    if (!permissions.pipelineIds.length) clauses.push("1 = 0");
+  if (allowed !== null) {
+    if (!allowed.length) clauses.push("1 = 0");
     else {
-      clauses.push(`pipeline_id IN (${permissions.pipelineIds.map(() => "?").join(",")})`);
-      params.push(...permissions.pipelineIds);
+      clauses.push(`${prefix}pipeline_id IN (${allowed.map(() => "?").join(",")})`);
+      params.push(...allowed);
     }
   }
   if (me?.role !== "admin" && permissions.dealScope !== "all") {
-    const uid = String(me?.canonicalUid || "");
-    const allPipelines=(permissions.viewAllPipelineIds||[]).filter(id=>!Array.isArray(permissions.pipelineIds)||permissions.pipelineIds.includes(id));
-    const own=uid?'responsible_uid = ? OR created_by_uid = ? OR modify_by_uid = ?':'1 = 0';
-    if(uid)params.push(uid,uid,uid);
-    clauses.push(`(${own}${allPipelines.length?` OR pipeline_id IN (${allPipelines.map(()=>'?').join(',')})`:''})`);
-    params.push(...allPipelines);
+    const allPipelines = (permissions.viewAllPipelineIds || []).filter(id => allowed === null || allowed.includes(id));
+    const uids = permissions.dealScope === 'team'
+      ? [...(permissions.teamUids || [])] : [me?.canonicalUid].filter(Boolean);
+    const conditions = [];
+    if (uids.length) {
+      for (const key of ['responsible_uid', 'created_by_uid', 'modify_by_uid']) {
+        conditions.push(prefix + key + (uids.length === 1 ? ' = ?' : ' IN (SELECT value FROM json_each(?))'));
+        params.push(uids.length === 1 ? uids[0] : JSON.stringify(uids));
+      }
+    }
+    if (allPipelines.length) {
+      conditions.push(`${prefix}pipeline_id IN (${allPipelines.map(() => '?').join(',')})`);
+      params.push(...allPipelines);
+    }
+    clauses.push(conditions.length ? '(' + conditions.join(' OR ') + ')' : '1 = 0');
   }
   return { where: clauses.length ? ` AND ${clauses.join(" AND ")}` : "", params };
+}
+
+// Пустой, повреждённый или ещё не загруженный набор разрешений закрывает доступ.
+function visiblePipelineIds(me) {
+  const op = me?.orgPerms;
+  if (op?.isDirector === true && op.pipelineIds === null) return null;
+  return Array.isArray(op?.pipelineIds) ? op.pipelineIds : [];
+}
+function canUsePipeline(me, id) {
+  const ids = visiblePipelineIds(me);
+  return ids === null || ids.includes(id);
+}
+async function canReadDeal(env, me, dealId) {
+  const access = dealAccessSql(me);
+  return !!await env.DB.prepare(`SELECT id FROM deals WHERE id = ?${access.where} LIMIT 1`)
+    .bind(dealId, ...access.params).first();
+}
+
+// Убираем недоступные воронки из списка зеркал при выдаче карточки.
+function visibleDealRow(row, me) {
+  const allowed = visiblePipelineIds(me);
+  if (!row.mirrored_in || allowed === null) return row;
+  const mirrors = tryParseJson(row.mirrored_in);
+  const safe = mirrors && typeof mirrors === 'object'
+    ? Object.entries(mirrors).filter(([pid]) => allowed.includes(pid)) : [];
+  return {...row, mirrored_in: safe.length ? JSON.stringify(Object.fromEntries(safe)) : null};
 }
 
 async function* streamDealsForUser(env, me, chunkSize = 2000) {
@@ -931,7 +973,7 @@ async function* streamDealsForUser(env, me, chunkSize = 2000) {
     if (!results?.length) break;
     let buffer = "";
     for (const row of results) {
-      buffer += (first ? "" : ",") + JSON.stringify(row.id) + ":" + serializeRowFast(row, "deals");
+      buffer += (first ? "" : ",") + JSON.stringify(row.id) + ":" + serializeRowFast(visibleDealRow(row, me), "deals");
       first = false;
     }
     yield buffer;
@@ -958,7 +1000,7 @@ async function respondDealForUser(env, request, id, me) {
     `SELECT * FROM deals WHERE id = ?${access.where} LIMIT 1`
   ).bind(id, ...access.params).all();
   if (!results?.length) return json(null, 200, request);
-  return json(rowToCamel(results[0], "deals"), 200, request);
+  return json(rowToCamel(visibleDealRow(results[0], me), "deals"), 200, request);
 }
 
 // Единый справочник рекламных источников. Одна строка на стабильный Meta ad ID;
@@ -966,15 +1008,16 @@ async function respondDealForUser(env, request, id, me) {
 async function handleMetaAdsList(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const access = dealAccessSql(await resolveCanonicalUser(env, auth.claims));
   await ensureWaMetaAdColumns(env);
   const { results } = await env.DB.prepare(`
     SELECT meta_ad_id, MAX(meta_ad_attribution) AS meta_ad_attribution,
            COUNT(*) AS leads_count, MAX(bitrix_date_create) AS last_lead_at
     FROM deals
-    WHERE meta_ad_id IS NOT NULL AND meta_ad_id != ''
+    WHERE meta_ad_id IS NOT NULL AND meta_ad_id != ''${access.where}
     GROUP BY meta_ad_id
     ORDER BY MAX(bitrix_date_create) DESC
-  `).all();
+  `).bind(...access.params).all();
   const items = (results || []).map(r => ({
     adId: r.meta_ad_id,
     attribution: r.meta_ad_attribution ? tryParseJson(r.meta_ad_attribution) : null,
@@ -1221,7 +1264,7 @@ async function handleRtdbDelete(env, request, parts, me) {
   // ответственный/admin (строже canEditRecord, соисполнитель НЕ удаляет);
   // остальные — по canEditRecord.
   if (tableName === "pipelines") {
-    if (me?.role !== "admin") {
+    if (!canUsePipeline(me, id) || me?.role !== "admin") {
       return json({ error: "only admin can delete pipelines" }, 403, request);
     }
   } else if (tableName === "tasks") {
@@ -1302,6 +1345,9 @@ async function handleBulkImport(request, env) {
     pipelines: ["name"],
   };
   const { entity, items } = body || {};
+  if (['deals', 'pipelines'].includes(entity) && !canonical.orgPerms?.isDirector) {
+    return json({error:'Массовая замена записей CRM доступна директору'},403,request);
+  }
   if (!entity || !allowedEntities[entity]) {
     return json({ error: "entity must be one of: " + Object.keys(allowedEntities).join(", ") }, 400, request);
   }
@@ -1425,6 +1471,11 @@ async function handleBulkArchiveDeals(request, env) {
 
   const whereParts = [];
   const binds = [];
+  const scope = dealAccessSql(canonical);
+  if (scope.where) {
+    whereParts.push('1=1' + scope.where);
+    binds.push(...scope.params);
+  }
   if (pipelineId) { whereParts.push("pipeline_id = ?"); binds.push(pipelineId); }
   if (Array.isArray(stages) && stages.length) {
     whereParts.push(`stage_id IN (${stages.map(() => "?").join(", ")})`);
@@ -1435,7 +1486,7 @@ async function handleBulkArchiveDeals(request, env) {
   }
   if (restore) whereParts.push("archived = 1");
   else whereParts.push("(archived IS NULL OR archived = 0)");
-  if (whereParts.length <= 1) return json({ error: "at least one filter required" }, 400, request);
+  if (whereParts.length <= (scope.where ? 2 : 1)) return json({ error: "at least one filter required" }, 400, request);
   const whereSQL = whereParts.join(" AND ");
 
   const countRow = await env.DB.prepare(`SELECT COUNT(*) as n FROM deals WHERE ${whereSQL}`).bind(...binds).first();
@@ -1665,7 +1716,7 @@ async function handleRtdbWrite(env, request, parts, me) {
     //   по принадлежности). При INSERT через PUT не блокируем (agent может
     //   создать сделку — он становится owner'ом сам по responsible).
     if (tableName === "pipelines" || tableName === "users") {
-      if (me?.role !== "admin") {
+      if (me?.role !== "admin" || (tableName === "pipelines" && !canUsePipeline(me, id))) {
         return json({ error: `only admin can modify ${tableName}` }, 403, request);
       }
     } else {
@@ -2017,6 +2068,7 @@ async function handleList(request, env, entity) {
   }
 
   if (pipeline && pipeline !== "all" && cfg.pipelineField) {
+    if (entity === 'deals' && !canUsePipeline(me, pipeline)) whereParts.push('1 = 0');
     // Для deals также включаем "зеркала": сделки чей основной pipeline_id не
     // совпадает, но в mirrored_in JSON содержат этот pipelineId как ключ.
     // mirrored_in хранится как {"pipeline_yrs00p":"STAGE_X", ...}.
@@ -2184,8 +2236,8 @@ async function handleList(request, env, entity) {
   // Применяется к: deals, contacts. Не применяется к: pipelines, users (мета).
   // tasks — исключены: у задач своя строгая видимость «только свои» (см. блок выше),
   // org-perms не должен ANDить её и терять соисполнителей/наблюдателей.
-  if (me.orgPerms && (entity === 'deals' || entity === 'contacts')) {
-    const op = me.orgPerms;
+  if (entity === 'deals' || entity === 'contacts') {
+    const op = { ...me.orgPerms, pipelineIds: visiblePipelineIds(me) };
     // Pipeline whitelist — hard limit даже для общего календаря. Так отдельный
     // календарь пробных уроков не раскрывает сделки пользователям без доступа
     // к соответствующей воронке.
@@ -2267,7 +2319,7 @@ async function handleList(request, env, entity) {
     `SELECT * FROM ${entity}${whereSQL}${orderSQL} LIMIT ? OFFSET ?`
   ).bind(...whereParams, pageSize, offset).all();
 
-  const items = results.map(row => rowToCamel(row, entity));
+  const items = results.map(row => rowToCamel(entity === 'deals' ? visibleDealRow(row, me) : row, entity));
 
   // Для зеркал в /api/list/deals — подменяем stageId на стадию из mirrored_in
   // если основная воронка сделки не совпадает с запрошенной. Также проставляем
@@ -2430,8 +2482,17 @@ async function handleCallLog(request, env) {
   const phone = (url.searchParams.get("phone") || "").trim();
   const limit = Math.min(200, parseInt(url.searchParams.get("limit") || "50", 10) || 50);
 
+  const me = await resolveCanonicalUser(env, auth.claims);
+  const access = dealAccessSql(me);
+  if (dealId && !await canReadDeal(env, me, dealId)) return json({items:[]},200,request);
   const where = [];
   const params = [];
+  if (access.where) {
+    where.push(`(deal_id IS NULL OR deal_id='' OR EXISTS (
+      SELECT 1 FROM deals WHERE id=call_log.deal_id${access.where}
+    ))`);
+    params.push(...access.params);
+  }
   if (contactId) { where.push("contact_id = ?"); params.push(contactId); }
   if (dealId) {
     const contact=await env.DB.prepare('SELECT c.id,c.phones FROM contacts c JOIN deals d ON d.contact_id=c.id WHERE d.id=?').bind(dealId).first();
@@ -2484,6 +2545,8 @@ async function handleContactCardByPhone(request, env) {
   const phoneRaw = (url.searchParams.get("phone") || "").trim();
   const digits = String(phoneRaw).replace(/\D/g, "");
   if (!digits) return json({ found: false, error: "phone required" }, 200, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  const access = dealAccessSql(me);
 
   // Поиск контакта по нескольким вариантам формата номера в JSON-массиве phones
   const tail10 = digits.slice(-10); // последние 10 цифр без кода страны
@@ -2522,10 +2585,10 @@ async function handleContactCardByPhone(request, env) {
     const dealsRes = await env.DB.prepare(`
       SELECT id, bitrix_id, title, opportunity, currency, stage_id, pipeline_id, closed, bitrix_date_modify
       FROM deals
-      WHERE contact_id = ?
+      WHERE contact_id = ?${access.where}
       ORDER BY closed ASC, COALESCE(bitrix_date_modify, '') DESC
       LIMIT 3
-    `).bind(contact.id).all();
+    `).bind(contact.id, ...access.params).all();
     deals = (dealsRes.results || []).map(d => ({
       id: d.bitrix_id || d.id,
       title: d.title || "(без названия)",
@@ -2544,10 +2607,12 @@ async function handleContactCardByPhone(request, env) {
     const callsRes = await env.DB.prepare(`
       SELECT direction, phone, started_at, duration_sec, status
       FROM call_log
-      WHERE contact_id = ?
+      WHERE contact_id = ?${access.where ? ` AND (COALESCE(deal_id, '') = '' OR EXISTS (
+        SELECT 1 FROM deals WHERE id = call_log.deal_id${access.where}
+      ))` : ''}
       ORDER BY started_at DESC
       LIMIT 3
-    `).bind(contact.id).all();
+    `).bind(contact.id, ...access.params).all();
     for (const c of (callsRes.results || [])) {
       const dur = c.duration_sec > 0 ? `${Math.floor(c.duration_sec/60)}:${String(c.duration_sec%60).padStart(2,'0')}` : "";
       const statusLabel = ({ connected: "разговор", no_answer: "не ответил", missed: "пропущен", failed: "ошибка" })[c.status] || c.status || "";
@@ -2566,9 +2631,12 @@ async function handleContactCardByPhone(request, env) {
         FROM wa_messages m
         JOIN wa_chats c ON c.id = m.chat_id
         WHERE c.phone LIKE ? AND COALESCE(c.instance_id, '') NOT LIKE 'meta-test-%'${waScope.sql}
+          ${access.where ? `AND (COALESCE(c.deal_id, '') = '' OR EXISTS (
+            SELECT 1 FROM deals WHERE id = c.deal_id${access.where}
+          ))` : ''}
         ORDER BY m.ts DESC
         LIMIT 3
-      `).bind(`%${tail10}%`, ...waScope.params).all();
+      `).bind(`%${tail10}%`, ...waScope.params, ...access.params).all();
       for (const w of (waRes.results || [])) {
         const preview = String(w.text || "").slice(0, 60);
         activities.push({
@@ -2827,9 +2895,20 @@ async function ensureQualificationTable(env) {
   } catch (e) {}
   _qualTableEnsured = true;
 }
-async function handleDealQualificationGet(request, env, dealId) {
+// У учебных записей свой список доступа. Для обычных материалов всегда
+// проверяем саму сделку до обращения к брифу или файлу.
+async function guardDealQualification(request, env, dealId, {write = false} = {}) {
+  const trainingUid = sdrTrainingUidFromDeal(dealId);
+  if (trainingUid) return guardSdrTrainingAccess(request, env, trainingUid, {write});
   const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  if (auth.error) return auth;
+  const me = await resolveCanonicalUser(env, auth.claims);
+  if (!await canReadDeal(env, me, dealId)) return {error: 'Сделка не найдена', status: 404};
+  return {me};
+}
+async function handleDealQualificationGet(request, env, dealId) {
+  const guard = await guardDealQualification(request, env, dealId);
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
   await ensureQualificationTable(env);
   const row = await env.DB.prepare("SELECT data, qual_by, qual_at, updated_at FROM deal_qualification WHERE deal_id = ?").bind(dealId).first();
   let data = {}; try { data = row && row.data ? JSON.parse(row.data) : {}; } catch { data = {}; }
@@ -2837,9 +2916,9 @@ async function handleDealQualificationGet(request, env, dealId) {
   return json({ ok: true, qualification: data, qualBy: row ? row.qual_by : null, qualAt: row ? row.qual_at : null, recordings }, 200, request);
 }
 async function handleDealQualificationPut(request, env, dealId) {
-  const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
-  const me = await resolveCanonicalUser(env, auth.claims);
+  const guard = await guardDealQualification(request, env, dealId, {write: true});
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
+  const {me} = guard;
   await ensureQualificationTable(env);
   let body; try { body = await request.json(); } catch { return json({ error: "invalid json" }, 400, request); }
   const data = (body && typeof body.qualification === 'object' && body.qualification) ? body.qualification : {};
@@ -3004,15 +3083,10 @@ async function qualRecordingsFor(env, dealId) {
 }
 
 async function handleQualRecordingUpload(request, env, dealId) {
-  const trainingUid = sdrTrainingUidFromDeal(dealId);
-  if (trainingUid) {
-    const guard = await guardSdrTrainingAccess(request, env, trainingUid, { write: true });
-    if (guard.error) return json({ error: guard.error }, guard.status, request);
-  }
-  const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const guard = await guardDealQualification(request, env, dealId, {write: true});
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
   if (!env.FILES) return json({ error: "R2 binding FILES not configured" }, 500, request);
-  const me = await resolveCanonicalUser(env, auth.claims);
+  const {me} = guard;
   await ensureQualRecordingsTable(env);
   const url = new URL(request.url);
   const requestedKind = url.searchParams.get('kind');
@@ -3054,24 +3128,14 @@ async function handleQualRecordingUpload(request, env, dealId) {
 }
 
 async function handleQualRecordingsList(request, env, dealId) {
-  const trainingUid = sdrTrainingUidFromDeal(dealId);
-  if (trainingUid) {
-    const guard = await guardSdrTrainingAccess(request, env, trainingUid);
-    if (guard.error) return json({ error: guard.error }, guard.status, request);
-  }
-  const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const guard = await guardDealQualification(request, env, dealId);
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
   return json({ ok: true, recordings: await qualRecordingsFor(env, dealId) }, 200, request);
 }
 
 async function handleQualRecordingServe(request, env, dealId, recId) {
-  const trainingUid = sdrTrainingUidFromDeal(dealId);
-  if (trainingUid) {
-    const guard = await guardSdrTrainingAccess(request, env, trainingUid);
-    if (guard.error) return json({ error: guard.error }, guard.status, request);
-  }
-  const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const guard = await guardDealQualification(request, env, dealId);
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
   if (!env.FILES) return new Response('R2 not configured', { status: 500 });
   await ensureQualRecordingsTable(env);
   const row = await env.DB.prepare("SELECT r2_key, name, content_type FROM deal_qual_recordings WHERE id = ? AND deal_id = ?").bind(recId, dealId).first();
@@ -3085,19 +3149,14 @@ async function handleQualRecordingServe(request, env, dealId, recId) {
   const safeName = encodeURIComponent(row.name || 'recording');
   const disposition = /^(audio|video|image)\//.test(ct) ? 'inline' : 'attachment';
   headers.set('Content-Disposition', `${disposition}; filename*=UTF-8''${safeName}`);
-  headers.set('Cache-Control', 'private, max-age=3600');
+  headers.set('Cache-Control', 'private, no-store');
   headers.set('Accept-Ranges', 'bytes');
   return new Response(obj.body, { headers });
 }
 
 async function handleQualRecordingDelete(request, env, dealId, recId) {
-  const trainingUid = sdrTrainingUidFromDeal(dealId);
-  if (trainingUid) {
-    const guard = await guardSdrTrainingAccess(request, env, trainingUid, { write: true });
-    if (guard.error) return json({ error: guard.error }, guard.status, request);
-  }
-  const auth = await requireAuthFlexible(request, env);
-  if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const guard = await guardDealQualification(request, env, dealId, {write: true});
+  if (guard.error) return json({ error: guard.error }, guard.status, request);
   await ensureQualRecordingsTable(env);
   const row = await env.DB.prepare("SELECT r2_key FROM deal_qual_recordings WHERE id = ? AND deal_id = ?").bind(recId, dealId).first();
   if (!row) return json({ error: "not found" }, 404, request);
@@ -3629,6 +3688,8 @@ async function handleWidgetToday(request, env) {
   const owner = await widgetKeyEmail(env, key);
   if (!owner.email) return json({ error: owner.error }, 401, request);
 
+  const me = await resolveCanonicalUser(env, {email: owner.email});
+  const access = dealAccessSql(me);
   const { date, tzo, dayStart, dayEnd } = widgetDayBounds(url);
   // В SQL берём окно шире на сутки и фильтруем точно уже в JS: в базе лежат
   // ISO-строки, у части записей — со смещением, лексикографика тут неточна.
@@ -3640,6 +3701,7 @@ async function handleWidgetToday(request, env) {
   try {
     const pipes = await env.DB.prepare(`SELECT id, name, stages FROM pipelines`).all();
     for (const p of (pipes.results || [])) {
+      if (!canUsePipeline(me, p.id)) continue;
       let stages = {};
       try { stages = p.stages ? JSON.parse(p.stages) : {}; } catch (_e) { stages = {}; }
       pipeBook[p.id] = { name: p.name || "", stages };
@@ -3652,8 +3714,9 @@ async function handleWidgetToday(request, env) {
       `SELECT id, title, pipeline_id, stage_id, opportunity, custom_fields, bitrix_id
          FROM deals
         WHERE archived = 0 AND custom_fields IS NOT NULL AND custom_fields LIKE '%firstZoomAt%'
+        ${access.where}
         LIMIT 800`
-    ).all();
+    ).bind(...access.params).all();
     for (const d of (deals.results || [])) {
       dealsById.set(String(d.id).replace(/^deal_/, ""), d);
       if (d.bitrix_id) dealsById.set(String(d.bitrix_id), d);
@@ -3692,6 +3755,7 @@ async function handleWidgetToday(request, env) {
       const endRaw = widgetParseWhen(t.end_date_plan, tzo);
       const dealId = widgetLinkedDealId(t);
       const deal = dealId ? dealsById.get(String(dealId)) : null;
+      if (dealId && !deal && access.where) continue;
       const dealTitle = (deal && deal.title) || t.calendar_deal_title || "";
       const book = deal ? pipeBook[deal.pipeline_id] : null;
       events.push({
@@ -4045,6 +4109,9 @@ async function handleDealStageChange(request, env, dealId) {
     "SELECT id, pipeline_id, stage_id, mirrored_in, responsible_uid, custom_fields FROM deals WHERE id = ? LIMIT 1"
   ).bind(dealId).first();
   if (!deal) return json({ error: "deal not found", id: dealId }, 404, request);
+  if (Array.isArray(me.orgPerms?.pipelineIds) && !me.orgPerms.pipelineIds.includes(deal.pipeline_id)) {
+    return json({error:'Нет доступа к этой воронке'},403,request);
+  }
   if(!astanaEditTargetAllowed(me,deal.pipeline_id,pipelineId))return json({error:'Нет права переноса этой карточки в другую воронку'},403,request);
 
   const managerError=await managerStageError(env,deal,pipelineId,stageId);
@@ -4271,6 +4338,9 @@ async function handleDealsBulkUpdate(request, env) {
   }
   if (stageId && !pipelineId) return json({ error: 'pipelineId required for stage change' }, 400, request);
 
+  if (stageId && Array.isArray(me.orgPerms?.pipelineIds) && !me.orgPerms.pipelineIds.includes(pipelineId)) {
+    return json({error:'Нет доступа к этой воронке'},403,request);
+  }
   if (stageId) {
     const pipeline = await env.DB.prepare('SELECT stages FROM pipelines WHERE id = ? LIMIT 1').bind(pipelineId).first();
     if (!pipeline) return json({ error: 'pipeline not found' }, 404, request);
@@ -4355,6 +4425,7 @@ async function handleDealAddMirror(request, env, dealId) {
   let stageId = String(body.stageId || '').trim();
   if (!pipelineId) return json({ error: "pipelineId required" }, 400, request);
 
+  if (!canUsePipeline(me, pipelineId)) return json({error:'Нет доступа к этой воронке'},403,request);
   const deal = await env.DB.prepare(
     "SELECT id, pipeline_id, stage_id, mirrored_in, responsible_uid, custom_fields FROM deals WHERE id = ? LIMIT 1"
   ).bind(dealId).first();
@@ -4400,6 +4471,7 @@ async function handleDealRemoveMirror(request, env, dealId, pipelineId) {
   const allowed = await canEditRecord(env, me, "deals", dealId);
   if (!allowed) return json({ error: "no permission", role: me.role }, 403, request);
 
+  if (!canUsePipeline(me, pipelineId)) return json({error:'Нет доступа к этой воронке'},403,request);
   const deal = await env.DB.prepare(
     "SELECT mirrored_in FROM deals WHERE id = ? LIMIT 1"
   ).bind(dealId).first();
@@ -4421,6 +4493,8 @@ async function handleDealRemoveMirror(request, env, dealId, pipelineId) {
 async function handleDealTimeline(request, env, dealId) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  if (!await canReadDeal(env, me, dealId)) return json({error: 'Сделка не найдена'}, 404, request);
   await ensureWaMetaAdColumns(env);
 
   const url = new URL(request.url);
@@ -6488,6 +6562,7 @@ async function handleWaDealsActivity(request, env) {
   // он не использовал индексы и сканировал ВСЕ контакты на каждый опрос
   // канбана, что перегружало D1 ("D1 DB is overloaded"). Несколько сделок с
   // одним клиентом всё равно подсвечиваются: они ссылаются на один contact_id.
+  const access = dealAccessSql(await resolveCanonicalUser(env, auth.claims), 'd');
   const waScope = waInstanceFilter(auth, 'w.instance_id');
   const sql = `
     SELECT d.id AS deal_id,
@@ -6497,12 +6572,12 @@ async function handleWaDealsActivity(request, env) {
            MAX(CASE WHEN w.last_message_from = 'them' THEN w.last_message_at ELSE 0 END) AS last_incoming_at
     FROM deals d
     INNER JOIN wa_chats w ON w.contact_id = d.contact_id AND w.contact_id IS NOT NULL
-    WHERE 1=1 ${pipeline ? 'AND d.pipeline_id = ?' : ''}${waScope.sql}
+    WHERE 1=1 ${pipeline ? 'AND d.pipeline_id = ?' : ''}${waScope.sql}${access.where}
     GROUP BY d.id
     HAVING unread_count > 0 OR last_message_at IS NOT NULL
   `;
   const params = pipeline ? [pipeline] : [];
-  const { results } = await env.DB.prepare(sql).bind(...params, ...waScope.params).all();
+  const { results } = await env.DB.prepare(sql).bind(...params, ...waScope.params, ...access.params).all();
 
   const items = results.map(r => ({
     dealId: r.deal_id,
@@ -6531,7 +6606,9 @@ async function handleCallMissedByDeal(request, env) {
     "status IN ('no_answer','missed','cancelled','busy')",
     "datetime(started_at) > datetime('now', '-7 days')",
   ];
-  const params = [];
+  const access = dealAccessSql(await resolveCanonicalUser(env, auth.claims));
+  const params = [...access.params];
+  if (access.where) where.push(`deal_id IN (SELECT id FROM deals WHERE 1=1${access.where})`);
   if (pipeline) {
     where.push("deal_id IN (SELECT id FROM deals WHERE pipeline_id = ?)");
     params.push(pipeline);
@@ -6560,6 +6637,7 @@ async function handleWaMarkReadByDeal(request, env) {
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const dealId = body.dealId;
   if (!dealId) return json({ error: "dealId required" }, 400, request);
+  if (!await canReadDeal(env, await resolveCanonicalUser(env, auth.claims), dealId)) return json({error:'Нет доступа'},403,request);
   const waScope = waInstanceFilter(auth, 'instance_id');
   await env.DB.prepare(`
     UPDATE wa_chats SET unread_count = 0, last_read_at = ?, updated_at = datetime('now')
@@ -6601,7 +6679,8 @@ async function handleWaListChannels(request, env) {
     "SELECT id, id_instance, api_url, display_name, active, default_pipeline_id, default_stage_id, responsible_uid, webhook_token, created_at FROM wa_channels ORDER BY created_at"
   ).all();
   const auth = await requireAuthFlexible(request, env);
-  return json({ items: results.filter(channel => waInstanceAllowed(auth, channel.id_instance)) }, 200, request);
+  return json({ items: results.filter(channel => waInstanceAllowed(auth, channel.id_instance)
+    && (!channel.default_pipeline_id || canUsePipeline(guard.me, channel.default_pipeline_id))) }, 200, request);
 }
 
 // GET /api/wa/channels/public — нужен фронт-виджету (любому юзеру) чтобы
@@ -6697,7 +6776,10 @@ async function handleWaCreateChannel(request, env) {
   // Green-API, потом пересоздан → в D1 стал whk_w10aqw8azrk → все входящие
   // отбивались с 401 «invalid webhook token». Найдено и руками исправлено
   // 2026-05-30.
-  const existing = await env.DB.prepare("SELECT webhook_token FROM wa_channels WHERE id = ?").bind(id).first();
+  const existing = await env.DB.prepare("SELECT webhook_token,default_pipeline_id FROM wa_channels WHERE id = ?").bind(id).first();
+  if ([existing?.default_pipeline_id, body.defaultPipelineId].some(pid => pid && !canUsePipeline(guard.me,pid))) {
+    return json({error:'Нет доступа к этой воронке'},403,request);
+  }
   const webhookToken = body.webhookToken
     || existing?.webhook_token
     || ('whk_' + Math.random().toString(36).slice(2, 14));
@@ -6765,6 +6847,10 @@ async function handleWaUpdateChannel(request, env, channelId) {
   if (guard.error) return json({ error: guard.error }, guard.status, request);
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json" }, 400, request); }
+  const existing = await env.DB.prepare('SELECT default_pipeline_id FROM wa_channels WHERE id=?').bind(channelId).first();
+  if ([existing?.default_pipeline_id, body.defaultPipelineId].some(pid => pid && !canUsePipeline(guard.me,pid))) {
+    return json({error:'Нет доступа к этой воронке'},403,request);
+  }
   const allowedFields = {
     display_name: body.displayName,
     api_url: body.apiUrl,
@@ -6805,6 +6891,7 @@ async function handleWaChannelBackfillDeals(request, env, channelId) {
   if (!channel.default_pipeline_id) {
     return json({ error: "у канала не задана воронка — сначала привяжите её" }, 400, request);
   }
+  if (!canUsePipeline(guard.me, channel.default_pipeline_id)) return json({error:'Нет доступа к этой воронке'},403,request);
   if (!channelCreatesLeads(channel)) return json({error:'Для этого номера лиды создаются только по новым входящим сообщениям'}, 409, request);
   let chats = [];
   try {
@@ -7564,12 +7651,25 @@ async function handleOrgStructureGet(request, env) {
       console.warn('[org] failed to parse stored structure, using default:', e);
     }
   }
+  const me = await resolveCanonicalUser(env, auth.claims);
+  if (!me.orgPerms?.isDirector) {
+    const prune = node => {
+      if (node.permissions) {
+        const ids = node.permissions.pipelineIds;
+        node.permissions.pipelineIds = Array.isArray(ids) ? ids.filter(id => canUsePipeline(me,id)) : [];
+        node.permissions.pipelineAccess = 'specific';
+      }
+      for (const child of node.subDepartments || node.departments || []) prune(child);
+    };
+    for (const branch of structure.branches || []) prune(branch);
+  }
   return json({ ok: true, structure }, 200, request);
 }
 
 async function handleOrgStructurePut(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return json({ error: guard.error }, guard.status, request);
+  if (!guard.me.orgPerms?.isDirector) return json({error:'Настройки прав доступны директору'},403,request);
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const incoming = body.structure;
@@ -7600,6 +7700,7 @@ async function handleOrgStructurePut(request, env) {
 async function handleAdminDiagOrgPerms(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return json({ error: guard.error }, guard.status, request);
+  if (!guard.me.orgPerms?.isDirector) return json({error:'Настройки прав доступны директору'},403,request);
 
   const url = new URL(request.url);
   const email = (url.searchParams.get('email') || '').toLowerCase().trim();
@@ -7677,9 +7778,9 @@ async function handleAdminDiagOrgPerms(request, env) {
   if (perms.isDirector) {
     diagnosis = 'Юзер — Директор: видит всё.';
   } else if (foundInStructure.length === 0) {
-    diagnosis = duplicateAccounts.length
-      ? `НЕ найден в структуре под каноническим uid. Есть дубли учёток с этим email (${duplicateAccounts.join(', ')}) — вероятно, в структуру добавлен под другим uid. Передеплоенный worker теперь матчит по всем uid — проверь, исчезла ли проблема. Если нет — пере-добавь сотрудника в узел заново.`
-      : 'НЕ найден ни в одном узле структуры под своими uid → права откатились на «только свои». Добавь его в нужный узел в Структуре.';
+    diagnosis = perms.pipelineIds.length
+      ? `Сотрудник не состоит в отделах. Воронок с персональным доступом — ${perms.pipelineIds.length}.`
+      : 'У сотрудника нет доступа к воронкам. Назначьте его в настройках воронки или добавьте в отдел с выбранными воронками.';
   } else {
     const scopeRu = { all: 'Все сделки', team: 'Свой отдел', own: 'Только свои' }[perms.dealScope] || perms.dealScope;
     diagnosis = `Найден в ${foundInStructure.length} узл(е/ах). Итоговая видимость: «${scopeRu}», воронки: ${perms.pipelineIds === null ? 'все' : perms.pipelineIds.length + ' шт'}.` +
@@ -7714,7 +7815,7 @@ function defaultPermissions() {
   const mk = (id, name, description) => ({
     id, name, description,
     scope: 'all',               // own | team | all
-    pipelineAccess: 'all',      // all | specific
+    pipelineAccess: 'specific',
     pipelineIds: [],            // когда pipelineAccess === 'specific'
     stageRestrictions: {},      // {pipelineId: [stageId, ...]} (пусто = все)
   });
@@ -7736,6 +7837,8 @@ function defaultPermissions() {
 async function handlePermissionsGet(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const me = await resolveCanonicalUser(env,auth.claims);
+  if (!me.orgPerms?.isDirector) return json({error:'Настройки прав доступны директору'},403,request);
   const row = await env.DB.prepare("SELECT v FROM kv WHERE k = ?").bind('org:permissions').first();
   let perms = defaultPermissions();
   if (row && row.v) {
@@ -7752,6 +7855,7 @@ async function handlePermissionsGet(request, env) {
 async function handlePermissionsPut(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return json({ error: guard.error }, guard.status, request);
+  if (!guard.me.orgPerms?.isDirector) return json({error:'Настройки прав доступны директору'},403,request);
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json body" }, 400, request); }
   const incoming = body.permissions;
@@ -7763,7 +7867,7 @@ async function handlePermissionsPut(request, env) {
     if (!r.id || typeof r.id !== 'string') return json({ error: "role.id required" }, 400, request);
     if (!r.name || typeof r.name !== 'string') return json({ error: "role.name required" }, 400, request);
     if (!['own', 'team', 'all'].includes(r.scope)) r.scope = 'all';
-    if (!['all', 'specific'].includes(r.pipelineAccess)) r.pipelineAccess = 'all';
+    r.pipelineAccess = 'specific';
     if (!Array.isArray(r.pipelineIds)) r.pipelineIds = [];
     if (typeof r.stageRestrictions !== 'object' || !r.stageRestrictions) r.stageRestrictions = {};
   }
@@ -8681,12 +8785,22 @@ async function produceDeedReminders(env) {
 async function handleFieldConfigGet(request, env) {
   const auth = await requireAuthFlexible(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  return fieldConfigResponse(request, env, me);
+}
+
+async function fieldConfigResponse(request, env, me) {
   const row = await env.DB.prepare("SELECT v FROM kv WHERE k = ?").bind('org:fieldConfig').first();
-  let config = {};
-  if (row && row.v) {
-    try { config = JSON.parse(row.v) || {}; } catch {}
+  const stored = row?.v ? JSON.parse(row.v) : {};
+  const config = Object.fromEntries(Object.entries(stored).filter(([id]) => canUsePipeline(me, id)));
+  if (me.role !== 'admin') {
+    for (const cfg of Object.values(config)) {
+      delete cfg.accessMemberUids;
+      delete cfg.accessNodeIds;
+      delete cfg.viewAllMemberUids;
+    }
   }
-  return json({ ok: true, config }, 200, request);
+  return json({ok:true, config, partialUpdates:true}, 200, request);
 }
 
 async function handleFieldConfigPut(request, env) {
@@ -8695,15 +8809,27 @@ async function handleFieldConfigPut(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "invalid json" }, 400, request); }
   const incoming = body.config;
-  if (!incoming || typeof incoming !== 'object') {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
     return json({ error: "config object required" }, 400, request);
   }
   // Лёгкая нормализация: для каждой воронки гарантируем массивы hidden/pinned
   for (const [pid, cfg] of Object.entries(incoming)) {
-    if (!cfg || typeof cfg !== 'object') { incoming[pid] = { hidden: [], pinned: [] }; continue; }
+    if (!canUsePipeline(guard.me, pid)) return json({error:'Нет доступа к этой воронке'},403,request);
+    if (!/^[A-Za-z0-9_-]+$/.test(pid) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+      return json({error:'Некорректные настройки воронки'},400,request);
+    }
     if (!Array.isArray(cfg.hidden)) cfg.hidden = [];
     if (!Array.isArray(cfg.pinned)) cfg.pinned = [];
-    cfg.accessMode = cfg.accessMode === 'restricted' ? 'restricted' : 'inherit';
+    if (cfg.accessMode == null) {
+      // При редактировании только полей сохраняем действующие правила.
+      const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'org:fieldConfig'").first();
+      const current = JSON.parse(row?.v || '{}')[pid] || {};
+      for (const key of ['accessMode','accessMemberUids','accessNodeIds','viewAllMemberUids']) cfg[key] = current[key];
+      cfg.accessMode ??= 'inherit';
+    }
+    if (cfg.accessMode !== 'restricted' && cfg.accessMode !== 'inherit') {
+      return json({error:'Укажите режим доступа к воронке'},400,request);
+    }
     cfg.accessMemberUids = Array.isArray(cfg.accessMemberUids)
       ? [...new Set(cfg.accessMemberUids.map((uid) => String(uid || '').trim()).filter(Boolean))].slice(0, 500)
       : [];
@@ -8713,15 +8839,19 @@ async function handleFieldConfigPut(request, env) {
     cfg.viewAllMemberUids=Array.isArray(cfg.viewAllMemberUids)?[...new Set(cfg.viewAllMemberUids.map(uid=>String(uid||'').trim()).filter(uid=>uid&&cfg.accessMemberUids.includes(uid)))].slice(0,500):[];
     cfg.trialCalendarEnabled = cfg.trialCalendarEnabled === true;
   }
-  const v = JSON.stringify(incoming);
-  await env.DB.prepare(`
-    INSERT INTO kv (k, v) VALUES (?, ?)
-    ON CONFLICT(k) DO UPDATE SET v = excluded.v
-  `).bind('org:fieldConfig', v).run();
+  // Обновляем только переданные ключи. Два администратора могут работать
+  // с разными воронками, не стирая права друг друга.
+  const edits = Object.entries(incoming).map(([pid, cfg]) => env.DB.prepare(`
+    INSERT INTO kv (k,v) VALUES ('org:fieldConfig', json_object(?,json(?)))
+    ON CONFLICT(k) DO UPDATE SET v = json_set(kv.v, ?, json(?))
+  `).bind(pid, JSON.stringify(cfg), '$."' + pid + '"', JSON.stringify(cfg)));
+  if (edits.length) await env.DB.batch(edits);
   await auditLog(env, guard.me, 'pipeline_access_config_update', 'pipelines', null, {
     pipelineIds: Object.keys(incoming),
   });
-  return json({ ok: true, config: incoming }, 200, request);
+  const auth = await requireAuthFlexible(request, env);
+  if (auth.error) return json({error:auth.error}, auth.status, request);
+  return fieldConfigResponse(request, env, await resolveCanonicalUser(env, auth.claims));
 }
 
 // ── User channels (SIP endpoint + WhatsApp channel per user) ──
@@ -9686,7 +9816,8 @@ async function handleChartsConfigGet(request, env) {
   if (auth.error) return json({ error: auth.error }, auth.status, request);
   const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'dashboard:charts'").first();
   let charts = []; try { charts = row && row.v ? JSON.parse(row.v) : []; } catch {}
-  return json({ ok: true, charts }, 200, request);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  return json({ ok: true, charts: charts.filter(chart => canUsePipeline(me, chart.pipeline)) }, 200, request);
 }
 async function handleChartsConfigPut(request, env) {
   const auth = await requireAuth(request, env);
@@ -9702,13 +9833,19 @@ async function handleChartsConfigPut(request, env) {
     period: ['day', 'week', 'month'].includes(c.period) ? c.period : 'day',
     max: Math.max(0, parseInt(c.max, 10) || 0),
   })) : [];
-  await env.DB.prepare("INSERT INTO kv (k, v) VALUES ('dashboard:charts', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(charts)).run();
+  if (charts.some(chart => !canUsePipeline(me, chart.pipeline))) return json({error:'Нет доступа к этой воронке'},403,request);
+  let saved = charts;
+  if (!me.orgPerms?.isDirector) {
+    const old = await env.DB.prepare("SELECT v FROM kv WHERE k = 'dashboard:charts'").first();
+    saved = [...JSON.parse(old?.v || '[]').filter(chart => !canUsePipeline(me, chart.pipeline)), ...charts];
+  }
+  await env.DB.prepare("INSERT INTO kv (k, v) VALUES ('dashboard:charts', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(saved)).run();
   return json({ ok: true, charts }, 200, request);
 }
 async function handleChartsSeries(request, env) {
   const auth = await requireAuth(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
-  await ensureStageEventsBackfill(env);
+  const me = await resolveCanonicalUser(env,auth.claims);
   const url = new URL(request.url);
   const pipeline = (url.searchParams.get('pipeline') || '').trim();
   const stage = (url.searchParams.get('stage') || '__new__').trim();
@@ -9718,6 +9855,8 @@ async function handleChartsSeries(request, env) {
   // Нужна для денежных графиков: «сколько денег пришло», а не «сколько сделок».
   const metric = url.searchParams.get('metric') === 'sum' ? 'sum' : 'count';
   if (!pipeline) return json({ ok: false, error: "pipeline required" }, 400, request);
+  if (!canUsePipeline(me, pipeline)) return json({error:'Нет доступа к этой воронке'},403,request);
+  await ensureStageEventsBackfill(env);
   // Первая стадия воронки — для неё «вход» эквивалентен созданию (точная история).
   let firstStage = null;
   try {
@@ -12005,6 +12144,18 @@ async function handleContactsPhonesBulk(request, env) {
   return json({ items, total: Object.keys(items).length }, 200, request);
 }
 
+// Один запрос на всю пачку. Нельзя проверять только CRM-ссылки задачи:
+// одна задача может быть связана и с доступной, и со скрытой сделкой.
+async function readableBatchDealIds(env, auth, ids) {
+  const me = await resolveCanonicalUser(env, auth.claims);
+  const access = dealAccessSql(me);
+  const requested = ids.map(id => id.startsWith('deal_') ? id : 'deal_' + id);
+  const { results } = await env.DB.prepare(
+    `SELECT id FROM deals WHERE id IN (SELECT value FROM json_each(?))${access.where}`
+  ).bind(JSON.stringify(requested), ...access.params).all();
+  return (results || []).map(row => row.id);
+}
+
 // Батч: для каждой сделки вернуть ближайшее активное дело с дедлайном.
 // Чтобы на канбане отображать «📋 Дело: DD.MM HH:MM».
 // POST /api/deals/comments-preview  { ids: ["deal_X", "deal_Y", ...] }
@@ -12020,7 +12171,7 @@ async function handleDealsCommentsPreview(request, env) {
   try { body = await request.json(); } catch { return json({ error: "invalid json" }, 400, request); }
   const ids = Array.isArray(body.ids) ? body.ids.filter(s => typeof s === 'string').slice(0, 500) : [];
   if (ids.length === 0) return json({ items: {} }, 200, request);
-  const dealIds = ids.map(s => s.startsWith('deal_') ? s : 'deal_' + s);
+  const dealIds = await readableBatchDealIds(env, auth, ids);
 
   const items = {};
   const chunkSize = 50;
@@ -12064,8 +12215,7 @@ async function handleTasksByDeals(request, env) {
   const ids = Array.isArray(body.ids) ? body.ids.filter(s => typeof s === 'string').slice(0, 500) : [];
   if (ids.length === 0) return json({ items: {} }, 200, request);
 
-  // Канонизируем формат: ожидаем "deal_X"; если frontend прислал "X" — добавим префикс
-  const dealIds = ids.map(s => s.startsWith('deal_') ? s : 'deal_' + s);
+  const dealIds = await readableBatchDealIds(env, auth, ids);
 
   const items = {};
   const chunkSize = 50;
@@ -12330,10 +12480,8 @@ async function handleAnalyticsFunnels(request, env) {
   if (auth.error) return json({ error: auth.error }, auth.status, request);
   const me = await resolveCanonicalUser(env, auth.claims);
 
-  let allowed = null;
-  if (me.orgPerms && Array.isArray(me.orgPerms.pipelineIds)) {
-    allowed = new Set(me.orgPerms.pipelineIds);
-  }
+  const ids = visiblePipelineIds(me);
+  const allowed = ids === null ? null : new Set(ids);
 
   const { results: pipes } = await env.DB.prepare(
     "SELECT id, name, stages FROM pipelines WHERE is_active = 1 ORDER BY name"
@@ -12840,7 +12988,13 @@ export default {
     }
 
     const leadDistributionMatch=path.match(/^\/api\/pipelines\/([^/]+)\/lead-distribution$/);
-    if(leadDistributionMatch) return handleLeadDistribution(request,env,{json,requireAdmin},decodeURIComponent(leadDistributionMatch[1]));
+    if (leadDistributionMatch) {
+      const pid = decodeURIComponent(leadDistributionMatch[1]);
+      const guard = await requireAdmin(request, env);
+      if (guard.error) return json({error: guard.error},guard.status,request);
+      if (!canUsePipeline(guard.me, pid)) return json({error:'Нет доступа к этой воронке'},403,request);
+      return handleLeadDistribution(request,env,{json,requireAdmin:async()=>guard},pid);
+    }
     if (path.startsWith('/api/wa/stage-groups/')) return handleStageGroups(request,env,{json,requireAuthFlexible,resolveCanonicalUser,dealAccessSql});
 
     if(path.startsWith('/api/astana/'))return handleAstanaAdmissions(request,env,{json,requireAuthFlexible,resolveCanonicalUser,rowToCamel,auditLog,logStageEvent});

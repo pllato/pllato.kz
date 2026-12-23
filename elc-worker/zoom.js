@@ -497,10 +497,11 @@ export async function handleZoomRequest(request, env, deps) {
     if (auth.error) return json({error:auth.error},auth.status,request);
     const me = await resolveCanonicalUser(env,auth.claims);
     const admin = me.role === 'admin';
+    const allPipelines = admin && me.orgPerms?.isDirector === true && me.orgPerms.pipelineIds === null;
     if(path==='/demo-tasks'){await deps.ensureQualRecordingsTable(env);const result=await transcriptDemoTasks(request,env,{me,dealAccessSql,canEditRecord});return json(await result.json(),result.status,request);}
     if (path === '/status') return json({configured:!!(env.ZOOM_CLIENT_ID && env.ZOOM_CLIENT_SECRET),connected:!!await get(env,'tokens'),admin,trashAfterCopy:env.ZOOM_TRASH_AFTER_COPY==='true',archivePolicy:'indefinite'},200,request);
     if(path==='/transfer-audit' && ['GET','POST'].includes(request.method)) {
-      if(!admin)throw fail('Проверка архива доступна администратору',403);
+      if(!allPipelines)throw fail('Проверка архива доступна администратору',403);
       if(request.method==='POST') {
         await env.DB.prepare("UPDATE zoom_files SET retry_at=NULL WHERE status='pending' AND deleted_at IS NULL").run();
         await put(env,'last_scan','0');
@@ -574,21 +575,21 @@ export async function handleZoomRequest(request, env, deps) {
       const body=await request.json();
       const ids=Array.isArray(body.ids)?[...new Set(body.ids.filter(x=>typeof x==='string'))].slice(0,100):[];
       if(!ids.length)return json({deals:[]},200,request);
-      const access=dealAccessSql(me), placeholders=ids.map(()=>'?').join(',');
+      const access=dealAccessSql(me);
       const {results}=await env.DB.prepare(`SELECT deal_id,COUNT(*) AS files,
         SUM(CASE WHEN status='stored' AND extension IN ('MP4','WEBM') THEN 1 ELSE 0 END) AS videos,
         SUM(CASE WHEN status='stored' AND kind LIKE '%transcript%' THEN 1 ELSE 0 END) AS transcripts,
         SUM(CASE WHEN status='processing' THEN 1 ELSE 0 END) AS processing
         FROM zoom_files WHERE status IN ('stored','processing') AND deal_id IN
-        (SELECT id FROM deals WHERE id IN (${placeholders})${access.where}) GROUP BY deal_id`).bind(...ids,...access.params).all();
+        (SELECT id FROM deals WHERE id IN (SELECT value FROM json_each(?))${access.where}) GROUP BY deal_id`).bind(JSON.stringify(ids),...access.params).all();
       return json({deals:results},200,request);
     }
     if (path === '/archive' && request.method === 'GET') {
       const access=dealAccessSql(me);
       const q=(url.searchParams.get('q')||'').trim().slice(0,150);
       const page=Math.max(1,Math.min(100000,parseInt(url.searchParams.get('page')||'1',10)||1));
-      const params=admin?[]:[...access.params];
-      const visible=admin?'1=1':`f.deal_id IN (SELECT id FROM deals WHERE 1=1${access.where})`;
+      const params=allPipelines?[]:[...access.params];
+      const visible=allPipelines?'1=1':`f.deal_id IN (SELECT id FROM deals WHERE 1=1${access.where})`;
       const search=q?" AND (instr(lower(f.topic),lower(?))>0 OR instr(lower(d.title),lower(?))>0 OR instr(f.meeting_id,?)>0 OR instr(f.recording_start,?)>0)":'';
       if(q)params.push(q,q,q,q);
       const source=`FROM zoom_files f LEFT JOIN deals d ON d.id=f.deal_id WHERE f.deleted_at IS NULL AND ${visible}${search}`;
