@@ -144,7 +144,7 @@ for (const [period, edge] of Object.entries({
   assert.equal(call.url, 'https://uniqbook.kz/api/crm/traffic?since=' + buckets[0].startMs);
   assert.equal(call.headers.Authorization, 'Bearer ' + hash);
   assert.equal(call.method, 'GET');
-  assert.equal(call.redirect, 'error');
+  assert.equal(call.redirect, 'manual');
   assert.ok(call.signal instanceof AbortSignal);
   assert.equal(data.series[7].startMs, start);
   assert.deepEqual(data, { ok: true, period, trackingSince, series: Array.from(buckets, (b, i) => ({
@@ -175,6 +175,7 @@ test('upstream errors and invalid aggregates fail closed without leaking data or
   for (const upstream of [
     () => { throw new Error(hash); },
     () => new Response(hash, { status: 503 }),
+    () => Response.redirect('https://example.invalid/', 302),
     () => new Response('bad JSON'),
     ...[{ ...valid, ok: false }, { ...valid, trackingSince: null }, { ...valid, trackingSince: now + 1 },
       { ...valid, hours: [row, row] }, { ...valid, hours: {} },

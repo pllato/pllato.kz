@@ -221,7 +221,7 @@ test('retry cron posts only a derived bearer to the fixed site, with no redirect
   assert.equal(mocked.mock.callCount(), 1)
   const [url, init] = mocked.mock.calls[0].arguments
   assert.equal(url, 'https://uniqbook.kz/api/crm/retry')
-  assert.equal(init.redirect, 'error')
+  assert.equal(init.redirect, 'manual')
   assert.equal(init.method, 'POST')
   assert.equal(init.body, undefined)
   assert.equal(init.headers.Authorization, 'Bearer ' + derived)
@@ -237,6 +237,7 @@ test('retry cron does not reveal remote errors or accept false successes', async
   for (const mock of [
     async () => { throw new Error(token) },
     async () => new Response(token, {status:503}),
+    async () => Response.redirect('https://example.invalid/', 307),
     async () => new Response(token),
     async () => Response.json({ok:false})
   ]) {
