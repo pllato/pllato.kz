@@ -5,11 +5,11 @@ import vm from 'node:vm';
 import {DatabaseSync} from 'node:sqlite';
 const app=fs.readFileSync(new URL('../app.html',import.meta.url),'utf8');
 function extract(source,name){const start=source.indexOf('function '+name+'(');return source.slice(start,source.indexOf('\n}',start)+2);}
-for(const name of ['financeChartSvg','pxChartSvg'])test(name+' expands for overflow and moves configured guide with its label',()=>{
- const c=vm.createContext({advertisingChart:()=>false,MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>100,pxBinding:()=>({max:100}),FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),pxValue:(_,v)=>String(v),financePointComments:()=>[]});
+for(const name of ['financeChartSvg','uniqbookChartSvg'])test(name+' expands for overflow and moves configured guide with its label',()=>{
+ const c=vm.createContext({advertisingChart:()=>false,MANAGER_CHARTS:{},CHART_EFFECTIVE_ACCESS:{},financeChartScale:()=>100,ubNumber:String,FINANCE_CHART_META:{inquiries:{color:'blue',title:'Test'}},mEsc:String,financeValue:(_,v)=>String(v),financePointComments:()=>[]});
  vm.runInContext(extract(app,name),c);
  const series=[{value:50,label:'one',start:1,end:2},{value:200,label:'two',start:2,end:3,partial:true}];
- const svg=c[name](name==='financeChartSvg'?'inquiries':{key:'inquiries',title:'Test',color:'blue'},series);
+ const svg=c[name](name==='financeChartSvg'?'inquiries':{key:'visits',title:'Test',color:'blue',max:100},series);
  assert.match(svg,/y1="342(?:\.0)?"[^>]*y2="342(?:\.0)?"/);
  assert.match(svg,/y="304(?:\.0)?"[^>]*>Максимум шкалы: 100/);
  assert.match(svg,/cy="480\.0"/);

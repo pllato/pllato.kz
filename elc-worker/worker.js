@@ -9843,6 +9843,82 @@ async function handleChartsConfigPut(request, env) {
   await env.DB.prepare("INSERT INTO kv (k, v) VALUES ('dashboard:charts', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(saved)).run();
   return json({ ok: true, charts }, 200, request);
 }
+// Все границы графиков приходятся на целый час UTC, кроме конца текущего месяца.
+function uniqbookTrafficSeries(data, buckets) {
+  const hourMs = 3600000;
+  const now = Date.now();
+  const since = buckets[0].startMs;
+  const tracking = data?.trackingSince;
+  if (data?.ok !== true || !Array.isArray(data.hours)
+      || data.hours.length > Math.floor((now - since) / hourMs) + 1
+      || (tracking === null ? data.hours.length > 0
+        : !Number.isSafeInteger(tracking) || tracking < 0 || tracking > now)) return null;
+
+  const series = buckets.map(({ label, partial, startMs, endMs }) => {
+    // До запуска счётчика нет измерений. После запуска отсутствие визитов означает ноль.
+    const initial = tracking !== null && (tracking < endMs || partial && tracking === endMs) ? 0 : null;
+    return { label, partial, startMs, endMs, value: initial, views: initial };
+  });
+  const seen = new Set();
+  for (const row of data.hours) {
+    const { hour, visits, views } = row || {};
+    if (!Number.isSafeInteger(hour) || hour % hourMs || hour < since || hour > now
+        || hour + hourMs <= tracking || seen.has(hour)
+        || !Number.isSafeInteger(visits) || visits < 0
+        || !Number.isSafeInteger(views) || views < 0) return null;
+    seen.add(hour);
+    const point = series.find(b => hour >= b.startMs && hour < b.endMs);
+    if (!point) continue; // Запрос мог пересечь границу периода.
+    point.value += visits;
+    point.views += views;
+    if (!Number.isSafeInteger(point.value) || !Number.isSafeInteger(point.views)) return null;
+  }
+  return series;
+}
+
+async function handleUniqbookTraffic(request, env) {
+  const reply = (data, status = 200) => {
+    const response = json(data, status, request);
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
+  };
+  const auth = await requireAuth(request, env);
+  if (auth.error) return reply({ error: auth.error }, auth.status);
+  const me = await resolveCanonicalUser(env, auth.claims);
+  const pipeline = 'pipeline_uniqbook';
+  if (!canUsePipeline(me, pipeline) || !await env.DB.prepare(
+    'SELECT id FROM pipelines WHERE id = ? AND is_active = 1'
+  ).bind(pipeline).first()) return reply({ error: 'Нет доступа к этой воронке' }, 403);
+
+  const params = new URL(request.url).searchParams;
+  const period = params.get('period') ?? 'day';
+  if ([...params.keys()].some(key => !['period', 'points', 'access'].includes(key) || params.getAll(key).length !== 1)
+      || !['day', 'week', 'month'].includes(period) || (params.get('points') ?? '8') !== '8'
+      || (params.has('access') && params.get('access') !== '1')) {
+    return reply({ error: 'Некорректные параметры графика' }, 400);
+  }
+  if (params.has('access')) return reply({ ok: true });
+
+  const buckets = buildChartBuckets(period, 8);
+  const unavailable = () => reply({ error: 'Статистика Uniqbook временно недоступна' }, 502);
+  try {
+    const config = await env.DB.prepare('SELECT retry_hash FROM uniqbook_bridge_config WHERE id=?').bind(1).first();
+    if (typeof config?.retry_hash !== 'string' || !/^[a-f0-9]{64}$/.test(config.retry_hash)) return unavailable();
+    const token = await sha256Hex('traffic:' + config.retry_hash);
+    const response = await fetch('https://uniqbook.kz/api/crm/traffic?since=' + buckets[0].startMs, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+    });
+    if (!response.ok) return unavailable();
+    const data = await response.json();
+    const series = uniqbookTrafficSeries(data, buckets);
+    if (!series) return unavailable();
+    return reply({ ok: true, period, trackingSince: data.trackingSince, series });
+  } catch {
+    return unavailable();
+  }
+}
+
 async function handleChartsSeries(request, env) {
   const auth = await requireAuth(request, env);
   if (auth.error) return json({ error: auth.error }, auth.status, request);
@@ -13693,6 +13769,9 @@ export default {
     }
     if (path === "/api/charts/series" && request.method === "GET") {
       return handleChartsSeries(request, env);
+    }
+    if (path === "/api/charts/uniqbook-traffic" && request.method === "GET") {
+      return handleUniqbookTraffic(request, env);
     }
     if (path === "/api/charts/pllato-ad-spend" && request.method === "GET") {
       return handlePllatoAdSpend(request, env);

@@ -525,7 +525,7 @@ body {
 #cwTip .th{margin-top:7px;font-size:10.5px;color:var(--text-3)}
 @media (max-width:720px){#cwTip{display:none}}
 
-/* ===== Рабочие пространства: Pllato и Pixel English ===== */
+/* ===== Рабочие пространства: Pllato и Uniqbook ===== */
 .ws-bar { display:flex; gap:4px; align-items:flex-end; margin:0 0 22px; border-bottom:1px solid var(--line); }
 .ws-tab {
   position:relative; padding:11px 20px 13px; margin-bottom:-1px;
@@ -537,21 +537,31 @@ body {
 .ws-tab.on { color:var(--text); border-bottom-color:var(--bronze); }
 .ws-tab .ws-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--bronze); margin-right:8px; vertical-align:1px; opacity:0; transition:.14s; }
 .ws-tab.on .ws-dot { opacity:1; }
-.px-block { margin:0 0 26px; }
-.px-crm-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 12px; }
-.px-crm-head h2 { margin:0; font-size:19px; font-weight:800; letter-spacing:-.02em; color:var(--text); }
-.px-crm-head p { margin:3px 0 0; font-size:12.5px; color:var(--text-2); }
-.px-crm-frame { position:relative; border:1px solid var(--line-2); border-radius:var(--r-lg); overflow:hidden; background:var(--surface); box-shadow:var(--shadow-sm); }
-.px-crm-frame iframe { display:block; width:100%; height:720px; border:0; }
-.px-crm-frame .px-frame-msg { padding:44px 22px; text-align:center; color:var(--text-3); font-size:13px; }
-.px-open-btn { border:1px solid var(--line-2); border-radius:9px; background:var(--surface); color:var(--bronze-deep); font:800 12px/1 inherit; padding:9px 13px; cursor:pointer; white-space:nowrap; }
-.px-open-btn:hover { border-color:var(--bronze); background:var(--bronze-tint); }
-.px-empty { padding:20px 22px; border:1px dashed var(--line); border-radius:var(--r-lg); background:var(--surface); color:var(--text-2); font-size:13px; line-height:1.6; }
-.px-stage-pick { display:grid; gap:9px; }
-.px-stage-pick label { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--text-3); }
-.px-stage-pick select, .px-stage-pick input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--line-2); border-radius:9px; font:inherit; font-size:13px; background:var(--surface); color:var(--text); }
-.px-hint { font-size:11.5px; color:var(--text-3); line-height:1.5; }
-.fc-card.px-unbound .fc-plot { opacity:.45; }
+.ws-tab[hidden], #ws-uniqbook[hidden] { display:none; }
+.ub-title { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+.ub-title a { text-decoration:none; }
+#ubCharts { max-width:1020px; }
+#ubCharts .fc-period-switch button { font-family:inherit; font-size:12px; font-weight:700; min-height:32px; }
+.ub-body { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.ub-body .fc-grid.fc-aligned-grid { grid-auto-columns:100%; min-width:0; }
+.ub-history { min-width:0; align-self:start; padding:6px 4px; color:var(--text-2); font-size:13px; }
+.ub-history table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.ub-history th,.ub-history td { padding:10px 4px; text-align:right; border-bottom:1px solid var(--line-2); }
+.ub-history th { font-weight:600; }
+.ub-history tr > :first-child { text-align:left; }
+.ub-history tbody tr:first-child > * { font-weight:800; color:var(--text); background:var(--bronze-tint); }
+.ub-history p { margin-top:12px; font-size:12px; line-height:1.5; }
+.ub-history .ub-updated { color:var(--text-3); }
+.ub-period-value { color:var(--text); font-size:23px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ub-card .fc-manager-legend { justify-content:space-between; max-height:none; overflow:visible; }
+.ub-card .fc-labels .ub-missing { opacity:.55; }
+@media (max-width:760px) {
+  .ub-body { grid-template-columns:minmax(0,1fr); gap:0; }
+  #ubCharts .fc-head { flex-wrap:wrap; }
+  #ubCharts .fc-period-switch button, #ubCharts .fc-access, .ub-title a { min-height:42px; }
+  #ubCharts .fc-card-actions .fc-access { width:42px; }
+  .ub-history { padding:6px 0; }
+}
 .ptab {
   display:inline-flex; align-items:center; gap:6px;
   padding:8px 14px; border-radius:9px;
@@ -1618,7 +1628,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
     <!-- Рабочие пространства: у каждого проекта свой набор вкладок ниже. -->
     <div class="ws-bar" id="wsBar" role="tablist" aria-label="Проекты">
       <button class="ws-tab on" type="button" role="tab" data-ws="pllato" aria-selected="true" onclick="switchWorkspace('pllato')"><span class="ws-dot"></span>Pllato</button>
-      <button class="ws-tab" type="button" role="tab" data-ws="pixel" aria-selected="false" onclick="switchWorkspace('pixel')"><span class="ws-dot"></span>Pixel English</button>
+      <button class="ws-tab" type="button" role="tab" data-ws="uniqbook" aria-controls="ws-uniqbook" hidden aria-selected="false" onclick="switchWorkspace('uniqbook')"><span class="ws-dot"></span>Uniqbook</button>
     </div>
 
     <div id="ws-pllato">
@@ -7102,38 +7112,13 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 
     </div><!-- /#ws-pllato -->
 
-    <!-- ===== Рабочее пространство Pixel English ===== -->
-    <div id="ws-pixel" hidden>
-      <div class="welcome">
-        <h1>Pixel English</h1>
-        <p>Воронка проекта, показатели по неделям и найм персонала.</p>
+    <!-- ===== Рабочее пространство Uniqbook ===== -->
+    <div id="ws-uniqbook" hidden>
+      <div class="welcome ub-title">
+        <h1>Uniqbook</h1>
+        <a class="ptab" href="team.html?page=deals&amp;pipeline=pipeline_uniqbook" target="_blank" rel="noopener">Открыть воронку ↗</a>
       </div>
-
-      <div class="project-tabs" id="pxTabs">
-        <button class="ptab on" type="button" data-px="main" onclick="switchPixelTab('main')">Главная</button>
-        <button class="ptab" type="button" data-px="hr" onclick="switchPixelTab('hr')">Найм и направление персонала</button>
-      </div>
-
-      <section id="px-main">
-        <div class="finance-charts px-block" id="pxCharts"></div>
-
-        <div class="px-block">
-          <div class="px-crm-head">
-            <div>
-              <h2>CRM · воронка Pixel English</h2>
-              <p>Живой канбан из общей CRM: сделки, стадии и суммы те же, что в «Панели команды».</p>
-            </div>
-            <button class="px-open-btn" type="button" onclick="openPixelCrm()">Открыть в полном окне ↗</button>
-          </div>
-          <div class="px-crm-frame" id="pxCrmFrame">
-            <div class="px-frame-msg">Загружаю воронку…</div>
-          </div>
-        </div>
-      </section>
-
-      <section id="px-hr" hidden>
-        <div class="px-block" id="pxHrSlot"></div>
-      </section>
+      <section id="ubCharts" class="finance-charts" aria-label="Посещаемость uniqbook.kz"></section>
     </div>
 
   </div>
@@ -12023,341 +12008,195 @@ async function loadTodayCalendar(){
   CAL_TIMER=setTimeout(loadTodayCalendar,CAL_ERROR?60000:10*60000);
 }
 
-/* ===== Рабочее пространство Pixel English =====
-   Проект живёт в общей CRM: воронка, стадии и сделки — те же, что в «Панели
-   команды». Здесь только показатели по этой воронке и встроенный канбан.
-   Каждый показатель привязывается к стадии воронки: серия = сколько сделок
-   вошло в стадию за период (для денег — сумма сделок). Привязки задаёт
-   администратор, они общие для всей команды. */
-const PX_WORKER='https://pllato-elc-worker.uurraa.workers.dev';
-const PX_PIPELINE_NAME='Pixel English';
-const PX_METRICS=[
-  { key:'inquiries', title:'Количество новых обращений',          color:'#373d8d', fallback:'__new__' },
-  { key:'trial',     title:'Количество людей на Пробном уроке',   color:'#0891b2' },
-  { key:'starts',    title:'Количество новых стартов',            color:'#4f46e5' },
-  { key:'restarts',  title:'Количество перестартов',              color:'#7c3aed' },
-  { key:'cash',      title:'Количество денег в кассе',            color:'#16a34a', money:true },
-  { key:'lessons',   title:'Количество проведённых занятий',      color:'#d97706' },
-];
+/* ===== Рабочее пространство Uniqbook ===== */
+const UB_STATS_URL='https://pllato-elc-worker.uurraa.workers.dev/api/charts/uniqbook-traffic?';
 let ACTIVE_WORKSPACE='pllato';
-let PX_TAB='main';
-let PX_PIPELINE=null;
-let PX_BINDINGS={};
-let PX_PERIOD='week';
-let PX_SERIES={};
-let PX_REQUEST=0;
-let PX_META_LOADED=false;
-let PX_META_READY=false;
-let PX_CRM_MOUNTED=false;
+let ubSession=null, ubAccessRequest=0, ubDataRequest=0, ubChosen=null;
+let ubPeriod='day', ubMetric='value', ubData=null;
+const ubTab=()=>document.querySelector('#wsBar [data-ws="uniqbook"]');
+const ubNumber=value=>value==null?'—':value.toLocaleString('ru-RU');
+const ubDate=(ms,options)=>new Date(ms).toLocaleString('ru-RU',{timeZone:'Asia/Almaty',...options});
 
-function pxMetric(key){ return PX_METRICS.find(item=>item.key===key)||PX_METRICS[0]; }
-function pxBinding(key){
-  const saved=PX_BINDINGS[key]||{};
-  return { stage:String(saved.stage||pxMetric(key).fallback||''), max:Math.max(0,Number(saved.max)||0) };
-}
-function pxCanConfigure(){ return !!CURRENT?.isAdmin; }
-function pxStageName(stage){
-  if(!stage) return 'Стадия не выбрана';
-  if(stage==='__new__') return 'Новые сделки воронки';
-  const found=(PX_PIPELINE?.stages||[]).find(item=>item.id===stage);
-  return found?found.name:stage;
-}
-function pxValue(metric,value){
-  return metric.money ? cashChartValue(value)+' ₸' : String(Math.round(Number(value)||0));
-}
-
-function switchWorkspace(workspace){
-  ACTIVE_WORKSPACE = workspace==='pixel' ? 'pixel' : 'pllato';
+function selectWorkspace(name){
+  const open=name==='uniqbook' && ubSession && ubSession===getSession()?.token;
+  ACTIVE_WORKSPACE=open?'uniqbook':'pllato';
   document.querySelectorAll('#wsBar .ws-tab').forEach(button=>{
     const on=button.dataset.ws===ACTIVE_WORKSPACE;
     button.classList.toggle('on',on);
     button.setAttribute('aria-selected',String(on));
   });
-  const pllato=document.getElementById('ws-pllato');
-  const pixel=document.getElementById('ws-pixel');
-  if(pllato) pllato.hidden = ACTIVE_WORKSPACE!=='pllato';
-  if(pixel) pixel.hidden = ACTIVE_WORKSPACE!=='pixel';
-  try{ sessionStorage.setItem('pllato_workspace',ACTIVE_WORKSPACE); }catch(e){}
-  if(ACTIVE_WORKSPACE==='pixel') initPixelWorkspace();
+  document.getElementById('ws-pllato').hidden=!!open;
+  document.getElementById('ws-uniqbook').hidden=!open;
+  if(open) return refreshUniqbook();
+  ubDataRequest++;
+  document.querySelector('.fc-fullscreen:has(.ub-card)')?.close();
 }
-function restoreWorkspace(){
-  let requested='';
-  try{ requested=new URLSearchParams(location.search).get('ws')||''; }catch(e){}
-  if(!requested){ try{ requested=sessionStorage.getItem('pllato_workspace')||''; }catch(e){} }
-  try{ sessionStorage.removeItem('pllato_workspace_old'); localStorage.removeItem('pllato_workspace'); }catch(e){}
-  try{ PX_TAB=localStorage.getItem('pllato_workspace_px_tab')==='hr'?'hr':'main'; }catch(e){}
-  switchWorkspace(requested==='pixel'?'pixel':'pllato');
+function switchWorkspace(name){
+  if(name==='uniqbook' && (!ubSession || ubSession!==getSession()?.token)) return;
+  ubChosen=name;
+  try{
+    sessionStorage.setItem('pllato_workspace',name);
+    const url=new URL(location.href);
+    if(name==='uniqbook') url.searchParams.set('ws',name);
+    else url.searchParams.delete('ws');
+    history.replaceState(history.state,'',url);
+  }catch{}
+  return selectWorkspace(name);
 }
-function switchPixelTab(tab){
-  PX_TAB = tab==='hr' ? 'hr' : 'main';
-  document.querySelectorAll('#pxTabs .ptab').forEach(button=>button.classList.toggle('on',button.dataset.px===PX_TAB));
-  const main=document.getElementById('px-main');
-  const hr=document.getElementById('px-hr');
-  if(main) main.hidden = PX_TAB!=='main';
-  if(hr) hr.hidden = PX_TAB!=='hr';
-  try{ localStorage.setItem('pllato_workspace_px_tab',PX_TAB); }catch(e){}
-  if(PX_TAB==='main') mountPixelCrm(); else renderPixelHr();
+function hideUniqbook(){
+  ubSession=null;
+  ubData=null;
+  ubTab().hidden=true;
+  if(ACTIVE_WORKSPACE==='uniqbook') selectWorkspace('pllato');
+  document.getElementById('ubCharts').replaceChildren();
 }
-
-async function initPixelWorkspace(){
-  renderPixelCharts();
-  switchPixelTab(PX_TAB);
-  if(PX_META_LOADED) return;
-  PX_META_LOADED=true;
-  try{ await loadPixelPipeline(); }catch(e){ console.warn('воронка Pixel English:',e); }
-  try{ await loadPixelBindings(); }catch(e){ console.warn('привязки графиков Pixel English:',e); }
-  // Канбан монтируем только после того, как узнали id воронки: ссылка по id
-  // переживает переименование воронки в CRM, ссылка по названию — нет.
-  PX_META_READY=true;
-  renderPixelCharts();
-  if(PX_TAB==='main') mountPixelCrm();
-  loadPixelSeries();
+function ubFetch(query,token){
+  return fetch(UB_STATS_URL+query,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(15000)});
 }
-
-async function loadPixelPipeline(){
+// Both cached and refreshed profiles call this hook. Only the server may grant access.
+async function restoreWorkspace(){
   const token=getSession()?.token;
-  if(!token) throw new Error('Сессия App не найдена');
-  const response=await fetch(`${PX_WORKER}/api/rtdb/pipelines.json?auth=${encodeURIComponent(token)}`,{cache:'no-store'});
-  if(!response.ok) throw new Error('Воронки не загрузились ('+response.status+')');
-  const data=await response.json();
-  const found=Object.entries(data||{})
-    .map(([id,value])=>({...(value||{}),id:(value&&value.id)||id}))
-    .find(item=>String(item.name||'').trim().toLowerCase()===PX_PIPELINE_NAME.toLowerCase());
-  if(!found){ PX_PIPELINE=null; return; }
-  PX_PIPELINE={
-    id:found.id,
-    name:found.name,
-    stages:Object.entries(found.stages||{})
-      .map(([id,value])=>({ id:(value&&value.statusId)||id, name:(value&&value.name)||id, sort:Number(value&&value.sort)||0 }))
-      .sort((a,b)=>a.sort-b.sort),
-  };
-}
-async function loadPixelBindings(){
-  const data=await apiFetch('/store/pull',{method:'POST',body:{collections:['portal_settings'],limitPerCollection:50}});
-  const items=Array.isArray(data?.collections?.portal_settings)?data.collections.portal_settings:[];
-  const row=items.find(item=>item?.id==='pixel_charts');
-  PX_BINDINGS = (row && row.charts && typeof row.charts==='object') ? row.charts : {};
-}
-async function savePixelBindings(){
-  await apiFetch('/store/push',{method:'POST',body:{ops:[{type:'upsert',collection:'portal_settings',item:{
-    id:'pixel_charts', charts:PX_BINDINGS, updatedAt:Date.now(), updatedBy:CURRENT?.email||''
-  }}]}});
-}
-
-async function loadPixelSeries(){
-  if(!PX_PIPELINE) return;
-  const token=getSession()?.token;
+  const request=++ubAccessRequest;
+  if(!token || token!==ubSession) hideUniqbook();
   if(!token) return;
-  const requestId=++PX_REQUEST;
-  const results={};
-  await Promise.all(PX_METRICS.map(async metric=>{
-    const binding=pxBinding(metric.key);
-    if(!binding.stage){ results[metric.key]={unbound:true}; return; }
-    try{
-      const params=new URLSearchParams({pipeline:PX_PIPELINE.id,stage:binding.stage,period:PX_PERIOD,points:'8'});
-      if(metric.money) params.set('metric','sum');
-      const response=await fetch(`${PX_WORKER}/api/charts/series?${params.toString()}`,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.ok) throw new Error(data.error||('Ошибка '+response.status));
-      // Денежный график требует суммовой метрики. Если сервер её ещё не умеет,
-      // показываем это прямо на карточке, а не выдаём количество сделок за сумму.
-      if(metric.money && data.metric!=='sum'){
-        results[metric.key]={error:'CRM пока отдаёт только количество сделок. Сумма появится после обновления сервера.'};
-        return;
-      }
-      results[metric.key]={series:Array.isArray(data.series)?data.series:[]};
-    }catch(error){
-      results[metric.key]={error:error.message||String(error)};
-    }
-  }));
-  if(requestId!==PX_REQUEST) return;
-  PX_SERIES=results;
-  renderPixelCharts();
-}
-function setPixelChartPeriod(period){
-  if(!FINANCE_CHART_PERIOD_META[period] || period===PX_PERIOD) return;
-  PX_PERIOD=period;
-  PX_SERIES={};
-  renderPixelCharts();
-  loadPixelSeries();
+  let allowed=false;
+  try{
+    const response=await ubFetch('access=1',token);
+    allowed=response.ok && (await response.json()).ok===true;
+  }catch{}
+  if(request!==ubAccessRequest) return;
+  if(!allowed || token!==getSession()?.token) return hideUniqbook();
+  ubSession=token;
+  ubTab().hidden=false;
+  let requested=new URLSearchParams(location.search).get('ws');
+  try{ requested ||= sessionStorage.getItem('pllato_workspace'); }catch{}
+  requested=ubChosen || requested;
+  if((requested==='uniqbook'||requested==='pixel') && ACTIVE_WORKSPACE!=='uniqbook') return selectWorkspace('uniqbook');
 }
 
-function pxChartsHeader(){
-  const meta=FINANCE_CHART_PERIOD_META[PX_PERIOD]||FINANCE_CHART_PERIOD_META.week;
-  const periods=Object.entries(FINANCE_CHART_PERIOD_META)
-    .map(([key,item])=>`<button type="button" class="${key===PX_PERIOD?'active':''}" onclick="setPixelChartPeriod('${key}')" aria-pressed="${key===PX_PERIOD}">${item.label}</button>`)
-    .join('');
-  return `<div class="fc-head"><div><h2>${meta.heading}</h2><p>${meta.description}</p></div>
-    <div class="fc-head-actions"><div class="fc-period-switch" role="group" aria-label="Масштаб графиков">${periods}</div></div></div>`;
+function setUniqbookPeriod(period){
+  if(!Object.hasOwn(FINANCE_CHART_PERIOD_META,period) || period===ubPeriod) return;
+  ubPeriod=period;
+  ubData=null;
+  return refreshUniqbook();
 }
-function pxChartSvg(metric,series){
+function setUniqbookMetric(key){
+  ubMetric=key==='views'?'views':'value';
+  if(ubData) renderUniqbook();
+}
+async function refreshUniqbook(){
+  if(ACTIVE_WORKSPACE!=='uniqbook') return;
+  const token=getSession()?.token;
+  if(!token || token!==ubSession) return hideUniqbook();
+  const request=++ubDataRequest;
+  if(!ubData) renderUniqbook('Загружаем статистику…');
+  try{
+    const response=await ubFetch('period='+ubPeriod+'&points=8',token);
+    if(request!==ubDataRequest) return;
+    if([401,403].includes(response.status)) return hideUniqbook();
+    if(!response.ok) throw Error();
+    const result=await response.json();
+    if(request!==ubDataRequest) return;
+    if(!result.ok || result.period!==ubPeriod || result.series?.length!==8) throw Error();
+    if(token!==getSession()?.token) return hideUniqbook();
+    ubData={...result,updatedAt:Date.now()};
+    renderUniqbook();
+  }catch{
+    if(request!==ubDataRequest) return;
+    ubData=null;
+    renderUniqbook('Не удалось обновить статистику. Нажмите «Обновить».');
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && ACTIVE_WORKSPACE==='uniqbook') refreshUniqbook();
+});
+setInterval(()=>{
+  if(document.visibilityState==='visible' && ACTIVE_WORKSPACE==='uniqbook') refreshUniqbook();
+},60000);
+
+function uniqbookChartSvg(metric,series){
   const count=series.length||1, vw=count*100, vh=650, top=66, bottom=32;
-  const binding=pxBinding(metric.key);
   const autoMax=Math.max(1,...series.map(point=>Number(point.value)||0));
-  const guide=Math.max(1,Number(binding.max)||autoMax);
+  const guide=Math.max(1,Number(metric.max)||autoMax);
   const max=Math.max(guide,autoMax);
   const x=i=>(i+.5)*100;
   const y=value=>top+(1-Math.min(1,(Number(value)||0)/max))*(vh-top-bottom);
-  const completed=series.map((point,i)=>point.partial?null:`${x(i)},${y(point.value).toFixed(1)}`).filter(Boolean).join(' ');
+  const completed=series.map((point,i)=>point.partial||point.value==null?null:`${x(i)},${y(point.value).toFixed(1)}`).filter(Boolean).join(' ');
   const dots=series.map((point,i)=>{
-    const title=`${point.label}: ${metric.money?fmtT(point.value):point.value}${point.partial?' · текущий период':''}`;
+    if(point.value==null) return "";
+    const title=`${point.label}: ${ubNumber(point.value)}${point.partial?' · текущий период':''}`;
     return `<g data-chart-series="${mEsc(metric.key)}"><circle cx="${x(i)}" cy="${y(point.value).toFixed(1)}" r="19" fill="transparent"><title>${mEsc(title)}</title></circle>
-      <circle cx="${x(i)}" cy="${y(point.value).toFixed(1)}" r="4.5" fill="${point.partial?'var(--surface)':metric.color}" stroke="${metric.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      ${Number(point.value)!==0?`<text x="${x(i)}" y="${Math.max(10,y(point.value)-14).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="20" font-weight="700">${mEsc(pxValue(metric,point.value))}</text>`:''}</g>`;
+      <circle cx="${x(i)}" cy="${y(point.value).toFixed(1)}" r="6" fill="${point.partial?'var(--surface)':metric.color}" stroke="${metric.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      ${point.value!==0||point.partial?`<text x="${x(i)}" y="${Math.max(10,y(point.value)-17).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="23" font-weight="700">${mEsc(ubNumber(point.value))}</text>`:''}</g>`;
   }).join('');
   return `<svg viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" aria-label="${mEsc(metric.title)}">
     <line x1="0" y1="${y(guide)}" x2="${vw}" y2="${y(guide)}" stroke="var(--line-2)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-    <text x="${vw-8}" y="${y(guide)-38}" text-anchor="end" fill="var(--text-3)" font-size="18" font-weight="700">${mEsc('Максимум шкалы: '+pxValue(metric,guide))}</text>
+    <text x="${vw-8}" y="${y(guide)-38}" text-anchor="end" fill="var(--text-3)" font-size="18" font-weight="700">${mEsc('Максимум шкалы: '+ubNumber(guide))}</text>
     <line x1="0" y1="${vh-bottom}" x2="${vw}" y2="${vh-bottom}" stroke="var(--line-2)" vector-effect="non-scaling-stroke"/>
     <polyline class="fc-series-line fc-series-primary" data-chart-series="${mEsc(metric.key)}" points="${completed}" fill="none" stroke="${metric.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <polyline class="fc-series-hit" data-chart-series="${mEsc(metric.key)}" points="${completed}"/>
     ${dots}</svg>`;
 }
-function pxChartCard(metric){
-  const state=PX_SERIES[metric.key]||{};
-  const binding=pxBinding(metric.key);
-  const periodMeta=FINANCE_CHART_PERIOD_META[PX_PERIOD]||FINANCE_CHART_PERIOD_META.week;
-  const settings=pxCanConfigure()?`<button class="fc-access" onclick="openPixelChartSettings('${metric.key}')">Настройки</button>`:'';
-  let plot;
-  if(!binding.stage) plot='<div class="fc-unavailable">Стадия воронки не выбрана.<br>Укажите её в «Настройках» — график начнёт считаться.</div>';
-  else if(state.error) plot=`<div class="fc-unavailable">${mEsc(state.error)}</div>`;
-  else if(!Array.isArray(state.series)) plot='<div class="fc-unavailable">Загружаю данные…</div>';
-  else plot=pxChartSvg(metric,state.series);
-  const labels=Array.isArray(state.series)?state.series.map(point=>`<span>${mEsc(point.label)}</span>`).join(''):'';
-  return `<article class="fc-card${binding.stage?'':' px-unbound'}">
-    <div class="fc-card-head"><div><div class="fc-card-title">${mEsc(metric.title)}</div>
-      <div class="fc-card-sub">${mEsc(pxStageName(binding.stage))} · ${mEsc(periodMeta.suffix)}</div></div><div class="fc-card-actions">${chartFullscreenButton()}${settings}</div></div>
-    <div class="fc-plot">${plot}</div>
-    <div class="fc-labels">${labels}</div>
-  </article>`;
-}
-function renderPixelCharts(){
-  const el=document.getElementById('pxCharts');
-  if(!el) return;
-  if(PX_META_LOADED && !PX_PIPELINE){
-    el.innerHTML=pxChartsHeader()+`<div class="px-empty">Воронка «${mEsc(PX_PIPELINE_NAME)}» не найдена в CRM или к ней нет доступа.
-      Создайте воронку с таким названием в СРМ — показатели подхватятся автоматически.</div>`;
-    return;
-  }
-  el.innerHTML=pxChartsHeader()+`<div class="fc-grid">${PX_METRICS.map(pxChartCard).join('')}</div>`;
-}
 
-function openPixelChartSettings(key){
-  if(!pxCanConfigure()) return;
-  const metric=pxMetric(key);
-  const binding=pxBinding(key);
-  const stages=PX_PIPELINE?.stages||[];
-  const options=['<option value="">— не выбрана —</option>',
-    `<option value="__new__"${binding.stage==='__new__'?' selected':''}>Новые сделки воронки</option>`]
-    .concat(stages.map(stage=>`<option value="${mEsc(stage.id)}"${binding.stage===stage.id?' selected':''}>${mEsc(stage.name)}</option>`))
-    .join('');
-  const overlay=document.createElement('div');
-  overlay.id='pixelChartSettingsOverlay';
-  overlay.className='money-ovl show';
-  overlay.addEventListener('click',event=>{ if(event.target===overlay) overlay.remove(); });
-  overlay.innerHTML=`<div class="money-modal" style="max-width:520px">
-    <div class="mm-h"><h3>${mEsc(metric.title)}</h3><span class="mm-x" data-px-close>✕</span></div>
-    <div class="mm-b"><div class="px-stage-pick">
-      <div><label for="pxStageSelect">Стадия воронки «${mEsc(PX_PIPELINE_NAME)}»</label>
-        <select id="pxStageSelect">${options}</select></div>
-      <p class="px-hint">${metric.money
-        ? 'График считает сумму сделок, попавших в эту стадию за период.'
-        : 'График считает, сколько сделок вошло в эту стадию за период.'}
-        Для «Новых сделок воронки» берётся дата создания сделки.</p>
-      <div><label for="pxMaxInput">Максимум шкалы (0 — по данным)</label>
-        <input id="pxMaxInput" type="number" min="0" step="1" value="${binding.max||0}"></div>
-    </div></div>
-    <div class="mm-f"><button data-px-close>Отмена</button>
-      <button style="background:var(--navy);color:#fff" data-px-save>Сохранить</button></div>
-  </div>`;
-  overlay.querySelectorAll('[data-px-close]').forEach(button=>button.addEventListener('click',()=>overlay.remove()));
-  overlay.querySelector('[data-px-save]')?.addEventListener('click',()=>savePixelChartSettings(key));
-  document.body.appendChild(overlay);
-}
-async function savePixelChartSettings(key){
-  const overlay=document.getElementById('pixelChartSettingsOverlay');
-  const saveButton=overlay?.querySelector('[data-px-save]');
-  if(!overlay||!saveButton) return;
-  saveButton.disabled=true;
-  saveButton.textContent='Сохраняем…';
-  const stage=String(overlay.querySelector('#pxStageSelect')?.value||'');
-  const max=Math.max(0,parseInt(overlay.querySelector('#pxMaxInput')?.value,10)||0);
-  const previous=PX_BINDINGS[key];
-  PX_BINDINGS={...PX_BINDINGS,[key]:{stage,max}};
-  try{
-    await savePixelBindings();
-    overlay.remove();
-    PX_SERIES={...PX_SERIES,[key]:{}};
-    renderPixelCharts();
-    loadPixelSeries();
-  }catch(error){
-    if(previous===undefined) delete PX_BINDINGS[key]; else PX_BINDINGS[key]=previous;
-    saveButton.disabled=false;
-    saveButton.textContent='Сохранить';
-    alert('Не удалось сохранить настройку графика: '+(error.message||error));
-  }
-}
-
-function pixelCrmUrl(){
-  return `team.html?page=deals&pipeline=${encodeURIComponent(PX_PIPELINE?.id||PX_PIPELINE_NAME)}`;
-}
-function mountPixelCrm(){
-  const box=document.getElementById('pxCrmFrame');
-  if(!box||PX_CRM_MOUNTED||!PX_META_READY) return;
-  PX_CRM_MOUNTED=true;
-  const frame=document.createElement('iframe');
-  frame.src=pixelCrmUrl();
-  frame.title='CRM · воронка Pixel English';
-  frame.loading='lazy';
-  box.innerHTML='';
-  box.appendChild(frame);
-}
-function openPixelCrm(){ window.open(pixelCrmUrl(),'_blank','noopener'); }
-
-function renderPixelHr(){
-  const slot=document.getElementById('pxHrSlot');
-  if(!slot||slot.dataset.ready==='1') return;
-  slot.dataset.ready='1';
-  const stages=[
-    ['Этап 1 — анализ личности · 12–15 минут','https://pllato.kz/test/'],
-    ['Этап 2 — способности и логика','https://pllato.kz/app/hr/?stage=aptitude&tests=aptitude'],
-    ['Этап 3 — мотивация и ценности','https://pllato.kz/app/hr/?stage=values&tests=values'],
-  ];
-  slot.innerHTML=`
-    <div class="px-crm-head"><div>
-      <h2>Найм и направление персонала</h2>
-      <p>Кандидаты Pixel English проходят те же этапы отбора, что и команда Pllato: тесты, разбор результатов, тренажёры после выхода.</p>
-    </div></div>
-    <div class="px-empty" style="border-style:solid;margin-bottom:16px">
-      <b>Ссылки для кандидата</b> — отправляются в чат, авторизация не нужна.
-      ${stages.map(([label,url])=>`<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line-2);margin-top:9px">
-        <div style="flex:1;min-width:220px">
-          <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;font-weight:700">${mEsc(label)}</div>
-          <code style="font-size:12.5px;color:var(--text);overflow-wrap:anywhere">${mEsc(url)}</code>
+function renderUniqbook(message=''){
+  const box=document.getElementById('ubCharts');
+  const focusAction=document.activeElement?.closest?.('#ubCharts button')?.getAttribute('onclick');
+  const meta=FINANCE_CHART_PERIOD_META[ubPeriod];
+  const periods=Object.entries(FINANCE_CHART_PERIOD_META).map(([key,item])=>
+    `<button type="button" class="${key===ubPeriod?'active':''}" onclick="setUniqbookPeriod('${key}')" aria-pressed="${key===ubPeriod}">${item.label}</button>`).join('');
+  const metric=ubMetric==='views'
+    ? {key:'views',title:'Просмотры страниц',color:'#373d8d'}
+    : {key:'visits',title:'Визиты на сайт',color:'#16a34a'};
+  const series=(ubData?.series||[]).map(point=>({...point,value:point[ubMetric]}));
+  const rows=(ubData?.series||[]).filter(point=>point.value!=null).reverse();
+  const current={day:'Сегодня',week:'Текущая неделя',month:'Текущий месяц'}[ubPeriod];
+  const history=rows.map(point=>{
+    const label=point.partial?current:ubDate(point.startMs,ubPeriod==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'short'});
+    const range=ubPeriod==='week'&&!point.partial?' – '+ubDate(point.endMs,{day:'numeric',month:'short'}):'';
+    return `<tr><th scope="row">${mEsc(label+range)}</th><td>${ubNumber(point.value)}</td><td>${ubNumber(point.views)}</td></tr>`;
+  }).join('');
+  const status=message||'Здесь появится первый визит на uniqbook.kz';
+  const plot=rows.length?uniqbookChartSvg(metric,series):`<div class="fc-unavailable">${mEsc(status)}</div>`;
+  const labels=series.map(point=>{
+    const label=ubPeriod==='month'?point.label.slice(3):point.label;
+    return `<span class="${point.value==null?'ub-missing':''}">${mEsc(label)}</span>`;
+  }).join('');
+  const started=ubData?.trackingSince?ubDate(ubData.trackingSince,{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const updated=ubData?ubDate(ubData.updatedAt,{hour:'2-digit',minute:'2-digit'}):'';
+  box.innerHTML=`<div class="fc-head"><div><h2>${meta.heading}</h2><p>${meta.description}</p></div>
+    <div class="fc-head-actions"><div class="fc-period-switch" role="group" aria-label="Масштаб графика">${periods}</div>
+      <button class="fc-access" type="button" onclick="refreshUniqbook()">Обновить</button></div></div>
+    <div class="ub-body">
+      <div class="fc-grid fc-aligned-grid">
+        <article class="fc-card ub-card">
+          <div class="fc-card-head"><div><div class="fc-card-title">${metric.title}</div><div class="fc-card-sub">uniqbook.kz · ${meta.suffix}</div></div>
+            <div class="fc-card-actions">${rows.length?chartFullscreenButton():''}</div></div>
+          <div class="fc-manager-legend"><span>${current}</span><strong class="ub-period-value">${ubNumber(series.at(-1)?.value)}</strong></div>
+          <div class="fc-plot">${plot}</div><div class="fc-labels">${labels}</div>
+        </article>
+      </div>
+      <div class="ub-history">
+        <div class="fc-period-switch" role="group" aria-label="Показатель графика">
+          <button type="button" class="${ubMetric==='value'?'active':''}" aria-pressed="${ubMetric==='value'}" onclick="setUniqbookMetric('value')" ${!rows.length?'disabled':''}>Визиты</button>
+          <button type="button" class="${ubMetric==='views'?'active':''}" aria-pressed="${ubMetric==='views'}" onclick="setUniqbookMetric('views')" ${!rows.length?'disabled':''}>Просмотры</button>
         </div>
-        <button class="px-open-btn" type="button" onclick="copyPixelHrLink(this,'${mEsc(url)}')">Копировать</button>
-      </div>`).join('')}
-    </div>
-    <div class="tools-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
-      ${[
-        ['Панель найма','app/hr/admin.html','Кандидаты, результаты тестов, сравнение и решение по каждому.'],
-        ['Тренажёр лид-менеджера','app/sdr-training.html','Первые встречи: терминология, скрипт квалификации, симулятор CRM.'],
-        ['Тренажёр клоузера','app/closer-training.html','Первый зум по паттерну: семь этапов, эталонное видео, тренировки, симулятор, постановочный зум.'],
-      ].map(([title,href,text])=>`<a class="tool-card" href="${href}" style="position:relative">
-        <h3>${mEsc(title)}</h3><p>${mEsc(text)}</p><span class="tool-cta">Открыть →</span></a>`).join('')}
-    </div>
-    <p class="px-hint" style="margin-top:14px">Кандидаты и результаты пока общие для всех проектов. Разделение по проектам добавим, когда появится первая вакансия Pixel English.</p>`;
-}
-function copyPixelHrLink(button,url){
-  navigator.clipboard.writeText(url).then(()=>{
-    const original=button.textContent;
-    button.textContent='Скопировано ✓';
-    setTimeout(()=>{ button.textContent=original; },1500);
-  }).catch(()=>alert(url));
+        ${history?`<table aria-label="Посещаемость сайта"><thead><tr><th>Период</th><th>Визиты</th><th>Просмотры</th></tr></thead><tbody>${history}</tbody></table>`:''}
+        <p>Новый визит начинается после 30 минут без переходов. Один визит может включать несколько просмотров страниц.</p>
+        ${started?`<p>Считаем с ${mEsc(started)} по Алматы.</p>`:''}
+        ${updated?`<p class="ub-updated">Обновлено в ${mEsc(updated)} · Данные обновляются каждую минуту</p>`:''}
+      </div>
+    </div>`;
+  if(focusAction) Array.from(box.querySelectorAll('button')).find(button=>button.getAttribute('onclick')===focusAction)?.focus({preventScroll:true});
+  const expanded=document.querySelector('.fc-fullscreen .ub-card');
+  if(expanded){
+    for(const selector of ['.fc-plot','.fc-labels','.fc-manager-legend']){
+      expanded.querySelector(selector).innerHTML=box.querySelector(selector).innerHTML;
+    }
+  }
 }
 
 // модуль → выносим обработчики inline onclick в global-скоуп
-Object.assign(window, { toggleTaskChronology, openTaskAssignee, openTaskProjectCard, linkFinanceTaskProject, startFinanceTaskDrag, financeTaskGripKey, reorderFinanceWeekTask, openSocialDay, saveSocialDay, openSocialAccess, saveSocialAccess, setMoneyTitle, setReceivedPay, setPlanField, setPlanMode, addPlanStage, delPlanStage, openChartFullscreen, renderTodayCalendar, loadTodayCalendar, scheduleTodayCalendar, switchWorkspace, switchPixelTab, setPixelChartPeriod, openPixelChartSettings, savePixelChartSettings, openPixelCrm, copyPixelHrLink, openMoneyModal, closeMoney, openMoneySummaryDetails, closeMoneySummaryDetails, setMoneyCur, setMoneyDeal, addMoneyPay, delMoneyPay, setPaymentPlanDate, resetPaymentPlanDates, openPaymentPlanSource, editRate, openFinancePointDetails, openFinanceCommentEditor, saveFinanceComment, deleteFinanceComment, openFinanceWeekTaskEditor, saveFinanceWeekTask, toggleFinanceWeekTaskStar, toggleFinanceWeekTask, moveFinanceWeekTaskForward, carryFinanceWeekTaskToCurrent, toggleFinanceWeekTaskHistory, selectFinanceWeekTaskHistory, deleteFinanceWeekTask, openFinanceAccess, saveFinanceAccess, toggleFinanceCharts, setFinanceChartPeriod, renderFinanceCharts, setLeadAnalyticsPeriod, applyLeadAnalyticsCustomPeriod, renderLeadAnalytics, openLeadAnalyticsExternalAccess, copyLeadAnalyticsExternalLink, addLeadAnalyticsExternalViewer, removeLeadAnalyticsExternalViewer, configureSalesQuickLink, saveSalesQuickLink, renderSalesQuickLink, copySalesQuickLink, toggleProjectComplete, filterProjects, toggleDateFilters, setProjectDateFilters, resetProjectDateFilters });
+Object.assign(window, { toggleTaskChronology, openTaskAssignee, openTaskProjectCard, linkFinanceTaskProject, startFinanceTaskDrag, financeTaskGripKey, reorderFinanceWeekTask, openSocialDay, saveSocialDay, openSocialAccess, saveSocialAccess, setMoneyTitle, setReceivedPay, setPlanField, setPlanMode, addPlanStage, delPlanStage, openChartFullscreen, renderTodayCalendar, loadTodayCalendar, scheduleTodayCalendar, switchWorkspace, setUniqbookPeriod, setUniqbookMetric, refreshUniqbook, openMoneyModal, closeMoney, openMoneySummaryDetails, closeMoneySummaryDetails, setMoneyCur, setMoneyDeal, addMoneyPay, delMoneyPay, setPaymentPlanDate, resetPaymentPlanDates, openPaymentPlanSource, editRate, openFinancePointDetails, openFinanceCommentEditor, saveFinanceComment, deleteFinanceComment, openFinanceWeekTaskEditor, saveFinanceWeekTask, toggleFinanceWeekTaskStar, toggleFinanceWeekTask, moveFinanceWeekTaskForward, carryFinanceWeekTaskToCurrent, toggleFinanceWeekTaskHistory, selectFinanceWeekTaskHistory, deleteFinanceWeekTask, openFinanceAccess, saveFinanceAccess, toggleFinanceCharts, setFinanceChartPeriod, renderFinanceCharts, setLeadAnalyticsPeriod, applyLeadAnalyticsCustomPeriod, renderLeadAnalytics, openLeadAnalyticsExternalAccess, copyLeadAnalyticsExternalLink, addLeadAnalyticsExternalViewer, removeLeadAnalyticsExternalViewer, configureSalesQuickLink, saveSalesQuickLink, renderSalesQuickLink, copySalesQuickLink, toggleProjectComplete, filterProjects, toggleDateFilters, setProjectDateFilters, resetProjectDateFilters });
 
 function projectInTab(card,tab){
   if(tab==='fav')return FAVS.has(card.dataset.appId);

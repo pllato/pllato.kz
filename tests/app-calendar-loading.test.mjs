@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../app.html',import.meta.url),'utf8');
-const source=html.slice(html.indexOf("const CAL_WORKER="),html.indexOf('/* ===== Рабочее пространство Pixel'));
+const source=html.slice(html.indexOf("const CAL_WORKER="),html.indexOf('/* ===== Рабочее пространство Uniqbook'));
 function setup(){
   const writes=[],timers=[];
   const ctx=vm.createContext({console:{warn(){}},CURRENT:{isAdmin:true,email:'test'},getSession:()=>({token:'test'}),Date,Map,Set,AbortController,URLSearchParams,
