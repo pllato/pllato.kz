@@ -26,6 +26,7 @@ const sig = (lbl, name, short) => [para(lbl, { bold: true, after: 40, align: D.A
 const kids = [];
 for (const b of B) {
   if (b.t === 'title') { kids.push(para(b.x, { hd: D.HeadingLevel.TITLE, bold: true, size: 30, align: D.AlignmentType.CENTER, after: 40 }), para(b.y, { bold: true, size: 22, align: D.AlignmentType.CENTER, after: 40 }), para(b.z, { size: 20, color: '4A5560', align: D.AlignmentType.CENTER, after: 200 })); }
+  else if (b.t === 'to') { b.x.forEach((x, i) => kids.push(para(x, { bold: i === 0, align: D.AlignmentType.LEFT, indent: { left: 5200 }, after: i === b.x.length - 1 ? 240 : 0 }))); }
   else if (b.t === 'place') { kids.push(two([para(b.l, { align: D.AlignmentType.LEFT, after: 0 })], [para(b.r, { align: D.AlignmentType.RIGHT, after: 0 })])); kids.push(para('', { after: 120 })); }
   else if (b.t === 'h') kids.push(para(b.x, { hd: D.HeadingLevel.HEADING_1, bold: true, size: 22, before: 180, after: 100, align: D.AlignmentType.LEFT, keepNext: true }));
   else if (b.t === 'sub') kids.push(para(b.x, { bold: true, before: 60, align: D.AlignmentType.LEFT, keepNext: true }));
@@ -57,6 +58,7 @@ const thtml = b => { const isR = i => b.head[i] && /Сумма|Доля|Стои
 const sigh = (lbl, name, short) => `<div><div class="sl">${lbl}</div><div>${esc(name)}</div><div class="ln">_______________ / ${esc(short)} /</div><div class="mp">М.П.</div></div>`;
 for (const b of B) {
   if (b.t === 'title') ht.push(`<h1>${b.x}</h1><div class="h1b">${b.y}</div><div class="h1c">${b.z}</div>`);
+  else if (b.t === 'to') ht.push(`<div style="margin:0 0 6mm 54%">${b.x.map((x, i) => i ? `<div>${x}</div>` : `<div><b>${x}</b></div>`).join('')}</div>`);
   else if (b.t === 'place') ht.push(`<div class="place"><span>${b.l}</span><span>${b.r}</span></div>`);
   else if (b.t === 'h') ht.push(`<h2>${b.x}</h2>`);
   else if (b.t === 'sub') ht.push(`<h3>${b.x}</h3>`);
