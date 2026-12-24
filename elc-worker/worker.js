@@ -7913,6 +7913,7 @@ async function handleWaUpload(request, env) {
 }
 
 async function handleWaFileServe(request, env, r2Key) {
+  if (r2Key.startsWith('wa-meta-inbox/')) return new Response('not found', { status: 404 });
   if (!env.FILES) return new Response('R2 not configured', { status: 500 });
   const obj = await env.FILES.get(r2Key);
   if (!obj) return new Response('not found', { status: 404 });
@@ -13486,7 +13487,8 @@ export default {
       return handleCfSchemaDelete(request, env, cfItemMatch[1], cfItemMatch[2]);
     }
 
-    if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: (env, body) => ingestMetaInbox(env, body, createPllatoMetaInboundDeal) });
+    const waitForInboxMedia = promise => ctx.waitUntil(promise);
+    if (path.startsWith('/api/wa/meta-test/')) return handleMetaTest(request, env, { requireAdmin, json, onAuthenticatedEvent: (env, body) => ingestMetaInbox(env, body, createPllatoMetaInboundDeal, waitForInboxMedia) });
     if (path === '/api/wa/incoming' && request.method === 'GET') {
       const auth = await requireAuthFlexible(request, env);
       if (auth.error) return json({error:auth.error}, auth.status, request);
@@ -13499,7 +13501,7 @@ export default {
       response.headers.set('Cache-Control', 'private, no-store');
       return response;
     }
-    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json, onInbound: createPllatoMetaInboundDeal, onCreateDeal: createPllatoMetaInboundDeal });
+    if (path.startsWith('/api/wa/meta-inbox/')) return handleMetaInbox(request, env, { requireAdmin, json, corsHeaders, waitUntil: waitForInboxMedia, onInbound: createPllatoMetaInboundDeal, onCreateDeal: createPllatoMetaInboundDeal });
     const dealMeta = path.match(/^\/api\/wa\/meta-deal\/([a-zA-Z0-9_-]+)\/(messages|templates|send)$/);
     if (dealMeta && request.method === (dealMeta[2] === 'send' ? 'POST' : 'GET')) {
       return handleDealMetaConversation(request, env, dealMeta[1], dealMeta[2]);

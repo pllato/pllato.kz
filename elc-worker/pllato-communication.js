@@ -20,6 +20,10 @@ const canonical = col => `CASE WHEN length(${phoneSql(col)})=11 AND substr(${pho
 export async function ensureCommunicationSchema(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS wa_meta_inbox_authors (id TEXT PRIMARY KEY, author TEXT NOT NULL)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS wa_meta_inbox_media (
+      message_id TEXT PRIMARY KEY, media_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
+      storage_id TEXT NOT NULL
+    )`),
     db.prepare('CREATE INDEX IF NOT EXISTS wa_inbox_calls_phone_ts ON wa_inbox_calls(phone,ts DESC)'),
     db.prepare('CREATE TABLE IF NOT EXISTS wa_pllato_inbox_handled (phone TEXT PRIMARY KEY, ts INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS wa_pllato_inbox_reads (uid TEXT NOT NULL, phone TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(uid,phone))'),
@@ -88,16 +92,18 @@ export async function communicationThread(db, phone, before, beforeId) {
   const inclusive=cursorId?bound+1:bound;
   const {results}=await db.prepare(`WITH events AS (
     SELECT 'meta:'||m.id AS id,m.ts,m.direction,m.text,'message' AS kind,'WhatsApp · 0317' AS channel,
-      d.status,a.author,NULL AS duration,NULL AS recording,NULL AS media,NULL AS media_kind
+      d.status,a.author,NULL AS duration,NULL AS recording,NULL AS media,attachment.kind AS media_kind,
+      attachment.name AS attachment_name
     FROM wa_meta_inbox_messages m LEFT JOIN wa_meta_inbox_delivery d ON d.id=m.id
-      LEFT JOIN wa_meta_inbox_authors a ON a.id=m.id WHERE m.phone=? AND m.ts<?
-    UNION ALL SELECT 'wa-call:'||id,ts,'in','Звонок WhatsApp','call','WhatsApp · 0317',CASE WHEN phase='ringing' AND ts<unixepoch('now')*1000-120000 THEN 'unresolved' ELSE phase END,NULL,NULL,NULL,NULL,NULL
+      LEFT JOIN wa_meta_inbox_authors a ON a.id=m.id LEFT JOIN wa_meta_inbox_media attachment ON attachment.message_id=m.id
+      WHERE m.phone=? AND m.ts<?
+    UNION ALL SELECT 'wa-call:'||id,ts,'in','Звонок WhatsApp','call','WhatsApp · 0317',CASE WHEN phase='ringing' AND ts<unixepoch('now')*1000-120000 THEN 'unresolved' ELSE phase END,NULL,NULL,NULL,NULL,NULL,NULL
       FROM wa_inbox_calls WHERE phone=? AND ts<?
     UNION ALL SELECT 'green:'||m.id,m.ts,m.direction,coalesce(m.text,m.caption,''),'message','WhatsApp · архив',NULL,
-      m.sender_name,NULL,NULL,m.media_url,m.media_kind FROM wa_chats w JOIN wa_messages m ON m.chat_id=w.id
+      m.sender_name,NULL,NULL,m.media_url,m.media_kind,NULL FROM wa_chats w JOIN wa_messages m ON m.chat_id=w.id
       WHERE w.instance_id=? AND w.is_group=0 AND w.phone IN (SELECT value FROM json_each(?)) AND m.ts<?
     UNION ALL SELECT 'sip:'||l.id,unixepoch(l.started_at)*1000,l.direction,'Звонок','call','IP-телефония',${callStatus('l')},
-      nullif(trim(coalesce(u.name,'')||' '||coalesce(u.last_name,'')),''),l.duration_sec,l.recording_url,NULL,NULL
+      nullif(trim(coalesce(u.name,'')||' '||coalesce(u.last_name,'')),''),l.duration_sec,l.recording_url,NULL,NULL,NULL
       FROM call_log l LEFT JOIN users u ON u.uid=l.caller_uid WHERE ${callScope('l')}
       AND ${canonical('l.phone')}=? AND l.started_at < ?
   ) SELECT * FROM events WHERE ts IS NOT NULL AND (ts<? OR (ts=? AND id<?)) ORDER BY ts DESC,id DESC LIMIT 201`)
@@ -108,6 +114,7 @@ export async function communicationThread(db, phone, before, beforeId) {
 export async function communicationRevision(db, uid) {
   const statements = [
     db.prepare('SELECT max(ts) AS latest,count(*) AS n FROM wa_meta_inbox_messages'),
+    db.prepare('SELECT count(*) AS n FROM wa_meta_inbox_media'),
     db.prepare(`SELECT max(ts) AS latest,count(*) AS n,sum(CASE phase WHEN 'ringing' THEN 1 WHEN 'connected' THEN 2 WHEN 'missed' THEN 3 ELSE 4 END) AS phases FROM wa_inbox_calls`),
     db.prepare('SELECT count(*) AS n,sum(rank) AS ranks FROM wa_meta_inbox_delivery'),
     db.prepare('SELECT max(last_message_at) AS latest,count(*) AS n FROM wa_chats WHERE instance_id=? AND is_group=0').bind(PLLATO_TECH_INSTANCE),

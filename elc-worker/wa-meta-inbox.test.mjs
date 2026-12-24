@@ -52,6 +52,19 @@ function fakeD1() {
   };
 }
 
+async function setupCommunicationTables(DB) {
+  for(const sql of [
+    'CREATE TABLE deals(id TEXT,pipeline_id TEXT,contact_id TEXT,archived INTEGER,closed INTEGER,bitrix_date_create TEXT)',
+    'CREATE INDEX idx_deals_contact ON deals(contact_id)',
+    'CREATE INDEX idx_deals_pipeline_stage ON deals(pipeline_id)',
+    'CREATE TABLE contacts(id TEXT,name TEXT,last_name TEXT,phones TEXT)',
+    'CREATE TABLE wa_chats(id TEXT,instance_id TEXT,phone TEXT,is_group INTEGER,last_message_at INTEGER,last_message_text TEXT,last_message_from TEXT)',
+    'CREATE TABLE wa_messages(id TEXT,chat_id TEXT,ts INTEGER,direction TEXT,text TEXT,caption TEXT,sender_name TEXT,media_url TEXT,media_kind TEXT)',
+    'CREATE TABLE call_log(id INTEGER,phone TEXT,started_at TEXT,direction TEXT,status TEXT,sip_line_id TEXT,deal_id TEXT,caller_uid TEXT,duration_sec INTEGER,recording_url TEXT,contact_id TEXT)',
+    'CREATE TABLE users(uid TEXT,name TEXT,last_name TEXT)'
+  ])await DB.prepare(sql).run();
+}
+
 function request(route, init) {
   return new Request('https://example.com/api/wa/meta-inbox/' + route, init);
 }
@@ -86,10 +99,60 @@ test('webhook authenticates before writing, deduplicates messages and keeps late
 });
 
 test('non-admin access is rejected before DB reads', async () => {
-  const response = await handleMetaInbox(request('chats'), envSecrets, {
-    ...allow, requireAdmin: async () => ({ error: 'forbidden', status: 403 }),
+  for (const route of ['chats', 'attachment?phone=' + phone + '&message=wamid.file']) {
+    const response = await handleMetaInbox(request(route), envSecrets, {
+      ...allow, requireAdmin: async () => ({ error: 'forbidden', status: 403 }),
+    });
+    assert.equal(response.status, 403);
+  }
+});
+
+test('a signed inbound document is archived and downloadable only through its own chat', async t => {
+  const objects = new Map();
+  const previous = globalThis.FixedLengthStream;
+  globalThis.FixedLengthStream = class extends TransformStream {
+    constructor() { super(); }
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = previous;
   });
-  assert.equal(response.status, 403);
+  const env = { ...envSecrets, DB: fakeD1(), FILES: {
+    head: async key => objects.has(key),
+    put: async (key, body) => objects.set(key, await new Response(body).arrayBuffer()),
+    get: async key => ({ body: objects.get(key), size: objects.get(key).byteLength }),
+  } };
+  await setupCommunicationTables(env.DB);
+  const graph = t.mock.method(globalThis, 'fetch', async (value, init) => {
+    const url = new URL(value);
+    assert.equal(init.headers.Authorization, 'Bearer test-access-token');
+    if (url.host === 'graph.facebook.com') {
+      assert.match(url.pathname, /\/12345$/);
+      assert.equal(url.searchParams.get('phone_number_id'), '1456458850891178');
+      return Response.json({url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/', file_size:5});
+    }
+    assert.equal(url.host, 'lookaside.fbsbx.com');
+    assert.equal(init.redirect, 'error');
+    return new Response('bytes');
+  });
+  const message = { id:'wamid.file', from:phone, timestamp:'1796630000', type:'document',
+    document:{id:'12345', filename:'Прайс.pdf', caption:'Наш прайс', mime_type:'application/pdf'} };
+  const background = [];
+  const options = {...allow, waitUntil:job=>background.push(job)};
+  assert.equal((await handleMetaInbox(eventRequest(payload([message])), env, options)).status, 200);
+  await Promise.all(background);
+  assert.equal(graph.mock.callCount(),2);
+  const item = (await (await handleMetaInbox(request('timeline?phone=' + phone),env,allow)).json()).items[0];
+  assert.equal(item.attachment_name,'Прайс.pdf');
+  assert.equal(item.text,'Наш прайс');
+  assert.equal(item.media_id,undefined);
+  const route = number => `attachment?phone=${number}&message=wamid.file`;
+  assert.equal((await handleMetaInbox(request(route('77010000000')),env,allow)).status,404);
+  const downloaded = await handleMetaInbox(request(route(phone)),env,allow);
+  assert.match(downloaded.headers.get('content-disposition'), /filename\*=UTF-8''%D0/);
+  assert.equal(downloaded.headers.get('cache-control'),'private, no-store');
+  assert.equal(await downloaded.text(),'bytes');
+  assert.equal(graph.mock.callCount(),2);
 });
 
 test('sending is disabled when there is no customer message in the last 24 hours', async () => {
@@ -208,16 +271,7 @@ test('Pllato feed scopes messages and phone calls, clears replies and handles la
 
 test('communication workspace isolates Pllato, includes missed and archived events and allows handling', async () => {
   const DB=fakeD1(), env={...envSecrets,DB};
-  for(const sql of [
-    'CREATE TABLE deals(id TEXT,pipeline_id TEXT,contact_id TEXT,archived INTEGER,closed INTEGER,bitrix_date_create TEXT)',
-    'CREATE INDEX idx_deals_contact ON deals(contact_id)',
-    'CREATE INDEX idx_deals_pipeline_stage ON deals(pipeline_id)',
-    'CREATE TABLE contacts(id TEXT,name TEXT,last_name TEXT,phones TEXT)',
-    'CREATE TABLE wa_chats(id TEXT,instance_id TEXT,phone TEXT,is_group INTEGER,last_message_at INTEGER,last_message_text TEXT,last_message_from TEXT)',
-    'CREATE TABLE wa_messages(id TEXT,chat_id TEXT,ts INTEGER,direction TEXT,text TEXT,caption TEXT,sender_name TEXT,media_url TEXT,media_kind TEXT)',
-    'CREATE TABLE call_log(id INTEGER,phone TEXT,started_at TEXT,direction TEXT,status TEXT,sip_line_id TEXT,deal_id TEXT,caller_uid TEXT,duration_sec INTEGER,recording_url TEXT,contact_id TEXT)',
-    'CREATE TABLE users(uid TEXT,name TEXT,last_name TEXT)'
-  ])await DB.prepare(sql).run();
+  await setupCommunicationTables(DB);
   const now=Date.now()-10000;
   await handleMetaInbox(eventRequest(payload([{id:'inbox-1',from:phone,timestamp:String(Math.floor(now/1000)),type:'text',text:{body:'Входящее'}}])),env,allow);
   await DB.prepare('INSERT INTO contacts VALUES(?,?,?,?)').bind('contact-1','Ирина','Клиент',JSON.stringify([{value:'+'+phone}])).run();
