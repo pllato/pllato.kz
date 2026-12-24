@@ -9384,7 +9384,8 @@ async function openTaskReminderLink(){const id=new URLSearchParams(location.sear
 const FINANCE_WEEK_TASK_HISTORY_OPEN = new Set();
 const RELEASE_TASK_SAVING = new Set();
 const FINANCE_WEEK_TASK_HISTORY_START = {};
-let FINANCE_CHART_RETRY_TIMER = null;
+let FINANCE_CHART_REFRESH_TIMER = null;
+let FINANCE_CHART_REFRESH_AT = 0;
 let LEAD_ANALYTICS_REQUEST = 0;
 let LEAD_ANALYTICS_FILTER = { mode:'week', from:'', to:'' };
 let LEAD_ANALYTICS_FILTER_OWNER = '';
@@ -9450,11 +9451,11 @@ async function loadFinanceChartComments(){
   FINANCE_CHART_COMMENTS=Array.isArray(data?.collections?.chart_comments)?data.collections.chart_comments:[];
   FINANCE_CHART_COMMENTS_LOADED=true;
 }
-async function loadFinanceWeekTasks(){
-  if(FINANCE_WEEK_TASKS_LOADED)return;
+async function loadFinanceWeekTasks({refresh=false}={}){
+  if(FINANCE_WEEK_TASKS_LOADED&&!refresh)return;
   if(FINANCE_WEEK_TASKS_PROMISE)return FINANCE_WEEK_TASKS_PROMISE;
   const owner=CURRENT?.email;
-  FINANCE_WEEK_TASKS=[];
+  if(!FINANCE_WEEK_TASKS_LOADED)FINANCE_WEEK_TASKS=[];
   FINANCE_WEEK_TASKS_ERROR=false;
   FINANCE_WEEK_TASKS_PROMISE=(async()=>{
     try{
@@ -10982,6 +10983,8 @@ function applyAppDemoChart(data){
   data.managerCharts=data.managerCharts||{};
   data.managerCharts.demos=[...new Set(records.map(r=>r.manager))].filter(email=>policy.managers==='all'||(policy.managers==='own'&&email===own)).map(email=>({email,name:managerName(email),series:base.map(p=>({...p,value:records.filter(r=>r.manager===email&&r.timestamp>=p.start&&r.timestamp<p.end).length}))}));
   if(policy.total===false)data.charts.demos=data.charts.demos.map(p=>({...p,value:null}));
+  data.cachedKinds=data.cachedKinds?.filter(kind=>kind!=='demos');
+  data.unavailableKinds=data.unavailableKinds?.filter(kind=>kind!=='demos');
 }
 function appDemoCorrectionForm(start,end,manager){
   const details=appDemoPointDetails(start,end,manager),item=appDemoAdjustment(start,end),delta=Number(item?.delta)||0;
@@ -11015,7 +11018,7 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
   let kinds=financeChartKinds(data);
   if(!kinds.length) return false;
   try{
-    await Promise.all([loadFinanceChartComments(),loadFinanceWeekTasks()]);
+    await Promise.all([loadFinanceChartComments(),loadFinanceWeekTasks({refresh:!cached})]);
     await syncDemoOrderFollowups();
     if(FINANCE_CHART_PERIOD==='week') await ensureInitialFinanceComment(data.charts?.inquiries);
   }catch(commentError){
@@ -11026,11 +11029,15 @@ async function paintFinanceCharts(el,data,{cached=false}={}){
   KEP_CHART_DATA=data.charts;
   kinds=financeChartKinds(data);
   await loadGlobalSalesQuickLink();
-  const hasFallback=(data.cachedKinds||[]).length>0 || (data.unavailableKinds||[]).length>0;
-  const status=cached || hasFallback
-    ? '<div class="fc-status"><span>'+(cached
+  const chartNames=kinds=>(kinds||[]).map(kind=>FINANCE_CHART_META[kind]?.title||kind).join(', ');
+  const fallbackStatus=[
+    data.cachedKinds?.length ? `Последние сохранённые данные · ${chartNames(data.cachedKinds)}.` : '',
+    data.unavailableKinds?.length ? `Временно недоступны · ${chartNames(data.unavailableKinds)}.` : ''
+  ].filter(Boolean).join(' ');
+  const status=cached || fallbackStatus
+    ? '<div class="fc-status"><span>'+mEsc(cached
         ? 'Показана последняя сохранённая статистика. Обновляю данные…'
-        : 'Часть источников временно недоступна. Все графики сохранены и обновятся автоматически.')
+        : fallbackStatus+' Повторю обновление автоматически.')
       +'</span><button type="button" onclick="renderFinanceCharts()">Обновить</button></div>'
     : '';
   const position=captureFinanceChartPosition(el);
@@ -11074,7 +11081,6 @@ async function renderFinanceCharts(){
   if(cached) await paintFinanceCharts(el,mergeFinanceChartData({},cached.data),{cached:true});
   else if(!el.querySelector('.fc-grid')) {el.innerHTML=financeChartsHeader()+'<div class="fc-empty">Загружаю статистику…</div>';applyFinanceChartsFold();}
   try{
-    FINANCE_WEEK_TASKS_LOADED=false;
     const data=await apiFetch(`/project-finance/charts?points=8&period=${FINANCE_CHART_PERIOD}`);
     const activityRequest=(async()=>{
       try{
@@ -11139,8 +11145,10 @@ async function renderFinanceCharts(){
     const completeData=mergeFinanceChartData(data,cached?.data);
     if(!financeChartKinds(completeData).length) throw new Error('Сервер не вернул данные графиков');
     saveFinanceChartCache(completeData);
-    clearTimeout(FINANCE_CHART_RETRY_TIMER);
     await paintFinanceCharts(el,completeData);
+    if(requestId!==FINANCE_CHART_REQUEST)return;
+    const hasFallback=completeData.cachedKinds?.length||completeData.unavailableKinds?.length;
+    scheduleFinanceChartRefresh(hasFallback?60000:5*60000);
   }catch(e){
     if(requestId!==FINANCE_CHART_REQUEST) return;
     console.error('finance charts:',e);
@@ -11149,13 +11157,18 @@ async function renderFinanceCharts(){
         +'<div class="fc-status"><span>Не удалось загрузить статистику. Графики автоматически появятся после восстановления связи.</span><button type="button" onclick="renderFinanceCharts()">Повторить</button></div>';
       applyFinanceChartsFold();
     }
-    clearTimeout(FINANCE_CHART_RETRY_TIMER);
-    FINANCE_CHART_RETRY_TIMER=setTimeout(()=>renderFinanceCharts(),60000);
+    scheduleFinanceChartRefresh(60000);
   }
+}
+function scheduleFinanceChartRefresh(delay){
+  clearTimeout(FINANCE_CHART_REFRESH_TIMER);
+  FINANCE_CHART_REFRESH_AT=Date.now()+delay;
+  FINANCE_CHART_REFRESH_TIMER=setTimeout(()=>renderFinanceCharts(),delay);
 }
 window.addEventListener('online',()=>renderFinanceCharts());
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible' && !document.querySelector('#financeCharts .fc-grid')) renderFinanceCharts();
+  if(document.visibilityState==='visible' &&
+    (!document.querySelector('#financeCharts .fc-grid')||(FINANCE_CHART_REFRESH_AT&&Date.now()>=FINANCE_CHART_REFRESH_AT))) renderFinanceCharts();
 });
 function financeDetailDate(timestamp){
   return new Intl.DateTimeFormat('ru-RU',{
@@ -11984,7 +11997,7 @@ async function loadTodayCalendar(){
   }
   CAL_LOADING=true;
   bindCalendarAgenda();
-  void loadFinanceWeekTasks().catch(()=>{});
+  void loadFinanceWeekTasks({refresh:true}).catch(()=>{});
   clearTimeout(CAL_TIMER);
   const cached=calReadCache();
   if(CAL_EVENTS===null && cached) CAL_EVENTS=cached;
