@@ -12,6 +12,7 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
   parent.classList.add('pllato-inbox');
   const style=document.createElement('style');
   style.textContent=`.pllato-inbox #chats-list{flex:0 0 min(360px,40%)!important}.pllato-inbox #chat-thread{min-width:0!important}.pi-bar{padding:12px;border-bottom:1px solid var(--b1);display:grid;gap:8px}.pi-bar input,.pi-bar select,.pi-compose textarea,.pi-compose select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--b1);border-radius:6px;color:var(--t1);background:var(--bg2);font:inherit}.pi-list{overflow:auto;flex:1;min-height:0}.pi-item{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--b1);padding:12px;color:var(--t1);background:transparent;cursor:pointer;font:inherit}.pi-item.pi-unread .pi-preview{font-weight:600;color:var(--t1)}.pi-item.pi-unread .pi-time{color:#15803d;font-weight:600}.pi-unread-badge{display:inline-flex;align-items:center;justify-content:center;background:#16834d;color:#fff;font-weight:700;font-size:11px;min-width:20px;height:20px;border-radius:12px;padding:0 5px;flex:0 0 auto}.pi-new-updates{display:block;width:100%;border:0;border-bottom:1px solid var(--b1);padding:7px;background:var(--acbg);color:var(--ac);font-weight:600;cursor:pointer}.pi-new-updates[hidden]{display:none}.pi-item:hover,.pi-item[aria-selected=true]{background:var(--acbg)}.pi-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pi-muted{color:var(--t3);font-size:11px}.pi-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}.pi-tag{font-size:11px;color:#b45309;font-weight:600}.pi-head{padding:12px 16px;border-bottom:1px solid var(--b1);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.pi-actions{display:flex;flex-wrap:wrap;gap:5px}.pi-history{flex:1;min-height:0;overflow:auto;padding:12px;background:var(--bg1)}.pi-event{width:fit-content;max-width:88%;margin:7px 0;padding:8px 12px;border-radius:8px;background:var(--bg2);border:1px solid var(--b1);overflow-wrap:anywhere}.pi-event.out{margin-left:auto;background:var(--acbg)}.pi-event.call{margin-inline:auto;text-align:center;background:var(--bg2);border:1px solid var(--b1)}.pi-event.missed{border-color:#d97706;color:#b45309}.pi-text{white-space:pre-wrap;margin:5px 0}.pi-compose{padding:9px 12px;border-top:1px solid var(--b1);display:grid;gap:7px}.pi-compose form{display:flex;align-items:end;gap:8px}.pi-compose textarea{resize:vertical;min-height:44px;max-height:140px}.pi-notice{font-size:12px;color:var(--t3);padding:0 12px}.pi-back{display:none}.pi-empty{margin:auto;text-align:center;color:var(--t3);padding:20px}.pi-history audio{max-width:100%}@media(max-width:760px){.pllato-inbox{height:calc(100dvh - 200px)!important;min-height:350px!important;gap:0!important}.pllato-inbox #chats-list{flex:1!important;width:100%}.pllato-inbox #chat-thread{display:none!important}.pllato-inbox.pi-open #chats-list{display:none!important}.pllato-inbox.pi-open #chat-thread{display:flex!important;width:100%}.pllato-inbox .pi-back{display:inline-block}}`;
+  style.textContent+='.pi-attachment{display:block;max-width:100%;margin:5px 0;white-space:normal;text-align:left;overflow-wrap:anywhere}.pi-attachment span{font-weight:400}';
   document.head.append(style);
   list.innerHTML=`<div class="pi-bar"><div class="pi-row"><strong>WhatsApp Pllato · 0317</strong><button class="btn btn-sm" data-switch>Другие линии</button></div><input data-search type="search" placeholder="Имя или телефон" aria-label="Поиск клиента"><select data-filter aria-label="Фильтр"><option value="all">Все клиенты</option><option value="withoutDeal">Исходящие без сделки</option><option value="unread">Непрочитанные</option><option value="unanswered">Ждут ответа</option><option value="missedPending">Пропущенные / без статуса</option><option value="failed">Ошибки доставки</option></select><div class="pi-row"><span class="pi-muted" data-count></span><button class="btn btn-sm" data-refresh>Обновить</button></div></div><button class="pi-new-updates" data-new hidden>↑ Новые события</button><div class="pi-list" data-list></div><div class="pi-bar pi-row" style="display:flex;border-top:1px solid var(--b1)"><button class="btn btn-sm" data-prev aria-label="Предыдущая страница">←</button><span class="pi-muted" data-page></span><button class="btn btn-sm" data-next aria-label="Следующая страница">→</button></div><div class="pi-notice" data-list-error role="status"></div>`;
   thread.innerHTML='<div class="pi-empty">Выберите клиента, чтобы увидеть историю общения.</div>';
@@ -24,6 +25,31 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
   async function api(path,body){
     const r=await fetch(`${baseUrl}/api/wa/meta-inbox/${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${await getToken()}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
     const data=await r.json(); if(!r.ok)throw Error(data.error||`HTTP ${r.status}`);return data;
+  }
+  async function downloadAttachment(button, phone){
+    const notice=thread.querySelector('[data-error]');
+    button.disabled=true;
+    notice.textContent='Скачиваем файл…';
+    try{
+      const params=new URLSearchParams({phone,message:button.dataset.attachment});
+      const response=await fetch(`${baseUrl}/api/wa/meta-inbox/attachment?${params}`,{
+        headers:{Authorization:`Bearer ${await getToken()}`},
+      });
+      if(!response.ok){
+        const data=await response.json().catch(()=>null);
+        throw Error(data?.error||'Не удалось скачать файл.');
+      }
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=button.dataset.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      notice.textContent='';
+    }catch(error){notice.textContent=error.message;}
+    finally{button.disabled=false;}
   }
   function drawList(){
     const view=items;
@@ -70,7 +96,11 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     for(const i of events){
       const d=time(i.ts).split(',')[0];if(d!==day){day=d;html.push(`<div class="pi-muted" style="text-align:center;margin:12px">${esc(day)}</div>`);}
       const call=i.kind==='call';const author=i.author||(i.direction==='in'?(selectedName||'Клиент'):'Pllato · автор не указан');
-      html.push(`<article class="pi-event ${call?'call':''} ${missed(i)?'missed':''} ${i.direction==='out'?'out':''}"><small class="pi-muted">${esc(i.channel)} · ${esc(author)}</small><div class="pi-text">${esc(call?`${i.direction==='in'?'Входящий':'Исходящий'} звонок · ${eventStatus(i)||'Статус неизвестен'}${i.duration?' · '+i.duration+' сек.':''}`:i.text||'Вложение')}</div>${validUrl(i.recording)?`<audio controls preload="none" src="${validUrl(i.recording)}"></audio>`:''}${validUrl(i.media)?`<a href="${validUrl(i.media)}" target="_blank" rel="noopener">Открыть вложение</a>`:''}<div class="pi-muted">${esc(time(i.ts))}${!call&&i.status?' · '+esc(STATUS[i.status]||i.status):''}</div></article>`);
+      const text=call?`${i.direction==='in'?'Входящий':'Исходящий'} звонок · ${eventStatus(i)||'Статус неизвестен'}${i.duration?' · '+i.duration+' сек.':''}`:i.text||'Вложение';
+      const attachment=i.attachment_name
+        ? `<button type="button" class="btn btn-sm pi-attachment" data-attachment="${esc(i.id.slice(5))}" data-filename="${esc(i.attachment_name)}">Скачать <span>${esc(i.attachment_name)}</span></button>`
+        : validUrl(i.media)?`<a href="${validUrl(i.media)}" target="_blank" rel="noopener">Открыть вложение</a>`:'';
+      html.push(`<article class="pi-event ${call?'call':''} ${missed(i)?'missed':''} ${i.direction==='out'?'out':''}"><small class="pi-muted">${esc(i.channel)} · ${esc(author)}</small>${text!==i.attachment_name?`<div class="pi-text">${esc(text)}</div>`:''}${validUrl(i.recording)?`<audio controls preload="none" src="${validUrl(i.recording)}"></audio>`:''}${attachment}<div class="pi-muted">${esc(time(i.ts))}${!call&&i.status?' · '+esc(STATUS[i.status]||i.status):''}</div></article>`);
     }
     if(el.querySelector('audio:not([paused])')&&Array.from(el.querySelectorAll('audio')).some(a=>!a.paused)&&scrollMode!=='older')return false;
     const content=(older?'<button class="btn btn-sm" data-older>Загрузить предыдущие события</button>':'')+html.join('');
@@ -109,6 +139,10 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     selected=phone;events=[];older=false;const item=items.find(i=>i.phone===phone);if(!item)return;selectedName=item.name||'';parent.classList.add('pi-open');drawList();
     thread.innerHTML=`<div class="pi-head"><div><button class="btn btn-sm pi-back" data-back>← Клиенты</button><strong>${esc(title(item))}</strong><div class="pi-muted">+${esc(phone)} · Алматы</div></div><div class="pi-actions">${item.deal_id?'<button class="btn btn-sm" data-deal>Сделка</button>':item.withoutDeal?'<button class="btn btn-sm btn-primary" data-deal>Создать сделку</button>':''}<button class="btn btn-sm" data-call>Позвонить</button><button class="btn btn-sm" data-handled>Обработано</button></div></div><div class="pi-history" data-history><div class="pi-empty">Загрузка истории…</div></div><div class="pi-compose"><div class="pi-muted" data-window></div><form data-form><textarea data-text rows="2" placeholder="Сообщение в WhatsApp · 0317" maxlength="4096" disabled></textarea><button class="btn btn-primary" data-send disabled>Отправить</button></form><div class="pi-actions"><button class="btn btn-sm" data-templates>Шаблоны WhatsApp</button></div><div data-template-box></div><div class="pi-notice" data-error role="status"></div></div>`;
     const find=s=>thread.querySelector(s);find('[data-history]').addEventListener('scroll',()=>void markVisibleRead());find('[data-text]').value=drafts.get(phone)||'';
+    find('[data-history]').addEventListener('click',event=>{
+      const button=event.target.closest('[data-attachment]');
+      if(button)void downloadAttachment(button,phone);
+    });
     find('[data-back]')?.addEventListener('click',()=>parent.classList.remove('pi-open'));
     find('[data-deal]')?.addEventListener('click',async e=>{
       const button=e.currentTarget;

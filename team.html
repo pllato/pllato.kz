@@ -22593,7 +22593,7 @@ async function openPllatoMetaInbox() {
   if (!list || !thread) return;
   stopWaChatsPolling();
   chatsState.waSelectedChatId = null;
-  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261221-6');
+  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261224-attachments');
   if (!list.isConnected || chatsState.tab !== 'whatsapp') return;
   chatsState.metaInboxDispose = mountMetaInbox({ list, thread, baseUrl: WORKER_BASE_URL,
     getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall,

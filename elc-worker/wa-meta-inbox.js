@@ -1,5 +1,6 @@
 import { metaGraph, validMetaSignature } from './wa-meta-test.js';
 import { communicationList, communicationThread, communicationRevision, ensureCommunicationSchema } from './pllato-communication.js';
+import { archiveInboxMedia, inboxMedia, inboxMediaDownload } from './wa-meta-inbox-media.js';
 
 const PHONE_ID = '1456458850891178';
 const WABA_ID = '4476428785970438';
@@ -79,16 +80,24 @@ export function inboxEvents(body, field = 'messages') {
     .map(change => change.value);
 }
 
-export async function ingestMetaInbox(env, body, onInbound) {
+export async function ingestMetaInbox(env, body, onInbound, waitUntil) {
   const db = env.DB;
   const changes = [];
   const inbound = new Map();
+  const attachments = new Set();
   for (const event of inboxEvents(body)) {
     for (const m of event.messages || []) {
       const ts = Number(m.timestamp) * 1000;
       if (!PHONE_PATTERN.test(m.from) || !m.id || !Number.isSafeInteger(ts) || ts <= 0) continue;
-      const text = m.type === 'text' ? m.text?.body : 'Получено сообщение с вложением';
+      const media = inboxMedia(m);
+      const text = m.type === 'text' ? m.text?.body : media ? media.caption || media.name : 'Получено сообщение с вложением';
       changes.push(saveMessage(db, m.id, m.from, 'in', String(text || '').slice(0, 4096), ts));
+      if (media) {
+        changes.push(db.prepare(`INSERT OR IGNORE INTO wa_meta_inbox_media
+          (message_id, media_id, kind, name, storage_id) VALUES (?, ?, ?, ?, ?)`)
+          .bind(m.id, media.id, media.kind, media.name, crypto.randomUUID()));
+        attachments.add(m.id);
+      }
       const prior = inbound.get(m.from);
       const name = event.contacts?.find(c=>c.wa_id===m.from)?.profile?.name;
       if (!prior || ts < prior.ts) inbound.set(m.from, {id:m.id,phone:m.from,ts,latestTs:Math.max(ts,prior?.latestTs || 0),name:name || prior?.name});
@@ -120,12 +129,27 @@ export async function ingestMetaInbox(env, body, onInbound) {
   for (let offset = 0; offset < changes.length; offset += 50) {
     await db.batch(changes.slice(offset, offset + 50));
   }
+  if (attachments.size && waitUntil && env.FILES && env.WA_META_INBOX_ACCESS_TOKEN) {
+    waitUntil((async () => {
+      const ids = [...attachments];
+      for (let offset = 0; offset < ids.length; offset += 3) {
+        await Promise.all(ids.slice(offset, offset + 3).map(async id => {
+          try {
+            const media = await db.prepare('SELECT media_id, storage_id FROM wa_meta_inbox_media WHERE message_id=?').bind(id).first();
+            if (media) await archiveInboxMedia(env, PHONE_ID, media);
+          } catch {
+            console.warn('WhatsApp 0317: media archive failed');
+          }
+        }));
+      }
+    })());
+  }
   if (onInbound) {
     for (const message of inbound.values()) await onInbound(env, message);
   }
 }
 
-export async function handleMetaInbox(request, env, { requireAdmin, json, onInbound, onCreateDeal }) {
+export async function handleMetaInbox(request, env, { requireAdmin, json, onInbound, onCreateDeal, waitUntil, corsHeaders }) {
   const url = new URL(request.url);
   const route = url.pathname.split('/').pop();
   if (route === 'webhook') {
@@ -150,12 +174,32 @@ export async function handleMetaInbox(request, env, { requireAdmin, json, onInbo
     let body;
     try { body = JSON.parse(new TextDecoder().decode(raw)); }
     catch { return new Response('Invalid JSON', { status: 400 }); }
-    await ingestMetaInbox(env, body, onInbound);
+    await ingestMetaInbox(env, body, onInbound, waitUntil);
     return new Response('EVENT_RECEIVED');
   }
 
   const guard = await requireAdmin(request, env);
   if (guard.error) return json({ error: guard.error }, guard.status, request);
+  if (route === 'attachment' && request.method === 'GET') {
+    const phone = url.searchParams.get('phone') || '';
+    const messageId = url.searchParams.get('message') || '';
+    if (!PHONE_PATTERN.test(phone) || !messageId || messageId.length > 400) {
+      return json({ error: 'Некорректный запрос вложения.' }, 400, request);
+    }
+    await ensureSchema(env.DB);
+    const media = await env.DB.prepare(`SELECT a.media_id, a.name, a.storage_id FROM wa_meta_inbox_media a
+      JOIN wa_meta_inbox_messages m ON m.id=a.message_id WHERE m.phone=? AND m.id=?`)
+      .bind(phone, messageId).first();
+    if (!media) return json({ error: 'Вложение не найдено в этом чате.' }, 404, request);
+    try {
+      const key = await archiveInboxMedia(env, PHONE_ID, media);
+      const object = await env.FILES.get(key);
+      if (!object) throw Error('Missing archived attachment');
+      return inboxMediaDownload(object, media.name, corsHeaders?.(request));
+    } catch {
+      return json({ error: 'Не удалось скачать файл. Попробуйте ещё раз или попросите клиента переслать вложение.' }, 502, request);
+    }
+  }
   const token = env.WA_META_INBOX_ACCESS_TOKEN;
   if (!token) return json({ error: 'Рабочий доступ WhatsApp ещё не настроен.' }, 503, request);
   if (['communication','timeline','handled','seen','revision','create-deal'].includes(route)) {
