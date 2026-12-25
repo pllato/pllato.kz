@@ -104,7 +104,7 @@ h('12. Техническое задание');
 tzBody(B, '12.');
 
 h('13. Реквизиты и подписи Сторон');
-B.push({ t: 'req', ex: [EX.name, 'БИН ' + EX.bin, 'Адрес: ' + EX.addr, 'ИИК ' + EX.iik, EX.bank + ' · БИК ' + EX.bik + ' · КБе ' + EX.kbe, 'Не является плательщиком НДС', 'Директор: ' + EX.who, 'Тел.: ' + EX.tel, EX.mail], cu: [CU.name, 'ИИН ' + CU.iin, 'Адрес: ' + CU.addr, 'ИИК ' + CU.iik + ' (KZT)', 'Банк: ' + CU.bank, 'БИК ' + CU.bik + ' · КБе ' + CU.kbe, 'Тел.: ' + CU.tel, 'E-mail: ' + CU.mail], exs: EX.short, cus: CU.short });
+B.push({ t: 'req', ex: [EX.name, 'БИН ' + EX.bin, 'Адрес: ' + EX.addr, 'ИИК ' + EX.iik, EX.bank + ' · БИК ' + EX.bik + ' · КБе ' + EX.kbe, 'Не является плательщиком НДС', 'Директор: ' + EX.who, 'Тел.: ' + EX.tel, EX.mail], cu: [CU.name, 'ИИН ' + CU.iin], exs: EX.short, cus: CU.short });
 
 pb();
 B.push({ t: 'apptitle', k: `Приложение № 1 к Договору № ${NUM} от ${DATE}`, x: 'График платежей и форма акта', y: 'Стоимость — 1 800 000 тенге, без НДС, индивидуальный график из четырёх платежей' });
