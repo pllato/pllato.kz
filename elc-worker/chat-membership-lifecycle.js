@@ -17,5 +17,10 @@ export function ensureActiveChatMemberships(env){
  return ready;
 }
 export async function isInactiveChatUser(env,uid){
- return !!await env.DB.prepare(`SELECT 1 FROM users WHERE uid=? AND uid IN (${inactiveIds})`).bind(uid).first();
+ return !!await env.DB.prepare(`SELECT 1 FROM users member WHERE member.uid=? AND (
+   member.active=0 OR (TRIM(COALESCE(member.email,''))<>'' AND EXISTS (
+     SELECT 1 FROM users inactive WHERE inactive.active=0
+       AND LOWER(TRIM(inactive.email))=LOWER(TRIM(member.email))
+   ))
+ )`).bind(uid).first();
 }
