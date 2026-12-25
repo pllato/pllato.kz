@@ -16,6 +16,7 @@ function setup(){
  const window={scrollX:0,scrollY:420,scrollTo({left,top}){this.scrollX=left;this.scrollY=top;}};
  const c=vm.createContext({window,console,document:{getElementById:()=>null},CHART_ALLOWED:{},CHART_VISIBILITY:{},CHART_SCALE:{},FINANCE_CHART_PERIOD:'week',applyAppDemoChart:()=>{},syncDemoOrderFollowups:async()=>{},mountTranscriptDemoTasks:()=>{},financeChartKinds:()=>['cash'],loadProjectManagers:async()=>{},loadFinanceChartComments:async()=>{},loadFinanceWeekTasks:async()=>{},ensureInitialFinanceComment:async()=>{},loadGlobalSalesQuickLink:async()=>{},financeChartsHeader:()=>'',financeChartCard:()=>'',applyFinanceChartsFold:()=>{},restorePortalPosition:()=>{throw Error('Must not restore stale portal position during edit');}});
  c.canSeeProjectMoney=()=>false;
+ c.bootstrapPaymentPlans=async()=>{};
  vm.runInContext(code,c);return {c,root,section,list,history,grid,window};
 }
 test('full chart repaint preserves latest horizontal, page and task scroll after async loading',async()=>{
@@ -40,4 +41,14 @@ test('first chart paint does not restore persisted page position',async()=>{
  const {c,root,window}=setup();root.querySelector=()=>null;
  await c.paintFinanceCharts(root,{charts:{cash:[]}});
  assert.equal(window.scrollY,420);
+});
+
+test('the chart is usable before automatic tasks finish syncing',async()=>{
+ const {c,root,grid}=setup();
+ let finishSync;
+ c.syncDemoOrderFollowups=()=>new Promise(resolve=>{finishSync=resolve;});
+ await c.paintFinanceCharts(root,{charts:{cash:[]}});
+ assert.equal(grid.scrollLeft,820);
+ assert.equal(typeof finishSync,'function');
+ finishSync(false);
 });
