@@ -10654,14 +10654,27 @@ async function pollMetaLeadSource(env, source) {
   }
 
   const leads = Array.isArray(payload?.data) ? payload.data : [];
+  const ids = [...new Set(leads.map(lead => String(lead?.id || '').trim()).filter(Boolean))];
+  const completed = new Set();
+  if (ids.length) {
+    const {results} = await env.DB.prepare(`SELECT leadgen_id FROM meta_lead_events
+      WHERE leadgen_id IN (SELECT value FROM json_each(?)) AND status='done'
+        AND deal_id IS NOT NULL AND deal_id<>''`).bind(JSON.stringify(ids)).all();
+    for (const event of results) completed.add(event.leadgen_id);
+  }
   const results = [];
   for (const lead of leads) {
     const leadgenId = String(lead?.id || '').trim();
     if (!leadgenId) continue;
+    const leadFormId = String(lead?.form_id || formId);
+    if (completed.has(leadgenId) && findMetaLeadSource(env, pageId, leadFormId)) {
+      results.push({duplicate:true});
+      continue;
+    }
     results.push(await processMetaLeadEvent(env, {
       leadgen_id: leadgenId,
       page_id: pageId,
-      form_id: String(lead?.form_id || formId),
+      form_id: leadFormId,
       ad_id: lead?.ad_id ? String(lead.ad_id) : null,
     }, {
       time: Math.floor(new Date(lead?.created_time || Date.now()).getTime() / 1000),

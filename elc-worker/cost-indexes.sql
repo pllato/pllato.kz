@@ -10,3 +10,8 @@ CREATE INDEX IF NOT EXISTS idx_manual_group_jobs_pending
   ON wa_manual_group_jobs(created_at) WHERE status='pending';
 CREATE INDEX IF NOT EXISTS idx_deals_mirrors_nonempty
   ON deals(mirrored_in, id) WHERE mirrored_in IS NOT NULL AND mirrored_in != '{}';
+CREATE INDEX IF NOT EXISTS idx_users_inactive_email_normalized
+  ON users(LOWER(TRIM(email))) WHERE active=0;
+CREATE INDEX IF NOT EXISTS idx_zoom_files_meeting_uuid ON zoom_files(meeting_uuid);
+CREATE INDEX IF NOT EXISTS idx_tasks_bitrix_parent_created
+  ON tasks(bitrix_parent_id, bitrix_created_date DESC);
