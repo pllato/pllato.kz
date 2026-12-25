@@ -1583,26 +1583,30 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
     window.addEventListener('pllato-app-ready', () => {
       window.__PLLATO_APP_READY__ = true;
       try { sessionStorage.removeItem(retryKey); } catch (_) {}
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('_app_fresh')) {
+        url.searchParams.delete('_app_fresh');
+        history.replaceState(history.state, '', url);
+      }
     });
-    window.setTimeout(() => {
-      if (!loadingVisible() || window.__PLLATO_APP_READY__) return;
-      let retried = false;
-      try { retried = sessionStorage.getItem(retryKey) === '1'; } catch (_) {}
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!loadingVisible() || window.__PLLATO_APP_BOOT_STARTED__ || window.__PLLATO_APP_READY__) return;
+      let retried = new URL(window.location.href).searchParams.has('_app_fresh');
+      try { retried ||= sessionStorage.getItem(retryKey) === '1'; } catch (_) {}
       if (!retried) {
         try { sessionStorage.setItem(retryKey, '1'); } catch (_) {}
         window.location.replace(freshUrl());
       }
-    }, 8000);
+    }, {once:true});
     window.setTimeout(() => {
       if (!loadingVisible() || window.__PLLATO_APP_READY__) return;
       const loading = document.getElementById('loading');
       loading.innerHTML = '<div style="max-width:420px;text-align:center;padding:24px">'
-        + '<div style="font-size:20px;font-weight:800;color:#101827;margin-bottom:10px">App не смог завершить загрузку</div>'
-        + '<div style="font-size:14px;line-height:1.55;color:#8a909c;margin-bottom:18px">Обновим страницу без старого кэша Chrome. Авторизация сохранится.</div>'
+        + '<div style="font-size:20px;font-weight:800;color:#101827;margin-bottom:10px">App загружается дольше обычного</div>'
+        + '<div style="font-size:14px;line-height:1.55;color:#8a909c;margin-bottom:18px">Можно дождаться загрузки или обновить страницу. Авторизация сохранится.</div>'
         + '<button type="button" id="app-boot-retry" style="border:1px solid #e7dfd3;border-radius:12px;background:#101827;color:#fff;padding:11px 18px;font:700 14px Inter,Arial,sans-serif;cursor:pointer">Обновить App</button>'
         + '</div>';
       document.getElementById('app-boot-retry')?.addEventListener('click', () => window.location.replace(freshUrl()));
-      try { sessionStorage.removeItem(retryKey); } catch (_) {}
     }, 16000);
   })();
   </script>
