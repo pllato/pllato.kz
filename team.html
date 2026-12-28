@@ -4300,10 +4300,12 @@ async function initApp(user) {
     qpChannel = sp.get('channel');
   } catch {}
 
+  const waPhone = location.hash.match(/^#wa\/([1-9]\d{6,14})$/)?.[1];
   let startPage = 'team-chat';
   if (location.hash.startsWith('#deal/')) startPage = 'deals';
   else if (location.hash.startsWith('#contact/')) startPage = 'contacts';
   else if (location.hash.startsWith('#task/')) startPage = 'tasks';
+  else if (waPhone) startPage = window.currentUser?.role === 'admin' ? 'chats' : 'deals';
   else if (qpPage && VALID_PAGES.includes(qpPage)) startPage = qpPage;
   else {
     try {
@@ -4314,8 +4316,15 @@ async function initApp(user) {
   }
   // Канал из ссылки откроется в renderTeamChat сразу после mount.
   if (qpChannel) _pendingChatChannelId = qpChannel;
+  if (waPhone && startPage === 'chats') {
+    chatsState.tab = 'whatsapp';
+    chatsState.waInitialPhone = waPhone;
+  }
   console.log('[initApp] navigating to', startPage);
   navigate(startPage);
+  if (waPhone && startPage === 'deals') {
+    void openWaWidgetChatByPhone(waPhone).catch(() => showToast('Не удалось открыть чат WhatsApp'));
+  }
 
   // Deep-link открываем после загрузки страницы
   if (location.hash.startsWith('#deal/') || location.hash.startsWith('#contact/') || location.hash.startsWith('#task/') || location.hash.startsWith('#invite/')) {
@@ -22593,10 +22602,12 @@ async function openPllatoMetaInbox() {
   if (!list || !thread) return;
   stopWaChatsPolling();
   chatsState.waSelectedChatId = null;
-  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261224-attachments');
+  const { mountMetaInbox } = await import('/app/wa-meta-inbox.js?v=20261228-direct-chat');
   if (!list.isConnected || chatsState.tab !== 'whatsapp') return;
+  const initialPhone = chatsState.waInitialPhone;
+  delete chatsState.waInitialPhone;
   chatsState.metaInboxDispose = mountMetaInbox({ list, thread, baseUrl: WORKER_BASE_URL,
-    getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall,
+    getToken: () => fbAuth.currentUser.getIdToken(), onDeal: openDealCard, onCall: placeCall, initialPhone,
     onClose: () => { stopWaChatsPolling(); thread.innerHTML = '<div style="margin:auto;color:var(--t3)">Выберите чат слева</div>'; loadAndRenderWaChats(); } });
 }
 

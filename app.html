@@ -1552,7 +1552,7 @@ src="https://www.facebook.com/tr?id=893448113078273&ev=PageView&noscript=1"
 <link rel="stylesheet" href="./app/project-payouts.css?v=20261007">
 <link rel="stylesheet" href="./app/financial-planning.css?v=20261012-notes-hover">
 <script src="/app/production-activity.js?v=12"></script>
-<link rel="stylesheet" href="./app/project-cards.css?v=20261110-task-link">
+<link rel="stylesheet" href="./app/project-cards.css?v=20261228-contact-actions">
 <link rel="stylesheet" href="app/admin-scale.css?v=20261127-overview">
 </head>
 <body>
@@ -7321,7 +7321,7 @@ import { initFinancialPlanning } from './app/financial-planning.js?v=20261012-no
 import { initProjectPayouts } from './app/project-payouts.js?v=20261016-access';
 import { initProjectRecordings } from './app/project-recordings.js?v=20260923';
 let transcriptDemoController;
-function mountTranscriptDemoTasks(){if(transcriptDemoController)return;transcriptDemoController={loading:true};import('./app/transcript-demo-tasks.js?v=20261211-video-share').then(m=>{transcriptDemoController=m.initTranscriptDemoTasks({getToken:()=>getSession()?.token,projectTasks:{getTasks:()=>FINANCE_WEEK_TASKS,taskText:financeDemoTaskText,canEdit:t=>canManageFinanceTasks(t.kind)&&canEditFinanceTask(t),onToggle:(t,done)=>toggleFinanceWeekTask(t.id,done),onOpen:t=>openFinanceWeekTaskEditor(t.kind,t.start,t.end,t.id),kindTitle:kind=>FINANCE_CHART_META[kind]?.title||kind}});}).catch(e=>{transcriptDemoController=null;console.warn(e);});}
+function mountTranscriptDemoTasks(){if(transcriptDemoController)return;transcriptDemoController={loading:true};import('./app/transcript-demo-tasks.js?v=20261228-contact-actions').then(m=>{transcriptDemoController=m.initTranscriptDemoTasks({getToken:()=>getSession()?.token,projectTasks:{getTasks:()=>FINANCE_WEEK_TASKS,taskText:financeDemoTaskText,canEdit:t=>canManageFinanceTasks(t.kind)&&canEditFinanceTask(t),onToggle:(t,done)=>toggleFinanceWeekTask(t.id,done),onOpen:t=>openFinanceWeekTaskEditor(t.kind,t.start,t.end,t.id),kindTitle:kind=>FINANCE_CHART_META[kind]?.title||kind}});}).catch(e=>{transcriptDemoController=null;console.warn(e);});}
 
 
 initProjectRecordings({ getSession });
@@ -9639,7 +9639,7 @@ function financeTaskActionMenu(content){return content?`<button type="button" cl
 initTaskActionMenus();
 function financeDemoTaskLink(task){
   const project=financeTaskProject(task);
-  if(project)return `<button type="button" class="fc-task-card linked" onclick="openTaskProjectCard('${paymentPlanProjectToken(project.projectId)}')" aria-label="Перейти к карточке проекта" title="Перейти к карточке проекта">${taskActionIcon('card')}</button>`;
+  if(project)return `<button type="button" class="fc-task-card linked" onclick="openTaskProjectCard('${paymentPlanProjectToken(project.projectId)}',this)" aria-label="Перейти к карточке проекта" title="Перейти к карточке проекта">${taskActionIcon('card')}</button>`;
   if(!task?._virtual&&canEditFinanceTask(task))return `<button type="button" class="fc-task-card" onclick="linkFinanceTaskProject('${paymentPlanProjectToken(task.id)}')" aria-label="Привязать карточку проекта" title="Привязать карточку проекта">${taskActionIcon('link')}</button>`;
   return `<span class="fc-task-card unavailable" title="Карточка проекта не привязана" aria-label="Карточка проекта не привязана">${taskActionIcon('card')}</span>`;
 }
@@ -9648,9 +9648,10 @@ function linkFinanceTaskProject(token){
   openFinanceWeekTaskEditor(task.kind,task.start,task.end,task.id);
   document.getElementById('financeTaskProject')?.focus();
 }
-function openTaskProjectCard(token){
+function openTaskProjectCard(token,source){
   const card=mCard(decodeURIComponent(token));
   if(!card||!cardAllowed(card)){alert('Карточка проекта недоступна.');return;}
+  const returnToList=projectListReturn(source);
   document.querySelector('.fc-fullscreen')?.close();
   if(card.getClientRects().length===0){
     SEARCH_TERM='';PROJECT_SEARCH_TAB='all';
@@ -9658,9 +9659,56 @@ function openTaskProjectCard(token){
     ACTIVE_TAB='all';
     resetProjectDateFilters();
   }
-  focusProjectCard(card);
+  focusProjectCard(card,returnToList);
 }
-function focusProjectCard(card){
+function projectListReturn(source){
+  const root=document.getElementById('financeCharts');
+  const fullscreen=source?.closest('.fc-fullscreen');
+  const title=fullscreen?.getAttribute('aria-label');
+  const mobileView=fullscreen?.querySelector('.fc-fullscreen-workspace')?.dataset.mobileView;
+  const fullPosition=fullscreen&&captureFinanceChartPosition(fullscreen);
+  const position=root?captureFinanceChartPosition(root):{x:window.scrollX,y:window.scrollY};
+  const task=source?.closest('[data-task-id]')?.dataset.taskId;
+  const search=document.getElementById('projectSearch');
+  const fromSearch=source?.closest('#projectSearchBox');
+  const filters={...PROJECT_DATE_FILTERS};
+  const previousTab=ACTIVE_TAB,previousSearchTab=PROJECT_SEARCH_TAB,previousTerm=SEARCH_TERM,query=search?.value;
+  return ()=>{
+    if(ACTIVE_TAB!==previousTab||PROJECT_SEARCH_TAB!==previousSearchTab||SEARCH_TERM!==previousTerm||
+        Object.keys(filters).some(key=>PROJECT_DATE_FILTERS[key]!==filters[key])){
+      ACTIVE_TAB=previousTab;PROJECT_SEARCH_TAB=previousSearchTab;SEARCH_TERM=previousTerm;PROJECT_DATE_FILTERS=filters;
+      if(search)search.value=query||'';
+      savePortalView();
+      applyProjectFilters();
+    }
+    if(root)restoreFinanceChartPosition(root,position);
+    else window.scrollTo({left:position.x,top:position.y,behavior:'instant'});
+    if(fromSearch){search?.focus({preventScroll:true});renderProjectSearchResults();return;}
+    if(fullscreen&&root){
+      const chart=[...root.querySelectorAll('.fc-grid > .fc-card')].find(item=>item.querySelector('.fc-card-title')?.textContent===title);
+      const opener=chart?.querySelector('.fc-expand');
+      if(opener){
+        openChartFullscreen(opener,{mobileView});
+        const dialog=document.querySelector('.fc-fullscreen');
+        if(dialog){
+          restoreFinanceChartPosition(dialog,fullPosition);
+          dialog.querySelector(`[data-task-id="${CSS.escape(task||'')}"] .fc-task-card`)?.focus({preventScroll:true});
+          return;
+        }
+      }
+    }
+    const target=source?.isConnected?source:task&&root?.querySelector(`[data-task-id="${CSS.escape(task)}"] .fc-task-card`);
+    target?.focus({preventScroll:true});
+  };
+}
+function focusProjectCard(card,returnToList){
+  document.querySelector('.project-return-button')?.remove();
+  if(returnToList){
+    const back=document.createElement('button');
+    back.type='button';back.className='project-return-button';back.textContent='← К списку';
+    back.onclick=()=>{back.remove();returnToList();};
+    card.prepend(back);
+  }
   requestAnimationFrame(()=>{
     card.classList.remove('task-card-highlight');void card.offsetWidth;
     card.classList.add('task-card-highlight');card.setAttribute('tabindex','-1');card.focus({preventScroll:true});
@@ -10247,7 +10295,7 @@ function releaseClientsMarkup(){
   }
   const lanes=columns.map(({title,rows})=>{
     rows.sort((a,b)=>a.dueAt-b.dueAt||a.name.localeCompare(b.name,'ru'));
-    const items=rows.map(({id,name,dueAt,age})=>`<li><button type="button" title="${mEsc(name)}" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}')"><span class="release-client-name">${mEsc(name)}</span><small class="release-client-age" title="Дни с первой оплаты и дни на текущем этапе">${age.total}${age.total==='—'?'':' д'} · этап ${age.stage}${age.stage==='—'?'':' д'}</small>${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
+    const items=rows.map(({id,name,dueAt,age})=>`<li><button type="button" title="${mEsc(name)}" onclick="openTaskProjectCard('${paymentPlanProjectToken(id)}',this)"><span class="release-client-name">${mEsc(name)}</span><small class="release-client-age" title="Дни с первой оплаты и дни на текущем этапе">${age.total}${age.total==='—'?'':' д'} · этап ${age.stage}${age.stage==='—'?'':' д'}</small>${dueAt?`<small>Выпуск · ${financeWeekShortDate(dueAt)}</small>`:''}</button></li>`).join('');
     return `<section class="release-client-lane"><h4>${title} <span>${rows.length}</span></h4>${items?`<ul>${items}</ul>`:'<p>Нет клиентов</p>'}</section>`;
   });
   return `${heading}<div class="release-client-columns">${lanes.join('')}</div>`;
@@ -12401,7 +12449,7 @@ function renderProjectSearchResults(){
       group.textContent=card.dataset.group;
       button.append(group);
     }
-    button.onclick=()=>{panel.hidden=true;focusProjectCard(card);};
+    button.onclick=()=>{const back=projectListReturn(button);panel.hidden=true;focusProjectCard(card,back);};
     panel.append(button);
   }
   if(PROJECT_SEARCH_RESULTS.length>5){
@@ -12409,7 +12457,7 @@ function renderProjectSearchResults(){
     all.type='button';
     all.className='project-search-all';
     all.textContent='К списку результатов';
-    all.onclick=()=>{panel.hidden=true;focusProjectCard(PROJECT_SEARCH_RESULTS[0]);};
+    all.onclick=()=>{const back=projectListReturn(all);panel.hidden=true;focusProjectCard(PROJECT_SEARCH_RESULTS[0],back);};
     panel.append(all);
   }
 }
@@ -12440,8 +12488,9 @@ function initProjectSearch(){
     }
     if(event.key==='Enter'&&PROJECT_SEARCH_RESULTS.length){
       event.preventDefault();
+      const back=projectListReturn(input);
       panel.hidden=true;
-      focusProjectCard(PROJECT_SEARCH_RESULTS[0]);
+      focusProjectCard(PROJECT_SEARCH_RESULTS[0],back);
     }
   });
   document.addEventListener('keydown',event=>{

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../app/project-context.js',import.meta.url),'utf8').replaceAll(/export (?=(?:async )?function)/g,'');
+const source=fs.readFileSync(new URL('../app/project-context.js',import.meta.url),'utf8')
+ .replace(/^import .*\n/,'').replaceAll(/export (?=(?:async )?function)/g,'');
 const flush=()=>new Promise(r=>setImmediate(r));
 function setup(){
  const node=()=>({dataset:{},append(){},replaceChildren(){},querySelector(){return null;}});
@@ -10,6 +11,7 @@ function setup(){
  const requests=[],observed=new Set(),events={};let callback;
  const doc={hidden:false,querySelectorAll:()=>cards,createElement:node,addEventListener:(event,fn)=>events[event]=fn};
  const ctx=vm.createContext({document:doc,Date,Map,Set,Promise,AbortSignal,setTimeout,clearTimeout,fetch:async url=>{requests.push(url);return {ok:true,json:async()=>url.includes('/deals/')?{contactId:'shared'}:{name:'Contact',phones:[]}};},IntersectionObserver:class{constructor(cb){callback=cb;}observe(el){observed.add(el)}unobserve(el){observed.delete(el)}}});
+ ctx.projectContactActions=()=>node;
  vm.runInContext(source,ctx);
  vm.runInContext('var controller=initProjectContext({getToken:()=>"test",getTasks:()=>[]});controller.render()',ctx);
  return {requests,doc,events,ctx,show:(i)=>callback([{target:cards[i],isIntersecting:true}])};

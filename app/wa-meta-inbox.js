@@ -7,7 +7,7 @@ const missed = item => item.kind==='call' && ['missed','no_answer','busy','cance
 const time = ts => ts ? date.format(Number(ts)) : '';
 const eventStatus = item => item.kind==='call' && item.status==='failed' ? 'Ошибка вызова' : STATUS[item.status]||item.status||'';
 
-export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCall}) {
+export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCall,initialPhone}) {
   const parent=list.parentElement;
   parent.classList.add('pllato-inbox');
   const style=document.createElement('style');
@@ -134,9 +134,10 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
     catch(e){notice.textContent=e.message;}
     finally{sending=false;void refreshThread();void refreshList();}
   }
-  function select(phone){
+  function select(phone,fallback){
     if(sending)return;if(phone===selected){parent.classList.add('pi-open');void refreshThread();void markVisibleRead();return;}const previous=thread.querySelector('[data-text]');if(selected&&previous)drafts.set(selected,previous.value);
-    selected=phone;events=[];older=false;const item=items.find(i=>i.phone===phone);if(!item)return;selectedName=item.name||'';parent.classList.add('pi-open');drawList();
+    const item=items.find(i=>i.phone===phone)||fallback;if(!item)return;
+    selected=phone;events=[];older=false;selectedName=item.name||'';parent.classList.add('pi-open');drawList();
     thread.innerHTML=`<div class="pi-head"><div><button class="btn btn-sm pi-back" data-back>← Клиенты</button><strong>${esc(title(item))}</strong><div class="pi-muted">+${esc(phone)} · Алматы</div></div><div class="pi-actions">${item.deal_id?'<button class="btn btn-sm" data-deal>Сделка</button>':item.withoutDeal?'<button class="btn btn-sm btn-primary" data-deal>Создать сделку</button>':''}<button class="btn btn-sm" data-call>Позвонить</button><button class="btn btn-sm" data-handled>Обработано</button></div></div><div class="pi-history" data-history><div class="pi-empty">Загрузка истории…</div></div><div class="pi-compose"><div class="pi-muted" data-window></div><form data-form><textarea data-text rows="2" placeholder="Сообщение в WhatsApp · 0317" maxlength="4096" disabled></textarea><button class="btn btn-primary" data-send disabled>Отправить</button></form><div class="pi-actions"><button class="btn btn-sm" data-templates>Шаблоны WhatsApp</button></div><div data-template-box></div><div class="pi-notice" data-error role="status"></div></div>`;
     const find=s=>thread.querySelector(s);find('[data-history]').addEventListener('scroll',()=>void markVisibleRead());find('[data-text]').value=drafts.get(phone)||'';
     find('[data-history]').addEventListener('click',event=>{
@@ -182,5 +183,14 @@ export function mountMetaInbox({list,thread,baseUrl,getToken,onClose,onDeal,onCa
   document.addEventListener('visibilitychange',onVisibility);
   const threadTimer=setInterval(()=>{if(attached())void refreshThread();else dispose();},10000);
   function dispose(){active=false;clearInterval(listTimer);clearInterval(threadTimer);clearInterval(revisionTimer);document.removeEventListener('visibilitychange',onVisibility);clearTimeout(queryTimer);style.remove();parent.classList.remove('pllato-inbox','pi-open');}
-  void refreshList();void refreshRevision();return dispose;
+  if (/^[1-9]\d{6,14}$/.test(initialPhone||'')) {
+    $('[data-search]').value=initialPhone;
+    void refreshList().then(()=>{
+      if(attached()&&!selected&&$('[data-search]').value===initialPhone) select(initialPhone,{phone:initialPhone,ts:0});
+      if(attached()) void refreshRevision();
+    });
+  }else{
+    void refreshList();void refreshRevision();
+  }
+  return dispose;
 }
