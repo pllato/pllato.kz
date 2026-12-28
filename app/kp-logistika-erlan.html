@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru"><head>
+<script src="/app/gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Коммерческое предложение · своя CRM для сети доставки вместо Битрикс24 и amoCRM · Pllato</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230f2530'/><path d='M18 70h20l14-40h30' fill='none' stroke='%23f0a020' stroke-width='9'/><circle cx='18' cy='70' r='8' fill='%23fff'/><circle cx='82' cy='30' r='8' fill='%23fff'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f2530;--ink2:#173845;--y:#c98510;--y2:#8f5d07;--y3:#f0a020;--red:#c33c32;--steel:#8b96a3;--white:#fff;--text:#161a20;--muted:#5b6673;--line:#e1e5ea;--green:#2e7d4f;--blue:#2f6f9e;--violet:#6b4ea8;--warn:#cf8a22}
+*{box-sizing:border-box}body{margin:0;background:#dde2e0;font-family:'Onest',system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+.page{width:210mm;min-height:297mm;margin:0 auto 8mm;background:var(--white);padding:15mm 16mm 12mm;position:relative;box-shadow:0 12px 40px rgba(32,36,43,.18);display:flex;flex-direction:column}
+.mono{font-family:'IBM Plex Mono',monospace}
+h1{font-size:31px;line-height:1.05;letter-spacing:-.03em;margin:0 0 10px;font-weight:800}
+h2{font-size:16px;margin:0 0 9px;letter-spacing:-.02em;font-weight:800}
+h3{font-size:11.5px;margin:0 0 5px;font-weight:800}
+p{font-size:10.2px;line-height:1.6;margin:0 0 8px}
+.lead{font-size:11.2px;line-height:1.64;color:#2c343f}
+.kicker{font:700 8.4px 'IBM Plex Mono',monospace;color:var(--y2);letter-spacing:.15em;text-transform:uppercase}
+.wmk{display:inline-block;border:2.4px solid var(--y3);padding:6px 13px 7px;background:#fff;text-align:center;line-height:1}
+.wmk b{display:block;font-weight:800;color:var(--ink);letter-spacing:.08em;font-size:15px}
+.wmk hr{border:0;height:1.6px;background:var(--steel);margin:5px 0 4px}
+.wmk span{display:block;font-size:8.2px;color:var(--ink);letter-spacing:.05em;font-weight:500}
+.lg{display:flex;align-items:center;gap:12px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:11px;margin-bottom:14px}
+.hd small{display:block;font:600 7.2px 'IBM Plex Mono',monospace;color:var(--muted);letter-spacing:.1em;margin-top:5px}
+.hd-r{text-align:right;font-size:9px;color:var(--muted);line-height:1.55}
+.cover{background:var(--ink);color:#fff;margin:-15mm -16mm 0;padding:16mm 16mm 13mm;position:relative;overflow:hidden}
+.cover:after{content:"";position:absolute;right:-30px;top:14px;width:300px;height:200px;background:repeating-linear-gradient(90deg,rgba(240,160,32,.14) 0 9px,transparent 9px 26px);border-radius:4px}
+.cover .lg{margin-bottom:14px;position:relative;z-index:1}
+.cover h1{color:#fff;font-size:29px;max-width:152mm;position:relative;z-index:1}
+.cover h1 span{color:var(--y3)}
+.cover .lead{color:#c3d0d2;max-width:142mm;position:relative;z-index:1}
+.cover .kicker{color:var(--y3)}
+.cvs{display:grid;grid-template-columns:repeat(4,1fr);margin-top:15px;border-top:1px solid rgba(255,255,255,.15);padding-top:12px;position:relative;z-index:1}
+.cvs div{border-left:1px solid rgba(255,255,255,.15);padding-left:11px}
+.cvs div:first-child{border:0;padding-left:0}
+.cvs small{display:block;font:700 6.8px 'IBM Plex Mono',monospace;color:#98a9ad;letter-spacing:.08em}
+.cvs b{display:block;font-size:15px;margin-top:5px}
+.cvs div:first-child b{color:var(--y3)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.card{border:1px solid var(--line);background:#f4f6f8;padding:11px 12px;border-radius:4px}
+.card.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.card.dark p{color:#c3d0d2}
+.card.y{background:#fdf1d6;border-color:#f3d9a3}
+.card.l{background:#fbf3e1;border-color:#efdcae}
+.card code{font:700 7px 'IBM Plex Mono',monospace;color:var(--y2);letter-spacing:.1em}
+.card.dark code{color:var(--y3)}
+.card p{font-size:9.4px;line-height:1.52;margin:4px 0 0;color:#38414c}
+.num{display:flex;gap:11px;margin-bottom:9px}
+.num i{width:24px;height:24px;flex:none;background:var(--ink);color:var(--y3);display:grid;place-items:center;font:800 8.4px 'IBM Plex Mono',monospace;font-style:normal;border-radius:3px}
+.num b{font-size:10.6px;display:block}
+.num p{font-size:9.4px;margin:3px 0 0;color:#38414c;line-height:1.5}
+table{width:100%;border-collapse:collapse;margin:9px 0}
+th{text-align:left;font:700 7.4px 'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:7px 8px;border-bottom:1.5px solid var(--ink)}
+td{padding:7px 8px;border-bottom:1px solid #e9edf1;font-size:9.5px;vertical-align:top;line-height:1.5}
+td.r{text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+tr.total td{border-top:1.5px solid var(--ink);border-bottom:0;font-weight:800;font-size:11.2px;padding-top:9px}
+tr.total td.r{font-size:14px;color:var(--y2)}
+.badge{display:inline-block;font:700 7px 'IBM Plex Mono',monospace;padding:3px 6px;background:#e8ebef;color:#5b6673;border-radius:3px}
+.badge.g{background:#e6f4ee;color:var(--green)}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0}
+.pay div{border:1px solid var(--line);padding:11px;background:#f4f6f8;border-radius:4px}
+.pay div:first-child{border-color:var(--y);background:#fdf1d6}
+.pay small{font:700 7px 'IBM Plex Mono',monospace;color:var(--muted);letter-spacing:.06em}
+.pay b{display:block;font-size:19px;margin:5px 0 2px;letter-spacing:-.02em}
+.pay span{font-size:8.8px;color:#38414c;line-height:1.45;display:block}
+.strip{background:var(--ink);color:#fff;padding:13px 15px;margin:11px 0;display:grid;grid-template-columns:repeat(4,1fr);border-radius:4px}
+.strip div{border-left:1px solid rgba(255,255,255,.15);padding-left:12px}
+.strip div:first-child{border:0;padding-left:0}
+.strip small{display:block;font:700 6.8px 'IBM Plex Mono',monospace;color:#98a9ad}
+.strip b{display:block;font-size:14px;margin-top:4px}
+.strip div:first-child b{color:var(--y3)}
+.quote{border-left:3px solid var(--y);background:#fdf1d6;padding:10px 12px;margin:10px 0;border-radius:0 4px 4px 0}
+.quote p{font-size:9.6px;margin:0;line-height:1.58}
+.quote b{color:var(--y2)}
+.said{border-left:3px solid #b8613a;background:#fbf3e4;padding:9px 12px;margin:9px 0;border-radius:0 4px 4px 0}
+.said p{font-size:9.6px;margin:0;line-height:1.58;font-style:italic;color:#2c343f}
+.foot{margin-top:auto;padding-top:11px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;font-size:8.4px;color:var(--muted)}
+.foot b{color:var(--text);font-size:9.4px}
+.pnum{font:700 7.4px 'IBM Plex Mono',monospace;color:var(--muted)}
+.chk{display:flex;gap:7px;align-items:flex-start;margin-bottom:5px}
+.chk i{color:var(--green);font-style:normal;font-weight:800;font-size:10px;line-height:1.5}
+.chk.no i{color:var(--muted)}
+.chk.r i{color:var(--red)}
+.chk span{font-size:9.4px;line-height:1.5}
+.shots{display:grid;gap:8px;margin:9px 0 5px}
+.shots.two{grid-template-columns:1fr 1fr}
+.shot{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#f4f6f8;break-inside:avoid}
+.shot img{width:100%;display:block}
+.shot.big img{height:330px;object-fit:cover;object-position:left top}
+.shot.sm2 img{height:300px;object-fit:cover;object-position:left top}
+.shot.sm img{height:215px;object-fit:cover;object-position:left top}
+.shot.xs img{height:190px;object-fit:cover;object-position:left top}
+.shot.xxs img{height:160px;object-fit:cover;object-position:left top}
+.shot .cap{font-size:8.4px;color:var(--muted);padding:6px 10px;border-top:1px solid var(--line);line-height:1.45;background:#fff}
+.shot .cap b{color:var(--text)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:10px 0}
+.compare>div{padding:11px 13px}
+.compare .was{background:#f4f6f8;border-right:1px solid var(--line)}
+.compare .now{background:#fdf1d6}
+.compare h4{font:700 7.4px 'IBM Plex Mono',monospace;letter-spacing:.08em;margin:0 0 7px;color:var(--muted)}
+.compare .now h4{color:var(--y2)}
+.compare .row{font-size:9.3px;padding:4.4px 0;border-bottom:1px solid #e9edf1;line-height:1.45}
+.compare .row:last-child{border:0}
+.tl{border-left:2px solid var(--line);margin-left:9px;padding-left:15px}
+.tli{position:relative;padding:6px 0 7px}
+.tli:before{content:'';position:absolute;left:-21px;top:11px;width:9px;height:9px;border-radius:50%;background:var(--ink);border:2px solid #fff}
+.tli b{font-size:10.6px;display:block}
+.tli p{margin:2px 0 0;font-size:9.4px;color:#38414c;line-height:1.5}
+.formula{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:9.2px;line-height:1.5;margin:6px 0}
+.formula code{font:700 8.4px 'IBM Plex Mono',monospace;color:var(--y2);white-space:nowrap;padding-top:1px}
+.page.dense td{padding:4.6px 7px;font-size:9.1px}
+@media print{
+ @page{size:A4;margin:0}
+ body{background:#fff}
+ .page{margin:0;box-shadow:none;min-height:auto;padding:12mm 14mm 9mm;page-break-after:always}
+ .page:last-child{page-break-after:auto}
+ p,.chk span{font-size:9.3px;line-height:1.5}
+ .card p{font-size:8.7px}
+ h1{font-size:28px}.cover h1{font-size:26px}h2{font-size:15px;margin-bottom:7px}
+ td{font-size:8.9px;padding:4.6px 7px;line-height:1.45}
+ .page.dense td{padding:3.4px 6px;font-size:8.6px}
+ .pay div{padding:9px}.pay b{font-size:17px}.pay span{font-size:8.3px}
+ .quote{padding:9px 11px;margin:8px 0}.quote p{font-size:9.1px}
+ .grid3 .card p{font-size:8.5px}
+}
+h1,h2,.wmk b{font-family:'Onest','Onest',sans-serif;letter-spacing:-.005em}
+h1{font-weight:700}h2{font-weight:600}
+.shot.xxs img{height:150px;object-fit:cover;object-position:left top}
+.chk i{min-width:10px}
+
+h1{font-weight:800;font-size:27px;text-transform:none;letter-spacing:-.015em}.cover h1{font-size:23px}h2{font-weight:700;font-size:19px}
+td.r,.cvs b,.strip b,.pay b{font-variant-numeric:tabular-nums}
+.cover:after{right:-30px;top:-40px;width:260px;height:260px;border-radius:0;background:transparent;border:0;border-top:3px dashed rgba(240,160,32,.35);transform:rotate(-24deg)}
+.paytab tr.cur td{background:#fdf1d6}
+th.r{text-align:right}
+.paytab td span{display:block;font-size:8px;color:var(--muted)}
+.mob4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:9px 0 5px}
+.mob4 .shot img{height:300px;object-fit:cover;object-position:center top}
+.qa td{font-size:9.2px}
+@media print{h1{font-size:26px}.cover h1{font-size:22px}}
+</style>
+</head><body>
+
+<section class="page">
+ <div class="cover">
+  <div class="lg"><svg width="48" height="48" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#173845"/><path d="M18 70h20l14-40h30" fill="none" stroke="#f0a020" stroke-width="8"/><circle cx="18" cy="70" r="8" fill="#fff"/><circle cx="82" cy="30" r="8" fill="#fff"/></svg>
+   <div class="wmk"><b>СВОЯ CRM ДЛЯ СЕТИ ДОСТАВКИ · 17 ФИЛИАЛОВ · ДО 300 ПОЛЬЗОВАТЕЛЕЙ</b><hr><span>воронка продаж · лиды из WhatsApp и звонков · дебиторка воронкой с 1С · задачи между отделами и филиалами · корпоративный мессенджер · телефония Binotel и Tele2 · кабинеты ПВЗ и курьеров · мобильная версия · мониторинг связи · отчёты руководителю · перенос из Битрикс24 и amoCRM</span></div>
+  </div>
+  <div class="kicker">Коммерческое предложение · 28 декабря 2026 · по встрече 25.12 с Ерланом, Ерболом, Анель и Игорем</div>
+  <h1>Уходите от оплаты за каждого пользователя: <span>своя система на вашем сервере, сделанная под то, чем вы реально пользуетесь</span></h1>
+  <p class="lead">Ербол, Анель, Игорь, вы — один из крупнейших франчайзи службы доставки: 17 филиалов, около 300 сотрудников, 200–250 из них работают в CRM. Сейчас это Битрикс24 и amoCRM с оплатой за каждого пользователя и за пакеты, хотя пользуетесь вы базой: воронка продаж, задачи и оргструктура, чаты между отделами и дебиторка воронкой через посредника 1С. Мы воспроизводим ровно это — и делаем удобнее: мобильная версия для ПВЗ и курьеров, контроль руководителей филиалов, тревога при сбое телефонии за минуту, а не за неделю. Платите один раз, код и сервер — ваши, число пользователей на цену не влияет. Демо собрано по встрече: pllato.kz/app/logistika-erlan.html</p>
+  <div class="cvs">
+   <div><small>ИТОГО С 1С</small><b>3 300 000 ₸</b></div>
+   <div><small>СРОК</small><b>1,5–2 мес + 1С</b></div>
+   <div><small>ПОЛЬЗОВАТЕЛЕЙ</small><b>до 300</b></div>
+   <div><small>АБОНПЛАТА</small><b>нет</b></div>
+  </div>
+ </div>
+ <h2 style="margin-top:16px">Что вы получаете</h2>
+ <div class="grid3"><div class="card y"><code>ПРОДАЖИ И ДЕБИТОРКА</code><h3 style="margin-top:4px">Как в Битриксе, только проще</h3><p>Лиды из WhatsApp и звонков, воронка с перетаскиванием, переписка и записи звонков в карточке. Счёт из 1С сам падает в воронку дебиторки, оплата двигает его сама — без посредника.</p></div><div class="card"><code>КОМАНДА И ФИЛИАЛЫ</code><h3 style="margin-top:4px">Задачи, чаты, контроль</h3><p>Доска задач как в Trello, корпоративный мессенджер, оргструктура 17 филиалов. Руководитель филиала видит своих людей: задачи, просрочки, звонки.</p></div><div class="card"><code>СВЯЗЬ И ТЕЛЕФОН</code><h3 style="margin-top:4px">Ничего не «слетает» молча</h3><p>Binotel, Tele2, WhatsApp, 1С проверяются каждую минуту. При сбое — тревога и переадресация на мобильные. ПВЗ и курьеры работают с телефона.</p></div></div>
+ <div class="strip">
+  <div><small>1 · СТАРТ · 10 %</small><b>330 000 ₸</b></div>
+  <div><small>2 · БАЗА НА СЕРВЕРЕ · 45 %</small><b>1 485 000 ₸</b></div>
+  <div><small>3 · СДАЧА · 45 %</small><b>1 485 000 ₸</b></div>
+  <div><small>АБОНПЛАТА</small><b>нет</b></div>
+ </div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">01</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Что мы услышали</div><h2 style="margin:4px 0 0">Ваши слова на встрече → что сделано в демо</h2><small>ФРАНЧАЙЗИ СЛУЖБЫ ДОСТАВКИ · 17 ФИЛИАЛОВ · ~300 СОТРУДНИКОВ · БИТРИКС24 + AMOCRM · 1С ЧЕРЕЗ ПОСРЕДНИКА</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <table>
+  <tr><th style="width:44%">Вы сказали</th><th>Что сделано в демо</th><th style="width:15%">Раздел</th></tr>
+  <tr><td>«У текущих поставщиков CRM абонентская система — за каждого пользователя. Хотим уйти: разработал — и всё» — Ербол</td><td>Разовая разработка, код и сервер ваши. Экран «Экономия vs подписка»: подставляете свои счета — видите окупаемость</td><td>Система</td></tr>
+  <tr><td>«Отдел продаж загоняет лиды через мессенджеры, звонки, телефонию и двигает по этапам до договора»</td><td>Лента лидов из WhatsApp, звонков, сайта, Instagram; воронка с перетаскиванием; переписка и записи звонков в карточке клиента</td><td>Продажи</td></tr>
+  <tr><td>«Выставление задач сотрудникам, структура подразделений; филиалы между собой переписываются и ставят задачи»</td><td>Доска задач как в Trello, задача из сообщения в один клик; оргструктура 17 филиалов; корпоративный мессенджер</td><td>Задачи, чаты</td></tr>
+  <tr><td>«Дебиторка в виде воронки: выставили счёт в 1С — сделка падает в этап, при оплате двигается автоматом»</td><td>Воронка дебиторки с прямым обменом с 1С каждые 5 минут, без посредника; напоминания клиентам по просрочке</td><td>Дебиторка</td></tr>
+  <tr><td>«Отдел продаж в онлайне видит выставленные и оплаченные счета» — Ербол; «пока вы мне не решите проблему — два-три дня» — Анель</td><td>Экран «Счета из 1С» для продаж; журнал обмена: что пришло и когда; ошибки обмена видно сразу</td><td>Дебиторка</td></tr>
+  <tr><td>«Как руководители подразделений контролируют своих людей»</td><td>«Нагрузка подразделений»: задачи, просрочки, звонки по каждому сотруднику; руководитель филиала видит только своих</td><td>Задачи</td></tr>
+  <tr><td>«Мобильная версия точно нужна для сотрудников — чтобы читалось и было удобно»</td><td>Свой интерфейс на телефоне: нижняя панель по роли, экраны ПВЗ (выдача, приём) и курьера (маршрут, «Доставлено»)</td><td>ПВЗ и курьеры</td></tr>
+  <tr><td>«Целую неделю не работала телефония — слетела настройка в Битриксе» — Игорь</td><td>«Здоровье интеграций»: проверка каждую минуту, тревога, переадресация на мобильные, журнал инцидентов</td><td>Система</td></tr>
+  <tr><td>«Хранилище постоянно заполняется; учётку каждому покупать» — Анель</td><td>Файлы и чаты на вашем сервере, без лимитов за пользователя; +50 сотрудников — без доплаты за места</td><td>Система</td></tr>
+ </table>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">02</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Руководителю</div><h2 style="margin:4px 0 0">Пульт и входящие лиды</h2><small>17 ФИЛИАЛОВ ОДНИМ ЭКРАНОМ · ПРОДАЖИ · ДЕБИТОРКА · ПРОСРОЧЕННЫЕ ЗАДАЧИ · СВЯЗЬ · ЛИДЫ ИЗ ВСЕХ КАНАЛОВ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/dash-c.jpg" alt=""><div class="cap"><b>Пульт руководителя.</b> Продажи, сделки, дебиторка и просрочка, просроченные задачи и состояние связи — по всем филиалам, с сортировкой. Справа — что требует решения сегодня: просроченные счета, задачи, нераспределённые лиды, сбои связи. Клик по филиалу — его люди и цифры.</div></div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/leads-c.jpg" alt=""><div class="cap"><b>Входящие лиды.</b> WhatsApp, звонки и пропущенные, сайт, Instagram — в одну ленту. Лид филиала уходит свободному менеджеру этого филиала; если за 5 минут никто не взял — руководителю продаж. Пропущенный звонок сам становится задачей «перезвонить».</div></div></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">03</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Продажи</div><h2 style="margin:4px 0 0">Воронка и карточка клиента</h2><small>ЭТАПЫ ДО ДОГОВОРА · ПЕРЕТАСКИВАНИЕ · СЛЕДУЮЩИЙ ШАГ · WHATSAPP И ЗАПИСИ ЗВОНКОВ В ОДНОЙ ЛЕНТЕ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/funnel-c.jpg" alt=""><div class="cap"><b>Воронка продаж.</b> Этапы — ваши, настраиваются без программиста. Карточки перетаскиваются; сделка без следующего шага подсвечивается красным. Переход на «Договор» сам ставит задачу юристу.</div></div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/client-c.jpg" alt=""><div class="cap"><b>Карточка клиента.</b> Переписка WhatsApp через ваш номер и звонки Binotel с записью — в одной ленте. Рядом сделки, счета и оплаты из 1С и долг. Ответить, позвонить, поставить задачу, выставить счёт — не выходя из карточки.</div></div></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">04</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Дебиторка</div><h2 style="margin:4px 0 0">Дебиторка воронкой — прямо из 1С</h2><small>СЧЁТ В 1С → ЭТАП · ОПЛАТА → «ОПЛАЧЕНО» САМА · ПРОСРОЧКА → НАПОМИНАНИЕ · БЕЗ ПОСРЕДНИКА</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/debt-c.jpg" alt=""><div class="cap"><b>Воронка дебиторки.</b> Счёт выставлен → срок подходит → просрочка 1–15 дней → 15+ дней → оплачено. Карточки двигаются сами по данным 1С; по просрочке клиенту уходит напоминание в WhatsApp, менеджеру — задача проконтролировать.</div></div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/invoices-c.jpg" alt=""><div class="cap"><b>Счета из 1С для продаж.</b> Анель и менеджеры видят онлайн, кому что выставлено, что оплачено и что просрочено — без запросов в бухгалтерию. Обмен с 1С — часть вашей системы, а не отдельный посредник: если оплата не подтянулась, это видно сразу и чинит наша поддержка.</div></div></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">05</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Команда</div><h2 style="margin:4px 0 0">Задачи и корпоративный мессенджер</h2><small>ДОСКА КАК В TRELLO · СРОК И ОТВЕТСТВЕННЫЙ ОБЯЗАТЕЛЬНЫ · ЧАТЫ ОТДЕЛОВ И ФИЛИАЛОВ · ЗАДАЧА ИЗ СООБЩЕНИЯ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/tasks-c.jpg" alt=""><div class="cap"><b>Доска задач.</b> Поставлена → в работе → на проверке → готово. Фильтры: мои, просроченные, по отделам. В карточке — чек-лист, комментарии и откуда пришла задача (чат, звонок, сделка). Проще, чем задачи Битрикса.</div></div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/chat-c.jpg" alt=""><div class="cap"><b>Мессенджер.</b> Группы руководителей, каналы отделов, чаты ПВЗ и филиалов, личные. Любое сообщение — задача в один клик. Файлы хранятся на вашем сервере, без лимитов хранилища за пользователя.</div></div></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">06</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Филиалы и телефон</div><h2 style="margin:4px 0 0">Контроль руководителей и мобильная версия</h2><small>РУКОВОДИТЕЛЬ ВИДИТ СВОИХ · ЗАДАЧИ, ПРОСРОЧКИ, ЗВОНКИ · СВОЙ ИНТЕРФЕЙС НА ТЕЛЕФОНЕ ДЛЯ ПВЗ, КУРЬЕРОВ, МЕНЕДЖЕРОВ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/load-c.jpg" alt=""><div class="cap"><b>Нагрузка подразделений.</b> Руководитель филиала Шымкент видит только своих: сколько задач у каждого, что просрочено, сколько звонков сегодня. Центр видит все 17 филиалов и сравнивает.</div></div></div>
+ <div class="mob4">
+  <div class="shot"><img src="/app/img/kp-logistika-erlan/m-courier.jpg" alt=""><div class="cap"><b>Курьер.</b> Следующий адрес крупно, «Доставлено · фото».</div></div>
+  <div class="shot"><img src="/app/img/kp-logistika-erlan/m-pvz.jpg" alt=""><div class="cap"><b>ПВЗ.</b> Выдача по коду, приём, наложенный платёж.</div></div>
+  <div class="shot"><img src="/app/img/kp-logistika-erlan/m-funnel.jpg" alt=""><div class="cap"><b>Менеджер.</b> Воронка листается пальцем по этапам.</div></div>
+  <div class="shot"><img src="/app/img/kp-logistika-erlan/m-chat.jpg" alt=""><div class="cap"><b>Чаты.</b> Нижняя панель — свои разделы роли.</div></div>
+ </div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">07</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Связь и деньги</div><h2 style="margin:4px 0 0">Здоровье интеграций и экономия на подписках</h2><small>ПРОВЕРКА КАЖДУЮ МИНУТУ · ТРЕВОГА · ПЕРЕАДРЕСАЦИЯ НА МОБИЛЬНЫЕ · ЖУРНАЛ ИНЦИДЕНТОВ · ОКУПАЕМОСТЬ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <div class="shots"><div class="shot sm2"><img src="/app/img/kp-logistika-erlan/health-c.jpg" alt=""><div class="cap"><b>Здоровье интеграций.</b> Binotel, Tele2, WhatsApp-провайдер, 1С, API службы доставки и почта проверяются каждую минуту. При сбое красная полоса появляется у всех руководителей, сообщение уходит Игорю и в нашу поддержку, входящие переадресуются на мобильные дежурных — клиенты дозваниваются. Каждый инцидент — в журнале.</div></div></div>
+ <div class="shots"><div class="shot sm"><img src="/app/img/kp-logistika-erlan/saving-c.jpg" alt=""><div class="cap"><b>Экономия vs подписка.</b> Введите свои счета за Битрикс24, amoCRM и хранилище — экран посчитает окупаемость и экономию за 3 года. Цифры в демо — пример.</div></div></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">08</span></div>
+</section>
+<section class="page">
+ <div class="hd"><div><div class="kicker">Стоимость и следующий шаг</div><h2 style="margin:4px 0 0">3 300 000 ₸ — стандартный пакет и 1С</h2><small>2 500 000 ₸ ПАКЕТ + 800 000 ₸ 1С · ОПЛАТА 10 · 45 · 45 · ДО 300 ПОЛЬЗОВАТЕЛЕЙ · БЕЗ АБОНПЛАТЫ</small></div><div class="hd-r">Сеть доставки<br>Коммерческое предложение</div></div>
+ <table class="paytab">
+  <tr><th>Этап</th><th class="r">Когда</th><th class="r">Оплата</th></tr>
+  <tr class="cur"><td><b>1. Старт</b><span>предоплата — демо под ваши процессы, доступы к Битрикс24, amoCRM, Binotel, WhatsApp-провайдеру и 1С</span></td><td class="r">день 1</td><td class="r"><b>330 000 ₸ · 10 %</b></td></tr>
+  <tr><td><b>2. База на вашем сервере</b><span>воронка, лиды, задачи, оргструктура, мессенджер, телефония работают на ваших данных — вы утвердили</span></td><td class="r">≈ 4 недели</td><td class="r"><b>1 485 000 ₸ · 45 %</b></td></tr>
+  <tr><td><b>3. Сдача</b><span>полировка по отделам, перенос данных, кабинеты ПВЗ и курьеров, обмен с 1С на рабочей базе; передаём код и доступы</span></td><td class="r">1,5–2 мес + 1С ≈ 1 мес</td><td class="r"><b>1 485 000 ₸ · 45 %</b></td></tr>
+  <tr class="total"><td>Итого: стандартный пакет 2 500 000 ₸ + интеграция с 1С 800 000 ₸</td><td class="r"></td><td class="r">3 300 000 ₸</td></tr>
+ </table>
+ <table class="qa">
+  <tr><th style="width:32%">Ваш вопрос на встрече</th><th>Ответ</th></tr>
+  <tr><td>Где сервер и сколько стоит?</td><td>Облако Cloudflare: до 10 ГБ бесплатно, дальше ≈ 5–10 $ в месяц. Свой физический сервер в Казахстане возможен, но дороже и нужен сисадмин.</td></tr>
+  <tr><td>Кто будет разбираться, если что-то не так?</td><td>Мы. 3 месяца после сдачи — бесплатные исправления, основные вопросы всплывают в первые 1–2 недели нагрузки. Дальше обычно 1–2 обращения в год; наша ошибка — чиним бесплатно, доработки — 20 $ в час.</td></tr>
+  <tr><td>Как быстро решаете? Для продаж 2–3 дня — долго</td><td>Сбой связи — в течение суток, обычно за часы; переадресация на мобильные включается сама. Нужна реакция в течение часа — приоритетная поддержка по договорённости, символическая ежемесячная.</td></tr>
+  <tr><td>Мобильная версия — удобная, а не сжатая?</td><td>Да: для каждой роли свой экран и нижняя панель. Работает в браузере телефона, ярлык на главный экран.</td></tr>
+  <tr><td>Учётки каждому, хранилище заполняется?</td><td>Число пользователей на цену не влияет; систему сразу рассчитываем на 300 человек. +50 сотрудников — 1–2 часа доработки, сервер 10 $ вместо 5 $.</td></tr>
+ </table>
+ <div class="grid2" style="margin-top:6px">
+  <div><h3>Входит</h3><div class="chk"><i>✓</i><span>Всё из демо под ваши процессы, роли на 300 пользователей</span></div><div class="chk"><i>✓</i><span>Перенос клиентов, сделок, задач, переписки из Битрикс24 и amoCRM</span></div><div class="chk"><i>✓</i><span>Код и сервер — ваши; ~15 % запаса на изменения уже в цене</span></div></div>
+  <div><h3>Отдельно</h3><div class="chk no"><i>—</i><span>ЭДО и подписание договоров ЭЦП — 150 000 ₸ по желанию</span></div><div class="chk no"><i>—</i><span>Сервер, WhatsApp-провайдер, Binotel и Tele2, ИИ-токены — напрямую поставщикам</span></div><div class="chk no"><i>—</i><span>API службы доставки — при выдаче доступа франчайзером</span></div></div>
+ </div>
+ <div class="card dark" style="margin-top:8px"><code>СЛЕДУЮЩИЙ ШАГ</code><h3 style="margin-top:5px;color:#fff">Показ демо после Нового года → договор и 330 000 ₸ → база на вашем сервере через ≈ 4 недели</h3><p>Демо: pllato.kz/app/logistika-erlan.html — зайдите собственником, руководителем продаж, бухгалтерией, руководителем филиала, ПВЗ и курьером; кнопка «Сценарий» проведёт по всему. Предложение действительно до 31 января 2027.</p></div>
+ <div class="foot"><div><b>Pllato</b> · студия разработки · pllato.kz</div><span class="pnum">09</span></div>
+</section>
+</body></html>
