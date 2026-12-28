@@ -64,3 +64,29 @@
 }
 
 .tool-card.task-card-highlight { outline:3px solid var(--bronze,#b8895a); outline-offset:3px; box-shadow:0 0 0 7px rgba(184,137,90,.16); scroll-margin-block:30px; }
+.tool-card > .project-return-button {
+  order:-1; flex:0 0 100%; min-height:34px; padding:4px 0; text-align:left;
+  border:0; background:none; color:var(--bronze-deep,#8c653e); font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+}
+.pc-phone-button {
+  min-height:32px; padding:3px 7px; border:1px solid var(--line-2);
+  border-radius:7px; background:var(--surface); color:var(--bronze-deep,#8c653e);
+  font:inherit; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:pointer;
+}
+.pc-phone-button::after { content:''; display:inline-block; width:5px; height:5px; margin:0 2px 3px 7px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); }
+.pc-phone-menu {
+  position:fixed; inset:auto; margin:0; width:min(248px,calc(100vw - 16px)); padding:5px;
+  border:1px solid var(--line-2,#e8e3d9); border-radius:12px; background:var(--surface,#fff);
+  color:var(--text-1,#17212c); box-shadow:0 8px 28px #17212c26;
+}
+.pc-phone-menu:not(:popover-open) { display:none; }
+.pc-phone-menu .pc-phone-action {
+  display:flex; align-items:center; justify-content:space-between; width:100%; min-height:40px;
+  padding:9px 10px; border:0; border-radius:7px; background:none; color:inherit;
+  text-align:left; text-decoration:none; font:inherit; font-size:13px; cursor:pointer;
+}
+.pc-phone-action:hover,.pc-phone-action:focus-visible { background:#efece5; }
+.pc-phone-status { padding:6px 10px; color:var(--text-2,#555d6b); font-size:12px; }
+@media (pointer:coarse) {
+  .pc-phone-button,.pc-phone-menu .pc-phone-action,.tool-card > .project-return-button { min-height:44px; }
+}

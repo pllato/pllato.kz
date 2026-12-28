@@ -1,3 +1,4 @@
+import { projectContactActions } from './project-contact-actions.js';
 const BASE='https://pllato-elc-worker.uurraa.workers.dev';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=v=>String(v||'').replace(/^deal_/,'');
@@ -25,6 +26,7 @@ export async function readProjectCrmRecord(type,id,token,signal=AbortSignal.time
  return response.json();
 }
 export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,onOpen,kindTitle}){
+ const phoneButton=projectContactActions({getToken,crmBase:BASE});
  const cache=new Map(), records=new Map();let active=0,pauseUntil=0,wakeTimer;const queue=[];
  const pending=new Map();
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
@@ -46,7 +48,7 @@ export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,
   if(!records.has(id))records.set(id,read('contacts',id).catch(error=>{records.delete(id);throw error;}));
   return records.get(id);
  }
- function contact(id){if(!cache.has(id))cache.set(id,schedule(async()=>{const d=await read('deals',id);if(!d)return null;return d.contactId?contactInfo(await contactRecord(d.contactId)):null;}));return cache.get(id);}
+ function contact(id){if(!cache.has(id))cache.set(id,schedule(async()=>{const d=await read('deals',id);if(!d)return null;return d.contactId?{...contactInfo(await contactRecord(d.contactId)),contactId:d.contactId,dealId:d.id||id}:null;}));return cache.get(id);}
  function tasks(root,card,ids){
   const list=linkedTasks(getTasks(),card.dataset.appId,ids),expanded=root.querySelector('details')?.open;
   root.replaceChildren();if(!list.length)return;
@@ -62,7 +64,7 @@ export function initProjectContext({getToken,getTasks,taskText,canEdit,onToggle,
   tasks(box.querySelector('.pc-tasks'),card,ids);
   const target=box.querySelector('.pc-contact');const signature=ids.join('|');if(target.dataset.ids===signature)continue;target.dataset.ids=signature;
   if(!ids.length){target.textContent='';continue;}target.textContent='Загрузка контакта…';
-  whenVisible(card,()=>Promise.allSettled(ids.map(contact)).then(results=>{if(target.dataset.ids!==signature)return;target.replaceChildren();results.forEach((r,i)=>{const el=document.createElement('div');if(r.status==='rejected'){el.textContent='Контакт недоступен';const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>{cache.delete(ids[i]);delete target.dataset.ids;render();};el.append(retry);}else{const c=r.value;el.innerHTML='<small>Основной контакт</small><b>'+esc(c?.name||'Не указан в CRM')+'</b>';if(c?.phone){const a=document.createElement('a');a.textContent=c.phone;a.href='tel:'+c.phone.replace(/[^+\d]/g,'');el.append(a);}}target.append(el);});}));
+  whenVisible(card,()=>Promise.allSettled(ids.map(contact)).then(results=>{if(target.dataset.ids!==signature)return;target.replaceChildren();results.forEach((r,i)=>{const el=document.createElement('div');if(r.status==='rejected'){el.textContent='Контакт недоступен';const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>{cache.delete(ids[i]);delete target.dataset.ids;render();};el.append(retry);}else{const c=r.value;el.innerHTML='<small>Основной контакт</small><b>'+esc(c?.name||'Не указан в CRM')+'</b>';if(c?.phone)el.append(phoneButton(c));}target.append(el);});}));
  }}
  return {render};
 }
