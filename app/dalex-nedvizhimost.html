@@ -371,20 +371,190 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
  .ogrid{grid-template-columns:1fr}
  .s-mob .tw{font-size:12px}
 }
+/* ================= v2.1 · упрощённый вид (по каркасу первой версии) ================= */
+:root{--hd:'Manrope',system-ui,sans-serif;--paper:#f4f5f7;--line:#e6e8eb;--r:12px}
+body{font-size:14.5px;background:var(--paper)}
+.slide{--hd:'Unbounded','Manrope',system-ui,sans-serif}
+/* ---- вход ---- */
+.gate{display:block;min-height:100vh;background:linear-gradient(160deg,#1b2027 0%,#242c36 100%);color:#fff;padding:48px 24px}
+.gw{max-width:1080px;margin:0 auto}
+.gtop{display:flex;gap:22px;align-items:center;margin-bottom:30px}
+.glg{width:92px;height:auto;border-radius:12px;background:#f6f6f6;padding:6px;flex:none}
+.gtop h1{font-family:'Unbounded','Manrope',sans-serif;font-weight:600;font-size:28px;letter-spacing:-.01em;line-height:1.15}
+.gtop p{color:#aeb8c4;font-size:15px;margin-top:6px;max-width:640px}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.rc{background:#262e38;border:1px solid #333d49;border-radius:14px;padding:20px 20px 18px;cursor:pointer;display:flex;flex-direction:column;gap:10px;position:relative;transition:transform .15s,border-color .15s,background .15s}
+.rc:hover{border-color:var(--sky);background:#2b3440;transform:translateY(-2px)}
+.rc.rec{border-color:var(--sky);background:#2a3542}
+.rc .rtop{display:flex;gap:12px;align-items:center}
+.rc .rav{width:44px;height:44px;border-radius:12px;background:var(--sky);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.rc:nth-child(2) .rav,.rc:nth-child(6) .rav{background:var(--coral);color:#fff}
+.rc:nth-child(3) .rav{background:#fff}
+.rc .rn b{display:block;font-size:17px;font-weight:700;color:#fff}
+.rc .rn span{font-size:13px;color:#9fb0c0}
+.rc ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:#dbe2ea}
+.rc li{padding-left:16px;position:relative}
+.rc li:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:2px;background:var(--sky)}
+.rc .rgo{margin-top:auto;padding-top:8px;font-weight:700;font-size:13.5px;color:var(--sky)}
+.rc .rbadge{position:absolute;right:14px;top:14px;background:var(--sky);color:var(--ink);font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:6px}
+.gquick{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:24px;color:#9fb0c0;font-size:14px}
+.qb{border:1px solid #47525f;background:transparent;color:#fff;padding:9px 14px;border-radius:10px;font-weight:600;font-size:13.5px;display:inline-flex;gap:8px;align-items:center}
+.qb:hover{background:#2f3843}
+.qb.co{background:var(--coral);border-color:var(--coral)}
+.gfoot{margin-top:28px;color:#7f8d9c;font-size:12.5px}
+.gfoot b{color:#cfd8e2}
+/* ---- оболочка ---- */
+.app{grid-template-columns:232px 1fr}
+.side{background:#1b2027}
+.sb{padding:20px 18px 16px;border-bottom:0}
+.nav{padding:6px 10px 14px}
+.ng{display:none}
+.ri{border-left:0;border-radius:10px;padding:11px 12px;margin:2px 0;font-size:14.5px;font-weight:600;color:#c9d2dc}
+.ri svg{width:18px;height:18px}
+.ri:hover{background:#252d37}
+.ri.on{background:#2c3642;color:#fff;box-shadow:inset 3px 0 0 var(--sky)}
+.ri .cnt{border-radius:6px;padding:0 7px;line-height:19px;font-size:11.5px}
+.nav .sep2{height:1px;background:#2c343f;margin:12px 6px}
+.ri.more{display:none}
+.sfoot{border-top:0;color:#6f7c8a}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:12px 28px;gap:14px}
+.crumb{display:none}
+#ttl{font-family:var(--bd);font-weight:700;font-size:16px}
+.srch input{border-radius:10px;border-color:var(--line);background:var(--paper);width:300px;padding:9px 12px 9px 34px}
+.srch svg{top:11px;left:12px}
+#sug{border-radius:12px;top:44px}
+#rsel{border-radius:10px;border-color:var(--line);padding:8px 10px;font-weight:600}
+.me{border-radius:10px;font-family:var(--bd);font-weight:800}
+.tb{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.tb:hover{background:var(--ink);border-color:var(--ink)}
+.subt{display:flex;gap:2px;padding:0 28px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+.subt:empty{display:none}
+.subt a{padding:12px 14px 11px;font-weight:600;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.subt a:hover{color:var(--ink)}
+.subt a.on{color:var(--ink);border-bottom-color:var(--coral)}
+.subt a .cnt{font-size:11px;background:var(--coral);color:#fff;border-radius:6px;padding:0 6px;line-height:17px}
+#content{padding:26px 28px 70px;max-width:1360px}
+/* ---- блоки ---- */
+.ph{margin-bottom:20px}
+.ph h1{font-family:var(--bd);font-weight:800;font-size:26px;letter-spacing:-.015em}
+.ph p{font-size:14.5px;max-width:680px}
+.btn{border:1px solid var(--line2);border-radius:10px;padding:9px 15px;font-size:13.5px}
+.btn:hover{background:var(--paper)}
+.btn.co{box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.btn.sm{border-radius:8px;padding:6px 10px}
+.blk{border-radius:var(--r);border-color:var(--line);overflow:hidden}
+.blk>h3{font-family:var(--bd);font-weight:700;font-size:15px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.blk>h3:before{display:none}
+.bb{padding:16px 18px}
+.grid{gap:18px}
+.kpis{border:0;background:none;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:20px}
+.kpis>div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.kpis>div:last-child{border-right:1px solid var(--line)}
+.kpis small{text-transform:none;letter-spacing:0;font-size:13px}
+.kpis b{font-family:var(--bd);font-weight:800;font-size:28px;margin-top:6px}
+.kpis>div.hot{background:#fff;border-color:#f3c3aa;box-shadow:inset 3px 0 0 var(--coral)}
+.t th{text-transform:none;letter-spacing:0;font-size:12.5px;border-bottom:1px solid var(--line);padding:10px 12px}
+.t td{padding:11px 12px}
+.tag{border-radius:6px;text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:600;padding:2px 7px}
+.d{border-radius:3px}
+.bar{border-radius:4px;overflow:hidden}
+.hint{border-radius:10px;font-size:13px}
+.chip{border-radius:8px;padding:6px 11px;font-size:13px}
+.empty{border-radius:var(--r)}
+.empty b{font-family:var(--bd);font-weight:700}
+.fld input,.fld select,.fld textarea{border-radius:8px;border-color:var(--line2)}
+.flt{border-radius:var(--r)}
+.oc{border-radius:var(--r);overflow:hidden}
+.oc:hover{border-color:var(--line2);box-shadow:0 6px 20px rgba(27,32,39,.08)}
+.oc .badges span{border-radius:5px;text-transform:none;letter-spacing:0;font-size:11.5px}
+.oc .pin{border-radius:8px}
+.oc .pr{font-family:var(--bd);font-weight:800;font-size:18px}
+.vw{border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.kc{border-radius:var(--r);overflow:hidden}
+.kc>h4{border-top:0;font-size:12.5px;text-transform:none;letter-spacing:0}
+.kcard{border-radius:10px}
+.av{border-radius:8px}
+.lst>div{padding:11px 0}
+.map,.chat,.cvhead{border-radius:var(--r);overflow:hidden}
+.mod{border-radius:14px;overflow:hidden;border-top:0}
+.mh b{font-family:var(--bd);font-weight:800}
+.toast{border-radius:12px}
+.spec{border-radius:10px;overflow:hidden}
+.cost{font-family:var(--bd);font-weight:800}
+.ck{border-radius:4px}
+/* пульт: «требует решения» */
+.att>div{display:flex;gap:12px;align-items:flex-start;padding:12px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+.att>div:hover{background:var(--skyll)}
+.att>div:last-child{border-bottom:0}
+.att small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.att .d{margin-top:7px}
+.more-l{display:block;padding:12px 18px;font-weight:700;color:var(--skyd);cursor:pointer;border-top:1px solid var(--line)}
+.pipe-s{display:flex;gap:4px;margin:6px 0 14px}
+.pipe-s div{flex:1;border-radius:8px;padding:8px 4px;text-align:center;font-size:11.5px;cursor:pointer;line-height:1.25}
+.pipe-s b{display:block;font-size:16px}
+/* ---- конструктор: мастер ---- */
+.wz{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.wz a{flex:1;min-width:140px;display:flex;gap:10px;align-items:center;padding:11px 14px;background:#fff;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);text-decoration:none}
+.wz a i{font-style:normal;width:26px;height:26px;border-radius:8px;background:var(--paper);color:var(--muted);display:grid;place-items:center;font-size:13px;flex:none}
+.wz a.on{border-color:var(--ink);color:var(--ink)}
+.wz a.on i{background:var(--ink);color:#fff}
+.wz a.dn i{background:var(--sky);color:var(--ink)}
+.bpanel{border-radius:var(--r);top:118px;max-height:none;overflow:visible}
+.bsec{padding:16px 18px}
+.bsec>h4{font-family:var(--bd);font-weight:700;font-size:15px;text-transform:none;letter-spacing:0}
+.bsec>h4 i{display:none}
+.bsec p.lead{color:var(--muted);font-size:13px;margin:-4px 0 12px}
+.tpl{border-radius:10px}
+.bnav{display:flex;gap:8px;padding:14px 18px;background:var(--paper);border-top:1px solid var(--line)}
+.bnav .btn:last-child{margin-left:auto}
+details.adv{border-top:1px solid var(--line)}
+details.adv summary{padding:13px 18px;font-weight:700;font-size:13.5px;cursor:pointer;color:var(--ink3)}
+details.adv[open] summary{border-bottom:1px solid var(--line)}
+.sendl{display:flex;flex-direction:column;gap:8px}
+.sendl .btn{justify-content:center;padding:12px 15px;font-size:14px}
+.sumt{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin-bottom:14px}
+.sumt span{color:var(--muted)}
+.stage{border-radius:var(--r)}
+.stbar .btn{border-radius:8px}
+@media (max-width:1180px){.rgrid{grid-template-columns:1fr 1fr}}
+@media (max-width:820px){
+ .gate{padding:24px 14px}.gtop{flex-direction:column;align-items:flex-start;gap:14px}.gtop h1{font-size:22px}.glg{width:72px}
+ .rgrid{grid-template-columns:1fr;gap:12px}.rc{padding:16px}.rc ul{font-size:13px}
+ .app{display:block;padding-bottom:70px}
+ .side{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;z-index:50;box-shadow:0 -4px 18px rgba(0,0,0,.18)}
+ .sb,.sfoot{display:none}
+ .nav{display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:0;overflow:visible;white-space:normal}
+ .nav .sep2{display:none}
+ .ri{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:7px 2px;margin:0;font-size:10.5px;text-align:center;border-radius:8px;box-shadow:none;border:0}
+ .ri.on{box-shadow:none;background:#2c3642;color:var(--sky)}
+ .ri span.lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+ .ri .cnt{position:absolute;top:2px;right:calc(50% - 20px);margin:0}
+ .nav .ri:not(.more):nth-of-type(n+5){display:none}
+ .ri.more{display:flex}
+ .side.open .nav{flex-wrap:wrap}
+ .side.open .nav .ri:not(.more){display:flex;flex:0 0 25%}
+ .top{padding:10px 12px}
+ .subt{padding:0 8px;position:sticky;top:0;z-index:15}
+ #content{padding:16px 12px 40px}
+ .ph h1{font-size:21px}
+ .kpis{grid-template-columns:1fr 1fr;gap:10px}.kpis b{font-size:22px}.kpis>div{padding:12px 14px}
+ .wz a{min-width:0;flex:1 1 45%;padding:9px 10px;font-size:13px}
+ .bpanel{top:0}
+}
+.pipe-s div{min-width:0;padding:7px 2px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g32{grid-template-columns:3fr 2fr}
+.oc .ft{flex-wrap:wrap;row-gap:4px}.oc .ft span{white-space:nowrap}
+@media (max-width:1180px){.g32{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <section class="gate" id="gate">
- <div class="gl">
-  <div class="glogo"><img src="/app/img/dalex/dalex-logo.jpg" alt="DALEX Real Estate"></div>
-  <span class="gtag">демо для Дильшата · агентство недвижимости DALEX · версия 2.0</span>
-  <h1>Каждый объект, покупатель и показ — в одной системе, а <em>презентация объекта для клиента</em> собирается за две минуты прямо из карточки</h1>
-  <p>Каталог с фильтрами и картой, собственники и эксклюзивы, запросы покупателей с автоподбором, воронки продажи, аренды и новостроек, календарь показов, задачи, договоры и комиссии агентов — и аналитика по срокам экспозиции.</p>
-  <div class="gnew"><b>Что изменилось с первой версии</b>Первая демо была про коммерческую аренду и пульт брокеров. Здесь — жилая и коммерческая недвижимость, конструктор презентаций в фирменном стиле DALEX с трекингом просмотров, автоподбор, отчёты собственникам, выгрузка на Krisha.kz, комиссии и роли для всей команды.</div>
-  <div class="gstat"><div><small>экранов</small><b id="nsc">—</b></div><div><small>ролей</small><b id="nro">—</b></div><div><small>объектов в базе</small><b id="nob">—</b></div><div><small>шаблона презентаций</small><b>3</b></div></div>
+ <div class="gw">
+  <div class="gtop"><img class="glg" src="/app/img/dalex/dalex-logo.jpg" alt="DALEX Real Estate"><div><h1>CRM агентства DALEX</h1><p>Выберите, кем вы войдёте. От роли зависит, какие разделы вы увидите. Сменить роль можно в любой момент вверху экрана.</p></div></div>
+  <div class="rgrid" id="roles"></div>
+  <div class="gquick"><span>Быстро посмотреть:</span><button class="qb" onclick="enter('Агент')">Как работает агент</button><button class="qb" onclick="enter('Клиент · презентация')">Как клиент видит презентацию</button><button class="qb co" onclick="tour()"><svg width="10" height="11" viewBox="0 0 11 12"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>Сценарий за 3 минуты</button></div>
+  <div class="gfoot">Демо для Дильшата · <b id="nsc">—</b> экранов · <b id="nro">—</b> ролей · <b id="nob">—</b> объектов в базе · данные вымышленные</div>
  </div>
- <div class="gr"><h2>Вход в систему</h2><p>Выберите роль — у каждого свои разделы и права.</p><div id="roles"></div>
-  <div class="lnote"><b>С чего начать</b>Руководителю — «Пульт» и «Аналитика». Агенту — «Мой день» и «Конструктор презентаций». Кнопка «Сценарий» наверху проведёт по всему циклу сделки за 3 минуты.</div></div>
 </section>
 <div class="app hidden" id="app">
  <aside class="side">
@@ -401,6 +571,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
     <button class="tb" onclick="resetAll()" title="Вернуть исходные данные"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6a4 4 0 1 0 1.2-2.8M2 1.5v2.7h2.7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="tx">Сброс</span></button>
    </div>
   </header>
+  <div class="subt" id="subt"></div>
   <main id="content"></main>
  </div>
 </div>

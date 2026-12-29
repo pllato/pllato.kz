@@ -128,17 +128,24 @@ ${o.feat.map(f=>'· '+f).join('\n')}
 Звоните: ${AGN(o.ag).n}, ${AGN(o.ag).ph}</div><div class="row" style="margin-top:12px"><button class="btn pr" onclick="closeM();toast('Текст сохранён в карточку и уйдёт на площадки при выгрузке.')">Сохранить в карточку</button></div>`)};
 
 /* ---------- движок ---------- */
-function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="role" onclick="enter('${esc(k)}')"><div class="rav">${v.av}</div><div><b>${esc(k)}</b><span>${esc(v.n)} — ${esc(v.note)}</span></div><i>›</i></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
+function renderRoles(){document.getElementById('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<div class="rc role ${v.rec?'rec':''}" onclick="enter('${esc(k)}')">${v.rec?'<span class="rbadge">Начните отсюда</span>':''}<div class="rtop"><div class="rav">${v.av}</div><div class="rn"><b>${esc(k==='Клиент · презентация'?'Клиент':k)}</b><span>${esc(v.n)}</span></div></div><ul>${v.do.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="rgo">${k==='Клиент · презентация'?'Открыть презентацию':'Войти'} →</div></div>`).join('');document.getElementById('rsel').innerHTML=Object.keys(ROLES).map(k=>`<option>${esc(k)}</option>`).join('')}
 function setMe(){document.getElementById('me').textContent=ROLES[role].av;document.getElementById('rsel').value=role}
 function enter(k){role=ROLES[k]?k:'Руководитель';document.getElementById('gate').classList.add('hidden');document.getElementById('app').classList.remove('hidden');setMe();if(!allowed(cur))cur=ROLES[role].s[0];build()}
 function switchRole(k){role=k;setMe();if(!allowed(cur))cur=ROLES[role].s[0];build();toast(`Роль <b>${esc(role)}</b>: ${esc(ROLES[role].note)}.`)}
 function navCnt(k){if(k==='tasks'){const n=D.tasks.filter(t=>t.due<TODAY&&t.c!=='done'&&(!curAg()||t.ag===curAg())).length;return n?`<span class="cnt">${n}</span>`:''}if(k==='inbox'){const n=sum(D.chats,c=>c.un);return n?`<span class="cnt">${n}</span>`:''}if(k==='pres'){const n=D.pres.filter(p=>p.views.length).length;return n?`<span class="cnt s">${n}</span>`:''}if(k==='docs'){const n=D.contracts.filter(c=>c.st.startsWith('На')).length;return n?`<span class="cnt">${n}</span>`:''}return ''}
+function grpOf(k){return SEC.find(x=>x.k===SECOF[k])}
+function grpGo(gk){const g=SEC.find(x=>x.k===gk);const f=g.sub.find(x=>allowed(x[0])&&!x[2]);document.querySelector('.side').classList.remove('open');if(f)go(f[0])}
+function grpCnt(g){let n=0;g.sub.forEach(x=>{if(allowed(x[0])&&!x[2]){const h=navCnt(x[0]),m=h.match(/>(\d+)</);if(m&&!h.includes('cnt s'))n+=+m[1]}});return n?`<span class="cnt">${n}</span>`:''}
 function buildNav(){
- document.getElementById('railnav').innerHTML=SEC.filter(s=>s.sub.some(x=>allowed(x[0])&&!x[2])).map(s=>`<div class="ng">${esc(s.n)}</div>`+s.sub.filter(x=>allowed(x[0])&&!x[2]).map(x=>`<a class="ri ${cur===x[0]||(x[0]==='cat'&&cur==='obj')||(x[0]==='deals'&&cur==='deal')?'on':''}" onclick="go('${x[0]}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">${IC[s.ic]}</svg>${esc(x[1])}${navCnt(x[0])}</a>`).join('')).join('');
- const S=SEC.find(x=>x.k===SECOF[cur]);document.getElementById('crumb').textContent=S?S.n:'';
- const on=document.querySelector('.ri.on');if(on&&window.innerWidth<=820){const m=on.parentNode;m.scrollLeft=Math.max(0,on.offsetLeft-m.clientWidth/2+on.clientWidth/2)}
+ const G=SEC.filter(s=>s.sub.some(x=>allowed(x[0])&&!x[2])),cg=grpOf(cur);
+ const item=s=>`<a class="ri ${cg&&cg.k===s.k?'on':''}" onclick="grpGo('${s.k}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">${IC[s.ic]}</svg><span class="lb">${esc(s.n)}</span>${grpCnt(s)}</a>`;
+ const main=G.filter(s=>s.k!=='sy'),sys=G.filter(s=>s.k==='sy');
+ document.getElementById('railnav').innerHTML=main.map(item).join('')+(sys.length?'<div class="sep2"></div>'+sys.map(item).join(''):'')+(G.length>5?`<a class="ri more" onclick="document.querySelector('.side').classList.toggle('open')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 8h.1M8 8h.1M13 8h.1"/></svg><span class="lb">Ещё</span></a>`:'');
+ const tabs=cg?cg.sub.filter(x=>allowed(x[0])&&!x[2]):[];
+ document.getElementById('subt').innerHTML=tabs.length>1?tabs.map(x=>`<a class="${cur===x[0]||(x[0]==='cat'&&cur==='obj')||(x[0]==='deals'&&cur==='deal')?'on':''}" onclick="go('${x[0]}')">${esc(x[1])}${navCnt(x[0])}</a>`).join(''):'';
+ document.getElementById('crumb').textContent=cg?cg.n:'';
 }
-function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildNav();document.getElementById('ttl').textContent=SUBN[cur];document.getElementById('content').innerHTML=SC[cur]();fitSlides();try{history.replaceState(null,'','?s='+cur+(location.search.match(/[?&]k=[^&]*/)||[''])[0].replace('?','&'))}catch(e){}}
+function build(){if(!allowed(cur))cur=ROLES[role].s[0];buildNav();{const g=grpOf(cur);document.getElementById('ttl').textContent=g?(g.sub.filter(x=>allowed(x[0])&&!x[2]).length>1?g.n:SUBN[cur]):SUBN[cur]}document.getElementById('content').innerHTML=SC[cur]();fitSlides();try{history.replaceState(null,'','?s='+cur+(location.search.match(/[?&]k=[^&]*/)||[''])[0].replace('?','&'))}catch(e){}}
 function go(k){if(!allowed(k)){toast('Этой роли раздел недоступен — так работают права. Переключите роль.');return}cur=k;build();window.scrollTo(0,0)}
 function openM(t,s,b){document.getElementById('mt').innerHTML=t;document.getElementById('ms').innerHTML=s;document.getElementById('mbody').innerHTML=b;document.getElementById('mbg').classList.add('show')}
 function closeM(){document.getElementById('mbg').classList.remove('show')}
@@ -156,8 +163,8 @@ const TOUR=[
  ['obj','Агент','4 · Карточка объекта: галерея, планировка, история цены, подходящие покупатели и площадки рекламы.',()=>{D.sc.obj='D-1042';D.sc.photo=0}],
  ['match','Агент','5 · Автоподбор: запрос Нурлановых → объекты с процентом совпадения.',()=>{D.sc.buyer='B-201'}],
  ['builder','Агент','6 · Конструктор: подборка из трёх объектов для Нурлановых в фирменном стиле DALEX.',()=>{D.bld=newBld(['D-1042','D-1044','D-1056'],'B-201','set')}],
- ['builder','Агент','7 · Убираем лишние блоки, меняем фото и порядок — превью обновляется сразу.',()=>{B().i=3}],
- ['builder','Агент','8 · Ипотека: программа, взнос и срок — платёж считается на слайде.',()=>{const b=B();b.mort={p:'Банк, рыночная',dp:30,y:15};b.i=slides(b).findIndex(s=>s[0].includes('ипотека'))}],
+ ['builder','Агент','7 · Убираем лишние блоки, меняем фото и порядок — превью обновляется сразу.',()=>{B().step=3;B().i=3}],
+ ['builder','Агент','8 · Ипотека: программа, взнос и срок — платёж считается на слайде.',()=>{const b=B();b.step=3;b.adv=true;b.mort={p:'Банк, рыночная',dp:30,y:15};b.i=slides(b).findIndex(s=>s[0].includes('ипотека'))}],
  ['pview','Клиент · презентация','9 · Клиент открывает ссылку в WhatsApp: презентация на телефоне, калькулятор и запись на показ.',()=>{D.sc.pres='P-0071';D.sc.pv=0}],
  ['pres','Агент','10 · Агент видит: 3 открытия, дольше всего — пентхаус. Пора звонить.',()=>{D.sc.pres='P-0071'}],
  ['shows','Агент','11 · Показ в календаре, после показа — отзыв клиента в сделку.'],

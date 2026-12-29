@@ -8,26 +8,28 @@ const IC={
  wk:'<path d="M3 4h10M3 8h10M3 12h6"/>',
  doc:'<path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/>',
  an:'<path d="M2 14h12M4 12V8M8 12V4M12 12V6"/>',
+ dl:'<path d="M2 12.5l4-4 3 3 5-6"/><path d="M10.5 5.5H14V9"/>',
+ tm:'<circle cx="5.5" cy="5.5" r="2.3"/><circle cx="11" cy="6.5" r="1.9"/><path d="M1.5 13.5c.5-2.6 2-3.8 4-3.8s3.5 1.2 4 3.8M10 10c1.8 0 3.3.9 4 3"/>',
  sys:'<circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>'
 };
 const SEC=[
- {k:'ov',n:'Обзор',ic:'home',sub:[['dash','Пульт руководителя'],['my','Мой день'],['news','Что нового в версии 2.0']]},
- {k:'ob',n:'Объекты',ic:'obj',sub:[['cat','Каталог объектов'],['obj','Карточка объекта',1],['map','Карта объектов'],['owners','Собственники и эксклюзивы'],['ads','Реклама и Krisha.kz']]},
- {k:'cl',n:'Клиенты и сделки',ic:'cl',sub:[['buyers','Покупатели и запросы'],['match','Автоподбор'],['deals','Воронки сделок'],['deal','Карточка сделки',1],['shows','Показы и календарь']]},
- {k:'pr',n:'Презентации',ic:'pr',sub:[['builder','Конструктор презентации'],['pres','Презентации и просмотры'],['pview','Как видит клиент']]},
- {k:'wk',n:'Работа',ic:'wk',sub:[['tasks','Задачи'],['inbox','WhatsApp и звонки']]},
- {k:'dc',n:'Договоры и деньги',ic:'doc',sub:[['docs','Договоры'],['comm','Комиссии агентов']]},
- {k:'an',n:'Аналитика',ic:'an',sub:[['an','Аналитика']]},
- {k:'sy',n:'Система',ic:'sys',sub:[['rights','Роли и права'],['integ','Интеграции'],['log','Журнал действий'],['cost','Стоимость и запуск']]}
+ {k:'ov',n:'Главная',ic:'home',sub:[['dash','Пульт'],['my','Мой день'],['news','Что нового']]},
+ {k:'ob',n:'Объекты',ic:'obj',sub:[['cat','Каталог'],['obj','Карточка объекта',1],['map','Карта'],['owners','Собственники'],['ads','Реклама']]},
+ {k:'cl',n:'Клиенты',ic:'cl',sub:[['buyers','Покупатели'],['match','Автоподбор'],['inbox','Переписка']]},
+ {k:'dl',n:'Сделки',ic:'dl',sub:[['deals','Воронки'],['deal','Карточка сделки',1],['shows','Показы'],['docs','Договоры'],['comm','Комиссии']]},
+ {k:'pr',n:'Презентации',ic:'pr',sub:[['builder','Конструктор'],['pres','Отправленные'],['pview','Вид клиента']]},
+ {k:'wk',n:'Команда',ic:'tm',sub:[['tasks','Задачи'],['rights','Роли и права'],['log','Журнал действий']]},
+ {k:'an',n:'Отчёты',ic:'an',sub:[['an','Аналитика']]},
+ {k:'sy',n:'Настройки',ic:'sys',sub:[['integ','Интеграции'],['cost','Стоимость и запуск']]}
 ];
 const SECOF={},SUBN={},ALL=[];SEC.forEach(s=>s.sub.forEach(x=>{SECOF[x[0]]=s.k;SUBN[x[0]]=x[1];ALL.push(x[0])}));
 const ROLES={
- 'Руководитель':{n:'Дильшат',av:'ДШ',note:'всё агентство: пульт, аналитика, комиссии, права',s:ALL.slice()},
- 'Агент':{n:'Айгерим Сапарова',av:'АС',note:'свои объекты, клиенты, показы и презентации',s:['my','cat','obj','map','owners','buyers','match','deals','deal','shows','builder','pres','pview','tasks','inbox']},
- 'Офис-менеджер · юрист':{n:'Сауле Нуркенова',av:'СН',note:'договоры и задатки, календарь, входящие',s:['docs','deals','deal','shows','owners','cat','obj','inbox','tasks','log']},
- 'Маркетолог':{n:'Алина Жумабек',av:'АЖ',note:'реклама, Krisha.kz, презентации, источники',s:['ads','cat','obj','map','builder','pres','pview','an','inbox']},
- 'Бухгалтер':{n:'Гульнара Ахметова',av:'ГА',note:'комиссии и выплаты агентам, договоры',s:['comm','docs','deals','deal','an']},
- 'Клиент · презентация':{n:'Арман Нурланов',av:'АН',note:'открывает присланную ссылку на презентацию',s:['pview']}
+ 'Руководитель':{n:'Дильшат',av:'ДШ',rec:1,do:['Видите всё агентство на одном экране','Что требует решения сегодня','Агенты, сделки и комиссии','Отчёты и права доступа'],note:'всё агентство: пульт, аналитика, комиссии, права',s:ALL.slice()},
+ 'Агент':{n:'Айгерим Сапарова',av:'АС',do:['Мой день: показы, задачи, звонки','Свои объекты и покупатели','Презентация клиенту за 2 минуты','Воронка своих сделок'],note:'свои объекты, клиенты, показы и презентации',s:['my','cat','obj','map','owners','buyers','match','deals','deal','shows','builder','pres','pview','tasks','inbox']},
+ 'Офис-менеджер · юрист':{n:'Сауле Нуркенова',av:'СН',do:['Договоры и задатки','Календарь показов','Входящие WhatsApp и звонки'],note:'договоры и задатки, календарь, входящие',s:['docs','deals','deal','shows','owners','cat','obj','inbox','tasks','log']},
+ 'Маркетолог':{n:'Алина Жумабек',av:'АЖ',do:['Реклама и Krisha.kz','Презентации объектов','Откуда приходят клиенты'],note:'реклама, Krisha.kz, презентации, источники',s:['ads','cat','obj','map','builder','pres','pview','an','inbox']},
+ 'Бухгалтер':{n:'Гульнара Ахметова',av:'ГА',do:['Комиссии агентов','Выплаты по сделкам','Договоры'],note:'комиссии и выплаты агентам, договоры',s:['comm','docs','deals','deal','an']},
+ 'Клиент · презентация':{n:'Арман Нурланов',av:'АН',do:['Открывает ссылку из WhatsApp','Листает подборку с телефона','Считает ипотеку, записывается на показ'],note:'открывает присланную ссылку на презентацию',s:['pview']}
 };
 let role='Руководитель',cur='dash';
 const allowed=k=>ROLES[role]&&ROLES[role].s.includes(k);
@@ -46,12 +48,13 @@ SC.dash=()=>{
  D.pres.filter(p=>p.views.length&&p.st==='Открыта').slice(0,2).forEach(p=>att.push(['sk',`Клиент <b>${esc(BY(p.b).n)}</b> открыл презентацию ${p.id} ${plural(p.views.length,'раз','раза','раз')} — позвоните, пока интерес горячий`,`openPres('${p.id}')`,'Горячий интерес']));
  const ags=Object.keys(AG).map(a=>{const c=closed.filter(d=>d.ag===a),l=live.filter(d=>d.ag===a),sh=D.shows.filter(v=>v.ag===a&&v.st==='проведён').length+3;return [a,c.length,sum(c,dcom),l.length,sh]}).sort((x,y)=>y[2]-x[2]);
  const pipeRow=p=>{const P=PIPES[p],L=D.deals.filter(d=>d.p===p);return `<div style="margin-bottom:12px"><div class="row" style="justify-content:space-between;margin-bottom:5px"><b>${P.n}</b><span class="muted">${L.filter(d=>!d.cl).length} в работе</span></div><div style="display:grid;grid-template-columns:repeat(${P.st.length},1fr);gap:3px">${P.st.map((s,i)=>{const n=L.filter(d=>d.s===i).length;return `<div title="${s}" style="background:${n?(i===P.st.length-1?'var(--ok)':'var(--ink)'):'#e8ebee'};color:${n?'#fff':'var(--muted2)'};padding:6px 4px;font-size:11px;text-align:center;cursor:pointer" onclick="D.sc.pipe='${p}';go('deals')">${s}<b style="display:block;font-size:15px">${n}</b></div>`}).join('')}</div></div>`};
- return head('Пульт руководителя','Состояние агентства на 28 декабря: объекты, сделки, деньги и что требует решения сегодня.',`<button class="btn co" onclick="go('builder')">Собрать презентацию</button><button class="btn" onclick="go('an')">Аналитика</button>`)+
- kpis([['Объектов в работе',act.length,ex.length+' эксклюзивов'],['Сделок в работе',live.length,'комиссия в воронке '+mln(potential)],['Закрыто в декабре',closed.length,'комиссия '+mln(earned),'','up'],['Показов на неделе',wk.length,D.shows.filter(v=>v.st==='проведён').length+' уже проведено'],['Средний срок экспозиции',avgDays+' дн.',act.filter(o=>days(o)>90).length+' объекта дольше 90 дней',avgDays>60?'hot':'','dn']])+
- `<div class="grid g31">`+blk0('Требует решения сегодня',`<div class="lst" style="padding:4px 16px">${att.map(a=>`<div style="cursor:pointer" onclick="${a[2]}"><i class="d ${a[0]}" style="margin-top:6px"></i><div style="flex:1">${a[1]}<small class="muted" style="display:block">${a[3]}</small></div><span class="m2">›</span></div>`).join('')}</div>`,att.length+' пунктов','co')+
- blk('Воронки сделок',pipeRow('sale')+pipeRow('rent')+pipeRow('nb'),'нажмите на этап')+`</div><div class="grid g21" style="margin-top:16px">`+
- blk0('Агенты · декабрь',tbl(['Агент','>Закрыто','>Комиссия агентства','>В работе','>Показов',''],ags.map(([a,c,s,l,sh])=>`<tr class="cl" onclick="D.sc.an='ag';go('an')"><td><div class="row"><span class="av">${AG[a].av}</span><div><b>${AG[a].n}</b><small class="muted" style="display:block">${AG[a].lvl}</small></div></div></td><td class="r">${c}</td><td class="r">${tg(s)}</td><td class="r">${l}</td><td class="r">${sh}</td><td style="width:120px">${bar(pct(s,ags[0][2]||1),'sk')}</td></tr>`)))+
- blk('Откуда приходят клиенты',SRC.map(s=>{const n=D.buyers.filter(b=>b.src===s).length*6+({'Krisha.kz':14,'Instagram':9,'WhatsApp':11,'Сайт DALEX':4,'Рекомендация':7,'Звонок':5,'2ГИС':2}[s]);return `<div style="margin-bottom:8px"><div class="row" style="justify-content:space-between;font-size:12.5px"><span>${s}</span><b>${n}</b></div>${bar(n*2.2,s==='Рекомендация'?'co':'sk')}</div>`}).join(''),'лиды за декабрь')+`</div>`;
+ const AT=D.sc.attAll?att:att.slice(0,5);
+ const pipeS=p=>{const P=PIPES[p],L=D.deals.filter(d=>d.p===p);return `<div class="row" style="justify-content:space-between"><b>${P.n}</b><span class="muted" style="font-size:13px">${L.filter(d=>!d.cl).length} в работе</span></div><div class="pipe-s">${P.st.map((s,i)=>{const n=L.filter(d=>d.s===i).length,last=i===P.st.length-1;return `<div title="${s}" onclick="D.sc.pipe='${p}';go('deals')" style="background:${n?(last?'var(--okl)':'var(--skyl)'):'var(--paper)'};color:${n?'var(--ink)':'var(--muted2)'}"><b>${n}</b>${s}</div>`}).join('')}</div>`};
+ return head('Добрый день, Дильшат','Главное по агентству на 28 декабря.',`<button class="btn co" onclick="go('builder')">Собрать презентацию</button>`)+
+ kpis([['Объектов в работе',act.length,ex.length+' эксклюзивов'],['Сделок в работе',live.length,'комиссия '+mln(potential)],['Закрыто в декабре',closed.length,'комиссия '+mln(earned),'','up'],['Показов на неделе',wk.length,D.shows.filter(v=>v.st==='проведён').length+' уже проведено']])+
+ `<div class="grid g32">`+blk0('Требует решения сегодня',`<div class="att">${AT.map(a=>`<div onclick="${a[2]}"><i class="d ${a[0]}"></i><div style="flex:1">${a[1]}<small>${a[3]}</small></div><span class="m2">›</span></div>`).join('')}</div>${att.length>5?`<a class="more-l" onclick="D.sc.attAll=!D.sc.attAll;save();build()">${D.sc.attAll?'Свернуть':'Показать все · '+att.length}</a>`:''}`,att.length+' '+plural(att.length,'пункт','пункта','пунктов').replace(/^\d+ /,''))+
+ blk('Сделки по этапам',pipeS('sale')+pipeS('rent')+pipeS('nb'),'нажмите, чтобы открыть')+`</div>`+
+ `<div style="margin-top:18px">`+blk0('Агенты в декабре',tbl(['Агент','>Закрыто','>Комиссия агентства','>В работе'],ags.slice(0,4).map(([a,c,s,l])=>`<tr class="cl" onclick="D.sc.an='ag';go('an')"><td><div class="row"><span class="av">${AG[a].av}</span><b>${AG[a].n}</b></div></td><td class="r">${c}</td><td class="r">${tg(s)}</td><td class="r">${l}</td></tr>`))+`<a class="more-l" onclick="D.sc.an='ag';go('an')">Все агенты и источники клиентов — в отчётах ›</a>`)+`</div>`;
 };
 SC.my=()=>{
  const A=curAg()||'A1',ag=AG[A];
